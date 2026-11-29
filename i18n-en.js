@@ -319,10 +319,13 @@ I18N.en = {
 
         // "Delete account" window
         delacc_title: 'Delete Account',
-        delacc_warning: 'All organization data will be permanently deleted, including orders, customers, products, inventory, and the activity log. This action cannot be undone once processed. Tapping Send will open your email app with a pre-filled message to our support team. We will process your request and delete the data as soon as possible.',
+        delacc_warning: 'You can delete your account and your bakery’s data: orders, customers, documents, payments, menu, stock, employees, photos and settings. They cannot be restored after deletion.\n\nSend your request by email. Requests are processed manually. We will delete the data within 30 days after the request is confirmed. Information we are required by law to keep may be retained longer. Data may remain in backups for up to 12 months.\n\nDeleting your account does not cancel a paid subscription. Cancel it first (Settings → “Plan”).\n\nIf your email app didn’t open, write to simplebake.support@gmail.com from the address you registered with.',
+        delacc_warning_staff: 'You can request deletion of your own account. The bakery’s data will stay with the owner.\n\nSend your request by email. Requests are processed manually. We will delete the account within 30 days after the request is confirmed. Information we are required by law to keep may be retained longer.\n\nIf your email app didn’t open, write to simplebake.support@gmail.com from the address you registered with.',
         delacc_confirm_btn: 'Send deletion request',
         delacc_subject: 'Simple Bake — account deletion request',
         delacc_body_line1: 'Please delete the account and all data for the following organization:',
+        delacc_body_line1_staff: 'Please delete only my own account. The bakery’s data stays with the owner. Bakery:',
+        delacc_body_account: 'Account (sign-in email):',
         delacc_body_line2: 'I understand this action is irreversible.',
 
         // Common reusable elements (buttons, toasts, search, icon tooltips)

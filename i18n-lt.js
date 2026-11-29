@@ -324,10 +324,13 @@ I18N.lt = {
 
         // Окно "Удаление аккаунта"
         delacc_title: 'Paskyros ištrynimas',
-        delacc_warning: 'Bus negrįžtamai ištrinti visi organizacijos duomenys: užsakymai, klientai, asortimentas, sandėlis ir veiksmų žurnalas. Po užklausos apdorojimo šio veiksmo atšaukti nebebus galima. Paspaudus „Siųsti“ bus atidaryta jūsų el. pašto programa su paruoštu laišku mūsų pagalbos tarnybai. Jūsų užklausą apdorosime ir duomenis ištrinsime per pagrįstą laiką.',
+        delacc_warning: 'Galite ištrinti paskyrą ir kepyklos duomenis: užsakymus, klientus, dokumentus, mokėjimus, meniu, sandėlį, darbuotojus, nuotraukas ir nustatymus. Ištrinus jų atkurti nebus galima.\n\nNusiųskite užklausą el. laišku. Užklausa apdorojama rankiniu būdu. Duomenis ištrinsime per 30 dienų nuo užklausos patvirtinimo. Informacija, kurią privalome saugoti pagal įstatymus, gali būti saugoma ilgiau. Atsarginėse kopijose duomenys gali likti iki 12 mėnesių.\n\nPaskyros ištrynimas neatšaukia mokamos prenumeratos. Pirmiausia ją atšaukite (Nustatymai → „Planas“).\n\nJei el. pašto programa neatsidarė, parašykite adresu simplebake.support@gmail.com iš adreso, kuriuo užsiregistravote.',
+        delacc_warning_staff: 'Galite pateikti užklausą ištrinti savo paskyrą. Kepyklos duomenys liks savininkui.\n\nNusiųskite užklausą el. laišku. Užklausa apdorojama rankiniu būdu. Paskyrą ištrinsime per 30 dienų nuo užklausos patvirtinimo. Informacija, kurią privalome saugoti pagal įstatymus, gali būti saugoma ilgiau.\n\nJei el. pašto programa neatsidarė, parašykite adresu simplebake.support@gmail.com iš adreso, kuriuo užsiregistravote.',
         delacc_confirm_btn: 'Siųsti paskyros ištrynimo užklausą',
         delacc_subject: 'Simple Bake – paskyros ištrynimo užklausa',
         delacc_body_line1: 'Prašau ištrinti mano paskyrą ir visus organizacijos duomenis:',
+        delacc_body_line1_staff: 'Prašau ištrinti tik mano paskyrą. Kepyklos duomenys lieka savininkui. Kepykla:',
+        delacc_body_account: 'Paskyra (prisijungimo el. paštas):',
         delacc_body_line2: 'Suprantu, kad šis veiksmas yra negrįžtamas.',
 
         // Общие переиспользуемые элементы (кнопки, тосты, поиск, подсказки иконок)

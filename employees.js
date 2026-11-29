@@ -224,6 +224,7 @@ async function loadCurrentOrg() {
         if (error) throw error;
         currentOrgId = data.org_id;
         currentOrgRole = data.role || null;
+        applyDeleteAccountVisibility();
         currentOrgName = localizedOrgName((data.organizations && data.organizations.name) || '');
         // plan_override (выставляется вручную из Simple Hub, см. admin_set_org_plan) —
         // "побеждает" реальный тариф по оплате. Нужен для тестовых организаций,
@@ -467,6 +468,19 @@ function applyPermissions(emp) {
     applyActivityLogVisibility();
     applyTeamVisibility();
     refreshMenuViews();
+    applyDeleteAccountVisibility();
+}
+
+// v1001: «Удалить аккаунт». 'owner' — аккаунт владельца и выбран владелец (удаление всей пекарни);
+// 'staff' — личный вход сотрудника (только своя учётная запись). На общем устройстве под аккаунтом
+// владельца при выбранном сотруднике, а также пока роль аккаунта неизвестна, кнопки нет.
+function deleteAccountKind() {
+    if (!currentEmployee || !currentOrgRole) return null;
+    if (currentOrgRole !== 'owner') return 'staff';
+    return currentEmployee.is_owner ? 'owner' : null;
+}
+function applyDeleteAccountVisibility() {
+    document.getElementById('deleteAccountBtn')?.classList.toggle('hidden', !deleteAccountKind());
 }
 
 // Блоки себестоимости/прибыли (класс .perm-view-costs) скрыты, если недоступны

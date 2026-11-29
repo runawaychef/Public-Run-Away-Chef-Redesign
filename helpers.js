@@ -900,17 +900,30 @@ function sendContactMessage() {
 // действие необратимо, затем — готовое письмо в поддержку через mailto (реальное
 // удаление пока делается вручную, см. Privacy Policy раздел 6). Это и есть in-app
 // путь для запроса на удаление аккаунта, требуемый политикой Google Play.
-function openDeleteAccountModal() {
+// v1001: текст окна и письма зависит от того, кто вошёл (см. deleteAccountKind в employees.js).
+let _delAccKind = null;
+let _delAccEmail = '';
+async function openDeleteAccountModal() {
+    _delAccKind = deleteAccountKind();
+    if (!_delAccKind) return;
+    document.getElementById('delAccText').textContent = t(_delAccKind === 'staff' ? 'delacc_warning_staff' : 'delacc_warning');
     document.getElementById('deleteAccountModal').style.display = 'flex';
+    // Email входа читаем заранее (из сохранённой сессии): по нему поддержка найдёт учётную запись сотрудника
+    _delAccEmail = '';
+    try {
+        const { data } = await db.auth.getSession();
+        _delAccEmail = (data && data.session && data.session.user && data.session.user.email) || '';
+    } catch (e) { /* без email письмо всё равно уйдёт */ }
 }
 
 function sendDeleteAccountRequest() {
-    const subjectText = (typeof t === 'function') ? t('delacc_subject') : 'Simple Bake — запрос на удаление аккаунта';
-    const line1 = (typeof t === 'function') ? t('delacc_body_line1') : 'Прошу удалить аккаунт и все данные организации:';
-    const line2 = (typeof t === 'function') ? t('delacc_body_line2') : 'Понимаю, что это действие необратимо.';
+    if (!_delAccKind) return;
+    const staff = _delAccKind === 'staff';
+    const line1 = t(staff ? 'delacc_body_line1_staff' : 'delacc_body_line1');
     const orgLine = `${currentOrgName || '—'} (org_id=${currentOrgId != null ? currentOrgId : '—'})`;
-    const body = `${line1}\n${orgLine}\n\n${line2}`;
-    const subject = encodeURIComponent(subjectText);
+    const accountLine = staff && _delAccEmail ? `\n${t('delacc_body_account')} ${_delAccEmail}` : '';
+    const body = `${line1}\n${orgLine}${accountLine}\n\n${t('delacc_body_line2')}`;
+    const subject = encodeURIComponent(t('delacc_subject'));
     const encodedBody = encodeURIComponent(body);
     window.location.href = `mailto:simplebake.support@gmail.com?subject=${subject}&body=${encodedBody}`;
     closeLegalModal('deleteAccountModal');
