@@ -193,8 +193,10 @@ function _custOrderRowHtml(o, onTap, opts) {
     const pay = getOrderPaymentStatus(o);
     const amt = opts.showLeft ? Math.max(0, pay.grandAmt - pay.paidAmt) : pay.grandAmt;
     const cols = (opts.noSum ? 3 : 4) + (opts.issueCol ? 1 : 0);
+    // v1004: в режиме «По заказу» счетов нет — значок открывает «Подтверждение заказа»
+    const issueLabel = t(docsEnabled() ? 'cust_unpaid_issue' : 'conf_send_btn');
     const issue = opts.issueCol
-        ? `<td class="p-0.5 text-right"><span class="cu-issue-btn" onclick="event.stopPropagation(); openCustomerUnpaidIssue(${o.id})" title="${t('cust_unpaid_issue')}" aria-label="${t('cust_unpaid_issue')}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14h6"/></svg></span></td>` : '';
+        ? `<td class="p-0.5 text-right"><span class="cu-issue-btn" onclick="event.stopPropagation(); openCustomerUnpaidIssue(${o.id})" title="${issueLabel}" aria-label="${issueLabel}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14h6"/></svg></span></td>` : '';
     const also = opts.alsoInv
         ? `<tr class="border-b"><td colspan="${cols}" class="p-0.5" style="color:#96712a;font-size:11px;font-weight:600;">${t('cust_unpaid_also_inv').replace('{n}', escapeHtml(opts.alsoInv))}</td></tr>` : '';
     return `<tr class="border-b order-row" onclick="${onTap}(${o.id})">
@@ -292,7 +294,9 @@ async function openCustomerUnpaidModal(custId) {
     if (noInv.length) {
         html += _unpaidGroupHtml({
             boxStyle: 'background:#f6f4ec; border:1px dashed #d9d3c0;', titleColor: '#6b675d',
-            title: t('cust_unpaid_none'), sub: t('cust_unpaid_none_sub'),
+            // v1004: в режиме «По заказу» про счета не пишем — только число заказов
+            title: docsEnabled() ? t('cust_unpaid_none') : unpaidOrdersLabel(noInv.length),
+            sub: docsEnabled() ? t('cust_unpaid_none_sub') : '',
             total: noInv.reduce((sum, o) => sum + leftOf(o), 0),
             over: noInv.some(o => getOrderPaymentStatus(o).overdue),
             btnLabel: '',
@@ -316,6 +320,7 @@ async function openCustomerUnpaidDoc(custId, key) {
 
 function openCustomerUnpaidIssue(orderId) {
     document.getElementById('customerUnpaidModal').style.display = 'none';
+    if (!docsEnabled()) return openOrderConfirmation(orderId); // v1004: «По заказу»
     openSendDocumentSheet(orderId, 'invoice');
 }
 
