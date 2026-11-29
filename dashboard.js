@@ -389,7 +389,7 @@ function _dashRevenue(saved) {
     const pm = m === 1 ? 12 : m - 1, py = m === 1 ? y - 1 : y;
     const prev = `${py}-${String(pm).padStart(2, '0')}`;
     const dimPrev = new Date(py, pm, 0).getDate(), dimCur = new Date(y, m, 0).getDate();
-    let revenue = 0, profit = 0, count = 0, prevRev = 0;
+    let revenue = 0, profit = 0, count = 0, prevRev = 0, revToDate = 0;
     const dayCur = new Array(dayN).fill(0), dayPrev = new Array(dimPrev).fill(0);
     saved.forEach(o => {
         if (!o.date) return;
@@ -398,6 +398,7 @@ function _dashRevenue(saved) {
             const g = orderGrandTotal(o);
             revenue += g; profit += orderProfit(o); count++;
             if (d >= 1 && d <= dayN) dayCur[d - 1] += g;
+            if (d <= dayN) revToDate += g;
         } else if (p === prev) {
             const g = orderGrandTotal(o);
             if (d >= 1 && d <= dimPrev) dayPrev[d - 1] += g;
@@ -405,7 +406,7 @@ function _dashRevenue(saved) {
         }
     });
     const cum = arr => { let s = 0; return arr.map(v => (s += v)); };
-    return { revenue, profit, count, prevRev, cumCur: cum(dayCur), cumPrev: cum(dayPrev), dimMax: Math.max(dimPrev, dimCur), curMonth: m, prevMonth: pm, y, py };
+    return { revenue, profit, count, prevRev, revToDate, cumCur: cum(dayCur), cumPrev: cum(dayPrev), dimMax: Math.max(dimPrev, dimCur), curMonth: m, prevMonth: pm, y, py };
 }
 // График «Выручка»: две накопительные линии (прошлый месяц — бледная, этот — яркая с заливкой и точкой «мы здесь»)
 function _dashMonthShort(year, month) {
@@ -498,7 +499,8 @@ function renderDashboard() {
         const revAnalytics = _dashStockFull();
         let delta = '';
         if (revAnalytics && r.prevRev > 0) {
-            const pct = Math.round((r.revenue / r.prevRev - 1) * 100);
+            // v1005: оба месяца — с 1-го по сегодня (предзаказы на будущие даты в процент не входят)
+            const pct = Math.round((r.revToDate / r.prevRev - 1) * 100);
             delta = `<b class="${pct < 0 ? 'neg' : ''}">${pct < 0 ? '▼' : '▲'} ${pct > 0 ? '+' : ''}${pct}%</b> ${escapeHtml(t('dash_vs_prev'))}`;
         }
         _dashSet('dashRevDelta', delta || '&nbsp;');
