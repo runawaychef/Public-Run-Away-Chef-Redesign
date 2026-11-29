@@ -1360,6 +1360,7 @@ I18N.ru = {
         orders_unsaved_open: 'Открыть',
         customers_new_row: '+ Новый клиент',
         customers_new_row_named: '+ Новый клиент «{name}»',
+        ing_new_row_named: '+ Новый ингредиент «{name}»',
         customers_duplicate_confirm: 'Клиент «{name}» уже есть в списке. Выбрать его или изменить имя нового клиента?',
         customers_use_existing: 'Выбрать существующего',
         customers_change_name: 'Изменить имя',

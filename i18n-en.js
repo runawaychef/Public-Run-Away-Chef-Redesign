@@ -1361,6 +1361,7 @@ I18N.en = {
         orders_unsaved_open: 'Open',
         customers_new_row: '+ New customer',
         customers_new_row_named: '+ New customer “{name}”',
+        ing_new_row_named: '+ New ingredient “{name}”',
         customers_duplicate_confirm: 'Customer “{name}” already exists. Select it or change the name of the new customer?',
         customers_use_existing: 'Select existing',
         customers_change_name: 'Change name',

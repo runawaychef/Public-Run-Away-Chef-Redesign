@@ -478,7 +478,8 @@ async function saveSfdHeader() {
 function fillNewSfRecipeIngredientSelect() {
     setupSearchDropdown('newSfRecipeIngredient', 'newSfRecipeIngredientDropdown',
         () => ingredientsOnly().sort((a,b)=>(a.name||"").localeCompare(b.name||"")).map(i => i.name),
-        null, (text) => openQuickAddIngredientModal(text, 'semiFinished'));
+        null, (text) => openQuickAddIngredientModal(text, 'semiFinished'),
+        { createLabel: (q) => t('ing_new_row_named').replace('{name}', () => q) });
 }
 
 function renderSemiFinishedRecipe(sf) {

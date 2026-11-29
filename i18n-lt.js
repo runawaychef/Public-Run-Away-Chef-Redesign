@@ -1359,6 +1359,7 @@ I18N.lt = {
         orders_unsaved_open: 'Atidaryti',
         customers_new_row: '+ Naujas klientas',
         customers_new_row_named: '+ Naujas klientas „{name}“',
+        ing_new_row_named: '+ Naujas ingredientas „{name}“',
         customers_duplicate_confirm: 'Klientas „{name}“ jau yra sąraše. Pasirinkti jį ar pakeisti naujo kliento vardą?',
         customers_use_existing: 'Pasirinkti esamą',
         customers_change_name: 'Pakeisti vardą',

@@ -699,7 +699,8 @@ function fillNewRecipeIngredientSelect() {
             ? activeSemiFinished().sort((a,b)=>(a.name||"").localeCompare(b.name||"")).map(s => s.name + t('prod_sf_suffix'))
             : [];
         return names.concat(sfNames);
-    }, null, (text) => openQuickAddIngredientModal(text, 'product'));
+    }, null, (text) => openQuickAddIngredientModal(text, 'product'),
+        { createLabel: (q) => t('ing_new_row_named').replace('{name}', () => q) });
 }
 
 // Находит ингредиент/полуфабрикат по тексту, введённому в поле поиска.

@@ -1359,6 +1359,7 @@ I18N.uk = {
         orders_unsaved_open: 'Відкрити',
         customers_new_row: '+ Новий клієнт',
         customers_new_row_named: '+ Новий клієнт «{name}»',
+        ing_new_row_named: '+ Новий інгредієнт «{name}»',
         customers_duplicate_confirm: 'Клієнт «{name}» уже є в списку. Обрати його чи змінити ім’я нового клієнта?',
         customers_use_existing: 'Обрати наявного',
         customers_change_name: 'Змінити ім’я',
