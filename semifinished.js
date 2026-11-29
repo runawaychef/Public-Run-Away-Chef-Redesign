@@ -549,6 +549,7 @@ async function addIngredientToSfRecipe() {
         if (!sf.ingredients) sf.ingredients = [];
         sf.ingredients.push({ id: data.id, ingredient_id: ingredientId, quantity: Number(data.quantity) });
         renderSemiFinishedRecipe(sf);
+        await resetSfRecipeConfirmed(sf);
         logActivity('semiFinished', `${t('log_added_to_recipe')} «${sf.name}»: «${ing.name}» (${quantity})`);
         inputEl.value = '';
         document.getElementById('newSfRecipeQty').value = '';
@@ -596,9 +597,12 @@ async function saveSfRecipeItemEdit() {
             ingredient_id: ingredientId, quantity
         }).eq('id', ri.id);
         if (error) throw error;
+        // v1002: «Сохранить» без изменений подтверждение рецепта не снимает
+        const itemChanged = Number(ri.quantity) !== quantity || ri.ingredient_id !== ingredientId;
         sf.ingredients[editSfRecipeItemIdx] = { id: ri.id, ingredient_id: ingredientId, quantity };
         renderSemiFinishedRecipe(sf);
         closeModal();
+        if (itemChanged) await resetSfRecipeConfirmed(sf);
         logActivity('semiFinished', `${t('log_ingredient_changed_in_recipe')} «${sf.name}»`);
     } catch (e) { console.error(e); showInfo(t('error_save_check_connection')); }
     finally { hideLoading(); }
@@ -704,6 +708,7 @@ async function copySfRecipeFromByName(sourceName) {
         if (!sf.ingredients) sf.ingredients = [];
         data.forEach(d => sf.ingredients.push({ id: d.id, ingredient_id: d.ingredient_id, quantity: Number(d.quantity) }));
         renderSemiFinishedRecipe(sf);
+        await resetSfRecipeConfirmed(sf);
         logActivity('semiFinished', `${t('log_copied_to_recipe')} «${sf.name}»: ${toCopy.length} ${t('sf_position_many')} ${t('sf_copy_positions_confirm_from')} «${sourceName}»`);
     } catch (e) { console.error(e); showInfo(t('error_save_check_connection')); }
     finally { hideLoading(); }

@@ -794,6 +794,7 @@ async function addIngredientToRecipe() {
         if (!prod.ingredients) prod.ingredients = [];
         prod.ingredients.push({ id: data.id, ingredient_id: data.ingredient_id, semi_finished_id: data.semi_finished_id, quantity: Number(data.quantity) });
         renderProductRecipe(prod);
+        await resetProductRecipeConfirmed(prod);
         let itemName = '';
         if (type === 'sf') {
             const sf = semiFinished.find(s => s.id === selectedId);
@@ -866,6 +867,10 @@ async function saveRecipeItemEdit() {
         suppressRealtimeFor3s();
         const { error } = await db.from('product_ingredients').update(updateRow).eq('id', ri.id);
         if (error) throw error;
+        // v1002: «Сохранить» без изменений подтверждение рецепта не снимает
+        const itemChanged = Number(ri.quantity) !== quantity
+            || (ri.semi_finished_id || null) !== (updateRow.semi_finished_id || null)
+            || (ri.ingredient_id || null) !== (updateRow.ingredient_id || null);
         prod.ingredients[editRecipeItemIdx] = {
             id: ri.id,
             ingredient_id: type === 'sf' ? null : selectedId,
@@ -874,6 +879,7 @@ async function saveRecipeItemEdit() {
         };
         renderProductRecipe(prod);
         closeModal();
+        if (itemChanged) await resetProductRecipeConfirmed(prod);
         logActivity('product', `${t('log_ingredient_changed_in_recipe')} «${prod.name}»`);
     } catch (e) { console.error(e); showInfo(t('error_save_check_connection')); }
     finally { hideLoading(); }
@@ -1000,6 +1006,7 @@ async function copyRecipeFromProductByName(sourceName) {
         if (!prod.ingredients) prod.ingredients = [];
         data.forEach(d => prod.ingredients.push({ id: d.id, ingredient_id: d.ingredient_id, semi_finished_id: d.semi_finished_id, quantity: Number(d.quantity) }));
         renderProductRecipe(prod);
+        await resetProductRecipeConfirmed(prod);
         logActivity('product', `${t('log_copied_to_recipe')} «${prod.name}»: ${toCopy.length} ${t('sf_position_many')} ${t('sf_copy_positions_confirm_from')} «${sourceName}»`);
     } catch (e) { console.error(e); showInfo(t('error_save_check_connection')); }
     finally { hideLoading(); }
