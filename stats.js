@@ -1,7 +1,7 @@
 // ==================== СТАТИСТИКА ====================
 // Раздел «Статистика» — вкладка (showTab('stats')): главный экран из плиток и страницы раскрытия
 // (Клиенты, Выручка и прибыль, Топ изделий, Рентабельность, Ингредиенты); ниже в файле.
-// Здесь же: roundQty, подписи «с НДС», экспорт резервной копии.
+// Здесь же: roundQty, подписи «с НДС».
 // Обычный скрипт (без модулей) — функции доступны глобально.
 // Зависит от: orders/customers/products/ingredients (главный скрипт), money.js, dates.js.
 
@@ -23,37 +23,6 @@ function refreshVatLabels() {
     // Заголовок колонки "Итого с НДС" в таблице заказов
     const ordersTotalCol = document.getElementById('ordersColTotalVat');
     if (ordersTotalCol) ordersTotalCol.textContent = t(vat ? 'orders_col_total_vat' : 'orders_col_total_novat');
-}
-
-function downloadBackup() {
-    // Экспорт текущих данных (из кэша) в JSON для резервной копии
-    const exportOrders = ordersWithCancelled().map(o => ({
-        id: o.id,
-        cancelled_at: o.cancelled_at || undefined,
-        customer: o.customer,
-        date: o.date,
-        status: o.status,
-        discount: o.discount,
-        vat_exempt: o.vat_exempt,
-        notes: o.notes,
-        items: orderBillItems(o).map(it => ({ product: it.product, quantity: it.quantity, price: it.price }))
-    }));
-    const data = {
-        products: products.map(p => ({ name: p.name, price: p.price })),
-        customers: customers.map(c => ({ name: c.name, contact: c.contact, discount: c.discount })),
-        orders: exportOrders
-    };
-    const json = JSON.stringify(data, null, 2);
-    const blob = new Blob([json], { type: 'application/json' });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a');
-    const date = getLocalDateStr(0);
-    a.href     = url;
-    a.download = `runwaychef_backup_${date}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
 }
 
 // ==================== ГЛАВНЫЙ ЭКРАН «СТАТИСТИКИ» — 6 плиток (31.10.2026) ====================

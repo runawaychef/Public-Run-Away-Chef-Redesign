@@ -390,7 +390,7 @@ function renderEmployeePickerList() {
 // Соответствие столбца в базе и CSS-класса, которым помечены элементы интерфейса
 const PERM_CLASS_MAP = {
     can_delete: 'perm-delete',
-    can_manage_inventory: 'perm-inventory',
+    can_manage_inventory: 'perm-inventory', // v1000: право «Изменение меню и рецептов»
     can_view_reports: 'perm-reports'
 };
 
@@ -398,6 +398,40 @@ const PERM_CLASS_MAP = {
 // (списки, где HTML пересоздаётся заново при каждом обновлении — статичная метка perm-* тут не сработает)
 function hasPermission(field) {
     return !!(currentEmployee && (currentEmployee.is_owner || currentEmployee[field]));
+}
+
+// v1000: право «Изменение меню и рецептов» (колонка can_manage_inventory). Без него изделия и
+// полуфабрикаты только для просмотра; приход, списание, инвентаризация и изготовление доступны всем.
+function canEditMenu() { return hasPermission('can_manage_inventory'); }
+function requireMenuEdit() {
+    if (canEditMenu()) return true;
+    if (typeof showInfo === 'function') showInfo(t('menu_edit_denied'));
+    return false;
+}
+// Карточки изделия и полуфабриката: режим «только просмотр» (класс menu-ro, элементы .menu-lock скрыты в CSS)
+function applyMenuEditLock() {
+    const ro = !canEditMenu();
+    ['productDetail', 'semiFinishedDetail'].forEach(id => document.getElementById(id)?.classList.toggle('menu-ro', ro));
+    ['pdName', 'pdUnit', 'pdPrice', 'pdBatchSize', 'pdRecipeConfirmed', 'pdTrackStock',
+     'sfdName', 'sfdBatchSize', 'sfdUnit', 'sfdRecipeConfirmed', 'sfdTrackStock', 'sfdShelfDays']
+        .forEach(id => { const el = document.getElementById(id); if (el) el.disabled = ro; });
+}
+// После смены сотрудника или прав: списки и открытая карточка перерисовываются под новые права
+function refreshMenuViews() {
+    applyMenuEditLock();
+    try {
+        if (typeof renderProductCards === 'function') { renderProductCards(); filterProductsList(); }
+        if (typeof renderSemiFinishedCards === 'function') { renderSemiFinishedCards(); filterSemiFinishedList(); }
+        if (document.getElementById('productDetail')?.classList.contains('active')) {
+            const p = products.find(x => x.id === currentProductId);
+            if (p) { renderPdPhotoUI(p.photo_url); renderCostItemsEditor('pdCostItemsBox', 'p'); renderProductRecipe(p); }
+        }
+        if (document.getElementById('semiFinishedDetail')?.classList.contains('active')) {
+            const s = semiFinished.find(x => x.id === currentSemiFinishedId);
+            if (s) { renderCostItemsEditor('sfdCostItemsBox', 's'); renderSemiFinishedRecipe(s); }
+        }
+        if (typeof refreshFab === 'function') refreshFab();
+    } catch (e) { console.error('refreshMenuViews:', e); }
 }
 
 // Показывает/скрывает элементы интерфейса согласно правам сотрудника.
@@ -432,6 +466,7 @@ function applyPermissions(emp) {
     applyCostVisibility();
     applyActivityLogVisibility();
     applyTeamVisibility();
+    refreshMenuViews();
 }
 
 // Блоки себестоимости/прибыли (класс .perm-view-costs) скрыты, если недоступны

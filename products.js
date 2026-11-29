@@ -88,8 +88,8 @@ function renderProductCards() {
         }
         const photoSrc = p.photo_url ? escapeHtml(p.photo_url) : PRODUCT_PLACEHOLDER_SRC;
         html += `
-        <div class="oc-swipe-wrap" data-name="${escapeHtml((p.name || '').toLowerCase())}" style="--oc-swipe-x:-72px;">
-            ${refCopySwipeBtnHtml(`quickCopyProductFromSwipe(${realIdx})`)}
+        <div class="oc-swipe-wrap" data-name="${escapeHtml((p.name || '').toLowerCase())}" style="--oc-swipe-x:${canEditMenu() ? '-72px' : '0px'};">
+            ${canEditMenu() ? refCopySwipeBtnHtml(`quickCopyProductFromSwipe(${realIdx})`) : ''}
             <div class="order-card" style="cursor:pointer;" onclick="openProductDetail(${p.id})">
                 <div class="order-card-body">
                     <div style="display:flex; gap:12px; align-items:center;">
@@ -102,16 +102,23 @@ function renderProductCards() {
                             <div class="pc-tags">${subParts.join('')}</div>
                         </div>
                     </div>
-                    ${stockCardCellsHtml3(
+                    ${productCostCellsHtml([
                         [t('prod_cell_cost'), costVal, hasUnit ? '#3c3a34' : '#a29c8c'],
                         [t('prod_cell_profit'), profitVal, profitColor],
-                        [t('prod_cell_margin'), marginVal, profitColor])}
+                        [t('prod_cell_margin'), marginVal, profitColor]])}
                 </div>
             </div>
         </div>`;
     });
     body.innerHTML = html + productArchiveBlockHtml();
     initCopySwipeDelegation('productCardsBody');
+}
+
+// v1000: без права «Видеть себестоимость и маржу» ячеек нет; прибыль и маржа — только на Full
+function productCostCellsHtml(cells) {
+    if (!hasPermission('can_view_costs')) return '';
+    const list = hasPlanFeature('cost_analytics') ? cells : cells.slice(0, 1);
+    return '<div class="oc-cells">' + list.map((x, i) => `<div class="oc-cell${i ? ' oc-cell-sep' : ''}"><div class="oc-cell-lbl">${x[0]}</div><div class="oc-cell-val" style="color:${x[2]};">${x[1]}</div></div>`).join('') + '</div>';
 }
 
 function quickCopyProductFromSwipe(realIdx) {
@@ -151,6 +158,7 @@ let _isNewProduct = false;
 let _pdCopyFrom = null; // при копировании: {batch_size, cost_items} исходного изделия (в новой карточке этих полей нет)
 
 async function createDraftProductAndOpen() {
+    if (!requireMenuEdit()) return;
     // Открываем пустую карточку локально — без записи в БД
     _isNewProduct = true;
     _pdCopyFrom = null;
@@ -186,6 +194,7 @@ async function createDraftProductAndOpen() {
 }
 
 async function saveNewProduct() {
+    if (!requireMenuEdit()) return;
     const name  = (document.getElementById('pdName')?.value || '').trim();
     const unit  = document.getElementById('pdUnit')?.value || 'pcs';
     const price = parseFloat(document.getElementById('pdPrice')?.value) || 0;
@@ -250,6 +259,7 @@ async function cleanupProductDraftIfEmpty(prodId) {
 // для рецепта есть отдельная функция "Скопировать рецепт" внутри карточки)
 // и сразу открывает карточку копии для донастройки.
 async function copyProduct(i) {
+    if (!requireMenuEdit()) return;
     const src = products[i];
     if (!src) return;
     // Новая несохранённая карточка с данными исходного изделия: в БД ничего не пишется до «Сохранить»
@@ -469,6 +479,8 @@ function openProductDetail(productId) {
     requestAnimationFrame(pdSyncPhotoSize);
     document.getElementById('pdCopyBox')?.classList.add('hidden');
     renderProductCostChart(prod);
+    applyCostVisibility();
+    applyMenuEditLock();
     refreshFab();
 }
 
@@ -538,6 +550,7 @@ async function closeProductDetail() {
     if (recipeBlock) recipeBlock.classList.remove('hidden');
     const costChartBlock = document.getElementById('pdCostChartBlock');
     if (costChartBlock) costChartBlock.classList.remove('hidden');
+    applyCostVisibility(); // v1000: снова скрыть то, что недоступно по праву или тарифу
     if (leavingId !== null) await cleanupProductDraftIfEmpty(leavingId);
     displayProducts();
     refreshFab();
@@ -576,6 +589,7 @@ async function restoreArchivedParts(parts) {
     }
 }
 async function archiveProduct() {
+    if (!requireMenuEdit()) return;
     const prod = products.find(p => p.id === currentProductId);
     if (!prod) return;
     const u = productUsage(prod);
@@ -608,6 +622,7 @@ async function archiveProduct() {
     } finally { hideLoading(); }
 }
 async function restoreProduct(id) {
+    if (!requireMenuEdit()) return;
     const prod = products.find(p => p.id === id);
     if (!prod) return;
     const parts = archivedRecipeParts(prod);
@@ -638,6 +653,7 @@ function productArchiveBlockHtml() {
 
 // Удаление изделия прямо из его карточки
 function deleteCurrentProduct() {
+    if (!requireMenuEdit()) return;
     const idx = products.findIndex(p => p.id === currentProductId);
     if (idx === -1) return;
     const prod = products[idx];
@@ -646,6 +662,7 @@ function deleteCurrentProduct() {
 }
 
 async function savePdHeader() {
+    if (!canEditMenu()) return;
     if (_isNewProduct) return;
     const prod = products.find(p => p.id === currentProductId);
     if (!prod) return;
@@ -728,13 +745,15 @@ function renderProductRecipe(prod) {
             const lineCost = unitPrice * ri.quantity;
             const row = document.createElement('tr');
             row.className = 'border-b';
-            row.style.cursor = 'pointer';
-            row.onclick = () => openEditRecipeItemModal(i); // строка кликабельна — окно правки, как в позициях заказа
+            if (canEditMenu()) {
+                row.style.cursor = 'pointer';
+                row.onclick = () => openEditRecipeItemModal(i); // строка кликабельна — окно правки, как в позициях заказа
+            }
             row.innerHTML = `
                 <td class="p-0.5 table-text">${escapeHtml(displayName)}</td>
                 <td class="p-0.5 table-text text-center">${ri.quantity} ${unitLabel}</td>
-                <td class="p-0.5 table-text text-center font-medium">${formatMoney(lineCost)}</td>
-                <td class="p-0.5 text-center">
+                <td class="p-0.5 table-text text-center font-medium perm-view-costs-base${hasPermission('can_view_costs') ? '' : ' hidden'}">${formatMoney(lineCost)}</td>
+                <td class="p-0.5 text-center menu-lock">
                     ${hasPermission('can_delete') ? svgDelete(`event.stopPropagation();deleteRecipeItem(${i})`) : ''}
                 </td>`;
             tbody.appendChild(row);
@@ -753,6 +772,7 @@ function renderProductRecipe(prod) {
 }
 
 async function addIngredientToRecipe() {
+    if (!requireMenuEdit()) return;
     const prod = products.find(p => p.id === currentProductId);
     if (!prod) return;
     const inputEl = document.getElementById('newRecipeIngredient');
@@ -790,6 +810,7 @@ async function addIngredientToRecipe() {
 }
 
 function openEditRecipeItemModal(i) {
+    if (!requireMenuEdit()) return;
     const prod = products.find(p => p.id === currentProductId);
     if (!prod) return;
     editRecipeItemIdx = i;
@@ -825,6 +846,7 @@ function openEditRecipeItemModal(i) {
 }
 
 async function saveRecipeItemEdit() {
+    if (!requireMenuEdit()) return;
     const prod = products.find(p => p.id === currentProductId);
     if (!prod || editRecipeItemIdx === null) return;
     const selectedRaw = document.getElementById('editRecipeIngredient').value;
@@ -858,6 +880,7 @@ async function saveRecipeItemEdit() {
 }
 
 function deleteRecipeItem(i) {
+    if (!requireMenuEdit()) return;
     const prod = products.find(p => p.id === currentProductId);
     if (!prod) return;
     const ri = prod.ingredients[i];
@@ -878,6 +901,7 @@ function deleteRecipeItem(i) {
 // чтобы не вводить в заблуждение — рецепт нужно подтвердить заново.
 
 async function toggleRecipeConfirmed() {
+    if (!requireMenuEdit()) return;
     const prod = products.find(p => p.id === currentProductId);
     if (!prod) return;
     const checked = document.getElementById('pdRecipeConfirmed').checked;
@@ -895,6 +919,7 @@ async function toggleRecipeConfirmed() {
 }
 
 async function toggleTrackStock() {
+    if (!requireMenuEdit()) return;
     const prod = products.find(p => p.id === currentProductId);
     if (!prod) return;
     const checked = document.getElementById('pdTrackStock').checked;
@@ -945,6 +970,7 @@ function setupCopyRecipeControl(prod) {
 }
 
 async function copyRecipeFromProductByName(sourceName) {
+    if (!requireMenuEdit()) return;
     const prod = products.find(p => p.id === currentProductId);
     const src = products.find(p => p.name === sourceName);
     if (!prod || !src) return;
@@ -1017,10 +1043,13 @@ function renderPdPhotoUI(photoUrl) {
         editBtn.classList.add('hidden'); // без фото — кликабельна вся плашка "Добавить фото", отдельная кнопка не нужна
     }
     // Пока фото нет — весь квадрат кликом открывает выбор файла (клик по empty-плашке)
-    empty.onclick = () => document.getElementById('pdPhotoFileInput').click();
+    empty.onclick = () => { if (canEditMenu()) document.getElementById('pdPhotoFileInput').click(); };
+    const addLbl = empty.querySelector('span');
+    if (addLbl) addLbl.style.visibility = canEditMenu() ? '' : 'hidden';
 }
 
 function handleProductPhotoFileSelected(input) {
+    if (!requireMenuEdit()) return;
     const file = input.files && input.files[0];
     input.value = ''; // чтобы повторный выбор того же файла тоже сработал
     if (!file) return;
@@ -1112,6 +1141,7 @@ function drawProductPhotoCropCanvas() {
 })();
 
 async function applyProductPhotoCrop() {
+    if (!requireMenuEdit()) return;
     if (!_pdPhotoCropImg || (!currentProductId && !_isNewProduct)) return;
     const out = document.createElement('canvas');
     out.width = PRODUCT_PHOTO_CROP_OUTPUT_SIZE;
@@ -1193,6 +1223,7 @@ function _ciSetupNameDropdown(inputId, dropdownId, nextFocusId) {
 }
 let _ciEditIdx = { p: null, s: null };
 function ciEdit(kind, i) {
+    if (!requireMenuEdit() || !hasPermission('can_view_costs')) return;
     const ent = _ciEnt(kind); if (!ent) return;
     const it = costItemsOf(ent)[i]; if (!it) return;
     _ciEditIdx = { p: null, s: null }; _ciEditIdx[kind] = i; _ciEditKind = kind;
@@ -1206,6 +1237,7 @@ function ciEdit(kind, i) {
 }
 let _ciEditKind = 'p';
 async function saveCiEdit() {
+    if (!requireMenuEdit() || !hasPermission('can_view_costs')) return;
     const kind = _ciEditKind, i = _ciEditIdx[kind];
     closeModal();
     const ent = _ciEnt(kind); if (!ent || i === null || i === undefined) return;
@@ -1221,6 +1253,9 @@ function renderCostItemsEditor(boxId, kind) {
     const box = document.getElementById(boxId);
     const ent = _ciEnt(kind);
     if (!box || !ent) return;
+    // v1000: без права на себестоимость расходы не выводятся совсем; без права на меню — только просмотр
+    if (!hasPermission('can_view_costs')) { box.innerHTML = ''; return; }
+    const editable = canEditMenu();
     const items = costItemsOf(ent);
     if (kind === 's') items.forEach(it => { it.p = 'b'; }); // у полуфабриката все статьи на партию
     const perU = _ciPerUnitLabel(ent, kind);
@@ -1233,7 +1268,7 @@ function renderCostItemsEditor(boxId, kind) {
                 <option value="b"${isUnit ? '' : ' selected'}>${escapeHtml(t('cost_per_batch'))}</option></select>`;
     const rows = items.map((it, i) => {
         const perCell = !showPer ? '' : `<td class="p-0.5 table-text text-center">${escapeHtml(it.p === 'u' ? perU : t('cost_per_batch'))}</td>`;
-        return `<tr class="border-b" style="cursor:pointer" onclick="ciEdit('${kind}',${i})"><td class="p-0.5 table-text">${escapeHtml(costItemName(it))}</td><td class="p-0.5 table-text text-center">${formatMoney(Number(it.a) || 0)}</td>${perCell}<td class="p-0.5 text-center">${svgDelete(`event.stopPropagation();ciRemove('${kind}',${i})`)}</td></tr>`;
+        return `<tr class="border-b"${editable ? ` style="cursor:pointer" onclick="ciEdit('${kind}',${i})"` : ''}><td class="p-0.5 table-text">${escapeHtml(costItemName(it))}</td><td class="p-0.5 table-text text-center">${formatMoney(Number(it.a) || 0)}</td>${perCell}<td class="p-0.5 text-center menu-lock">${svgDelete(`event.stopPropagation();ciRemove('${kind}',${i})`)}</td></tr>`;
     }).join('');
     const entry = `<tr>
         <td class="p-1"><div class="search-input-wrap"><input id="ciNewName_${kind}" type="text" placeholder="${escapeHtml(t('cost_item_name_ph'))}" autocomplete="off" class="${IN}"><div id="ciNewNameDd_${kind}" class="search-dropdown hidden"></div></div></td>
@@ -1241,12 +1276,13 @@ function renderCostItemsEditor(boxId, kind) {
         ${showPer ? `<td class="p-1">${perSel('ciNewPer_' + kind, '', true)}</td>` : ''}
         <td class="p-1 text-center"><button type="button" onclick="ciAddFromRow('${kind}')" class="pill-btn" style="font-size:11px;padding:4px 7px;line-height:1.15;white-space:normal;">${escapeHtml(t('cost_item_add'))}</button></td></tr>`;
     box.innerHTML = `<table class="w-full table-auto table-clean mb-1 recipe-entry-tbl">
-            <thead><tr style="background-color:#e3e8df;">${th(t('cost_col_name'), W[0])}${th(t('cost_col_sum'), W[1])}${showPer ? th(t('cost_col_basis'), W[2]) : ''}${th(t('sf_col_actions'), W[W.length - 1])}</tr><tr class="tbl-gap"><th colspan="${showPer ? 4 : 3}"></th></tr></thead>
-            <tbody>${rows}</tbody><tfoot>${entry}</tfoot>
+            <thead><tr style="background-color:#e3e8df;">${th(t('cost_col_name'), W[0])}${th(t('cost_col_sum'), W[1])}${showPer ? th(t('cost_col_basis'), W[2]) : ''}<th class="p-1 text-xs menu-lock" style="width:${W[W.length - 1]}%">${escapeHtml(t('sf_col_actions'))}</th></tr><tr class="tbl-gap"><th colspan="${showPer ? 4 : 3}"></th></tr></thead>
+            <tbody>${rows}</tbody><tfoot class="menu-lock">${entry}</tfoot>
         </table>`;
     _ciSetupNameDropdown('ciNewName_' + kind, 'ciNewNameDd_' + kind, 'ciNewAmt_' + kind);
 }
 function ciAddFromRow(kind) {
+    if (!requireMenuEdit() || !hasPermission('can_view_costs')) return;
     const ent = _ciEnt(kind); if (!ent) return;
     const name = (document.getElementById('ciNewName_' + kind)?.value || '').trim();
     const amt = Math.max(0, parseFloat(parseFloat(document.getElementById('ciNewAmt_' + kind)?.value || 0).toFixed(2)) || 0);
@@ -1257,12 +1293,14 @@ function ciAddFromRow(kind) {
     ciSave(kind);
 }
 function ciRemove(kind, i) {
+    if (!requireMenuEdit() || !hasPermission('can_view_costs')) return;
     const ent = _ciEnt(kind); if (!ent) return;
     ent.cost_items = costItemsOf(ent).filter((_, j) => j !== i);
     renderCostItemsEditor(kind === 'p' ? 'pdCostItemsBox' : 'sfdCostItemsBox', kind);
     ciSave(kind);
 }
 function ciChange(kind, i, field, val) {
+    if (!requireMenuEdit() || !hasPermission('can_view_costs')) return;
     const ent = _ciEnt(kind); if (!ent) return;
     const it = costItemsOf(ent)[i]; if (!it) return;
     if (field === 'n') { it.n = String(val).trim(); delete it.k; }
@@ -1271,6 +1309,7 @@ function ciChange(kind, i, field, val) {
     ciSave(kind);
 }
 async function ciSave(kind) {
+    if (!requireMenuEdit() || !hasPermission('can_view_costs')) return;
     const ent = _ciEnt(kind); if (!ent) return;
     const clean = costItemsOf(ent).filter(it => (it.k || it.n) || Number(it.a)).map(it => {
         const o = { a: Number(it.a) || 0, p: it.p === 'u' ? 'u' : 'b' };

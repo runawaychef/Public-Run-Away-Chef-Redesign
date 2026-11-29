@@ -109,8 +109,8 @@ function renderSemiFinishedCards() {
             return;
         }
         (isAttn ? htmlAttn : htmlOk).push(`
-        <div class="oc-swipe-wrap" data-name="${escapeHtml((sf.name || '').toLowerCase())}" data-critical="${isAttn ? '1' : '0'}" data-low="${(isCritical || expAttn) ? '1' : '0'}" style="--oc-swipe-x:-72px;">
-            ${refCopySwipeBtnHtml(`quickCopySemiFinishedFromSwipe(${realIdx})`)}
+        <div class="oc-swipe-wrap" data-name="${escapeHtml((sf.name || '').toLowerCase())}" data-critical="${isAttn ? '1' : '0'}" data-low="${(isCritical || expAttn) ? '1' : '0'}" style="--oc-swipe-x:${canEditMenu() ? '-72px' : '0px'};">
+            ${canEditMenu() ? refCopySwipeBtnHtml(`quickCopySemiFinishedFromSwipe(${realIdx})`) : ''}
             <div class="order-card" style="cursor:pointer;" onclick="openSemiFinishedDetail(${sf.id})">
                 ${stripe}
                 <div class="order-card-body">
@@ -168,6 +168,7 @@ function clearSemiFinishedSearch() {
 let _draftSemiFinishedIds = new Set();
 
 async function createDraftSemiFinishedAndOpen(arg) {
+    if (!requireMenuEdit()) return;
     // из кнопки «+» сюда приходит событие клика; при копировании — исходный полуфабрикат
     const copySrc = (arg && arg.batch_size !== undefined && arg.id !== undefined) ? arg : null;
     suppressRealtimeFor3s();
@@ -269,6 +270,7 @@ async function cleanupAbandonedSemiFinishedDrafts() {
 // и сразу открывает карточку копии для донастройки. По тому же принципу,
 // что и copyProduct() в products.js.
 async function copySemiFinished(i) {
+    if (!requireMenuEdit()) return;
     const src = semiFinished[i];
     if (!src) return;
     // Новая карточка-черновик: пока не нажато «Сохранить», это пустое название (чистится как обычный черновик)
@@ -323,6 +325,8 @@ function openSemiFinishedDetail(sfId) {
     setupCopySfRecipeControl(sf);
     renderSfStockBlock(sf);
     loadSfPriceHistory(sf); // раздел «История склада» (итог в заголовке) — 21.10
+    applyCostVisibility();
+    applyMenuEditLock();
     refreshFab();
 }
 
@@ -359,6 +363,7 @@ function refreshSfDelBtn(sf) {
     else { b.setAttribute('data-i18n', 'sf_delete_btn'); b.textContent = t('sf_delete_btn'); }
 }
 async function archiveSemiFinished() {
+    if (!requireMenuEdit()) return;
     const sf = semiFinished.find(s => s.id === currentSemiFinishedId);
     if (!sf) return;
     const u = sfUsage(sf);
@@ -404,6 +409,7 @@ async function archiveSemiFinished() {
     } finally { hideLoading(); }
 }
 async function restoreSemiFinished(id) {
+    if (!requireMenuEdit()) return;
     const sf = semiFinished.find(s => s.id === id);
     if (!sf) return;
     const parts = archivedRecipeParts(sf);
@@ -437,6 +443,7 @@ function sfArchiveBlockHtml(ctx) {
 
 // Удаление полуфабриката прямо из его карточки (то же окно подтверждения, что и из списка)
 function deleteCurrentSemiFinished() {
+    if (!requireMenuEdit()) return;
     const idx = semiFinished.findIndex(s => s.id === currentSemiFinishedId);
     if (idx === -1) return;
     const sf = semiFinished[idx];
@@ -445,6 +452,7 @@ function deleteCurrentSemiFinished() {
 }
 
 async function saveSfdHeader() {
+    if (!canEditMenu()) return;
     const sf = semiFinished.find(s => s.id === currentSemiFinishedId);
     if (!sf) return;
     const name = document.getElementById('sfdName').value.trim();
@@ -487,16 +495,18 @@ function renderSemiFinishedRecipe(sf) {
             const unitPrice = ing ? ingredientUnitPrice(ing) : 0;
             const lineCost = unitPrice * ri.quantity;
             const isPrimary = !!ri.is_primary;
-            const starBtn = `<button onclick="event.stopPropagation();setSfPrimaryIngredient(${i})" title="${t('sf_make_primary')}" class="inline-flex sf-star-btn${isPrimary ? ' active' : ''}"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="${isPrimary ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.562.562 0 00-.586 0L6.98 21.539a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.562.562 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"/></svg></button>`;
+            const starBtn = !canEditMenu() ? (isPrimary ? '<span style="color:#d9a441;">★</span>' : '') : `<button onclick="event.stopPropagation();setSfPrimaryIngredient(${i})" title="${t('sf_make_primary')}" class="inline-flex sf-star-btn${isPrimary ? ' active' : ''}"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="${isPrimary ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.562.562 0 00-.586 0L6.98 21.539a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.562.562 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"/></svg></button>`;
             const row = document.createElement('tr');
             row.className = 'border-b';
-            row.style.cursor = 'pointer';
-            row.onclick = () => openEditSfRecipeItemModal(i); // строка кликабельна — окно правки, как в позициях заказа
+            if (canEditMenu()) {
+                row.style.cursor = 'pointer';
+                row.onclick = () => openEditSfRecipeItemModal(i); // строка кликабельна — окно правки, как в позициях заказа
+            }
             row.innerHTML = `
                 <td class="p-0.5 table-text">${starBtn} ${escapeHtml(ing ? ing.name : t('sf_ingredient_deleted'))}</td>
                 <td class="p-0.5 table-text text-center">${ri.quantity} ${ing ? unitAbbrev(ing.unit) : ''}</td>
-                <td class="p-0.5 table-text text-center font-medium">${formatMoney(lineCost)}</td>
-                <td class="p-0.5 text-center">
+                <td class="p-0.5 table-text text-center font-medium perm-view-costs-base${hasPermission('can_view_costs') ? '' : ' hidden'}">${formatMoney(lineCost)}</td>
+                <td class="p-0.5 text-center menu-lock">
                     ${hasPermission('can_delete') ? svgDelete(`event.stopPropagation();deleteSfRecipeItem(${i})`) : ''}
                 </td>`;
             tbody.appendChild(row);
@@ -517,6 +527,7 @@ function renderSemiFinishedRecipe(sf) {
 }
 
 async function addIngredientToSfRecipe() {
+    if (!requireMenuEdit()) return;
     const sf = semiFinished.find(s => s.id === currentSemiFinishedId);
     if (!sf) return;
     const inputEl = document.getElementById('newSfRecipeIngredient');
@@ -548,6 +559,7 @@ async function addIngredientToSfRecipe() {
 let editSfRecipeItemIdx = null;
 
 function openEditSfRecipeItemModal(i) {
+    if (!requireMenuEdit()) return;
     const sf = semiFinished.find(s => s.id === currentSemiFinishedId);
     if (!sf) return;
     editSfRecipeItemIdx = i;
@@ -566,6 +578,7 @@ function openEditSfRecipeItemModal(i) {
 }
 
 async function saveSfRecipeItemEdit() {
+    if (!requireMenuEdit()) return;
     const sf = semiFinished.find(s => s.id === currentSemiFinishedId);
     if (!sf || editSfRecipeItemIdx === null) return;
     const ingredientIdRaw = document.getElementById('editSfRecipeIngredient').value;
@@ -592,6 +605,7 @@ async function saveSfRecipeItemEdit() {
 }
 
 function deleteSfRecipeItem(i) {
+    if (!requireMenuEdit()) return;
     const sf = semiFinished.find(s => s.id === currentSemiFinishedId);
     if (!sf) return;
     const ri = sf.ingredients[i];
@@ -601,6 +615,7 @@ function deleteSfRecipeItem(i) {
 
 // ==================== ПОДТВЕРЖДЕНИЕ "РЕЦЕПТ ЗАПОЛНЕН ПОЛНОСТЬЮ" ====================
 async function toggleSfRecipeConfirmed() {
+    if (!requireMenuEdit()) return;
     const sf = semiFinished.find(s => s.id === currentSemiFinishedId);
     if (!sf) return;
     const checked = document.getElementById('sfdRecipeConfirmed').checked;
@@ -618,6 +633,7 @@ async function toggleSfRecipeConfirmed() {
 }
 
 async function toggleSfTrackStock() {
+    if (!requireMenuEdit()) return;
     const sf = semiFinished.find(s => s.id === currentSemiFinishedId);
     if (!sf) return;
     const checked = document.getElementById('sfdTrackStock').checked;
@@ -660,6 +676,7 @@ function setupCopySfRecipeControl(sf) {
 }
 
 async function copySfRecipeFromByName(sourceName) {
+    if (!requireMenuEdit()) return;
     const sf = semiFinished.find(s => s.id === currentSemiFinishedId);
     const src = activeSemiFinished().find(s => s.name === sourceName);
     if (!sf || !src) return;
@@ -803,6 +820,7 @@ function avgDailySfUsage(sfId, periodDays) {
 
 // Отметить основной ингредиент в рецепте п/ф
 async function setSfPrimaryIngredient(idx) {
+    if (!requireMenuEdit()) return;
     const sf = semiFinished.find(s => s.id === currentSemiFinishedId);
     if (!sf) return;
     showLoading();
@@ -1268,6 +1286,7 @@ function sfConfirmExpiryInit(sf) {
 
 // Сохраняет «Хранится N дн.» с карточки полуфабриката (пусто = срок не задан).
 async function saveSfShelfLife() {
+    if (!requireMenuEdit()) return;
     const sf = semiFinished.find(s => s.id === currentSemiFinishedId);
     if (!sf) return;
     const el = document.getElementById('sfdShelfDays');

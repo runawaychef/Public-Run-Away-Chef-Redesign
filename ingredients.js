@@ -803,6 +803,7 @@ async function closeIngredientDetail() {
     if (chartBlock) chartBlock.classList.remove('hidden');
     const histBlock = document.getElementById('ingPriceHistoryBlock');
     if (histBlock) histBlock.classList.remove('hidden');
+    applyPlanGating(); // v1000: «Динамика цены» снова скрывается, если тариф не Full
     if (leavingId !== null) await cleanupIngredientDraftIfEmpty(leavingId);
     displayIngredients();
     refreshFab();
@@ -970,7 +971,7 @@ function archRowHtml(name, sub, restoreCall) {
     return `<div style="grid-column:1 / -1;display:flex;align-items:center;gap:8px;padding:8px 10px;margin-bottom:6px;border:1px solid #e8e2d4;border-radius:12px;background:#fff;opacity:.85;">
         <div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(name || '')}</div>
         <div style="font-size:12px;color:#8d887b;">${escapeHtml(sub || '')}</div></div>
-        <button class="invite-share-btn" onclick="${restoreCall}">${escapeHtml(t('ing_restore_btn'))}</button></div>`;
+        ${(/^restore(Product|SemiFinished)\(/.test(restoreCall) && !canEditMenu()) ? '' : `<button class="invite-share-btn" onclick="${restoreCall}">${escapeHtml(t('ing_restore_btn'))}</button>`}</div>`;
 }
 // Архив по умолчанию свёрнут; раскрывается по нажатию на разделитель
 let _ingArchiveOpen = false;
