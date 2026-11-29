@@ -156,12 +156,12 @@ function statsRenderHome() {
     // 4. Топ изделий по сумме
     {
         const tot = {};
-        month.forEach(o => (o.items || []).forEach(it => { tot[it.product] = (tot[it.product] || 0) + it.quantity * it.price; }));
+        month.forEach(o => _stItemSums(o, (it, sum) => { tot[it.product] = (tot[it.product] || 0) + sum; }));
         const sorted = Object.entries(tot).sort((a, b) => b[1] - a[1]);
         if (sorted.length) {
             const mx = sorted[0][1];
             _stSet('stH4Val', _stMoneyVal(mx));
-            _stSet('stH4Cap', escapeHtml(t('stats_cap_first')));
+            _stSet('stH4Cap', escapeHtml(t('stats_cap_first') + (hasVat() ? ' · ' + t('stats_cap_vat') : '')));
             _stSet('stH4Mid', sorted.slice(0, 3).map(([n, v]) => `<div class="sth-br"><div class="sth-bt"><span>${escapeHtml(n)}</span><b>${escapeHtml(_stNum(v))}</b></div><div class="dc-prog"><i style="width:${mx > 0 ? Math.round(v / mx * 100) : 0}%;background:#7c9473"></i></div></div>`).join(''));
         } else { _stSet('stH4Val', '—'); _stSet('stH4Cap', ''); _stSet('stH4Mid', _stNoData()); }
         _stSet('stH4Foot', `<span>${escapeHtml(mLbl)}</span>`);
@@ -452,11 +452,18 @@ function srvRender() {
 // Период — тот же набор, что у «Клиентов» (_stclBounds/_stclOrders). Кольцо долей + список (вариант В). «Назад» — в «Статистику».
 let _stp = { range: 'month', from: '', to: '', all: false, open: null, q: '', view: [] };
 function _stpFq(v) { try { return roundQty(v).toLocaleString(typeof currentLang !== 'undefined' ? currentLang : undefined, { maximumFractionDigits: 2 }); } catch (e) { return String(roundQty(v)); } }
+// v1006: суммы позиций заказа так же, как в «Выручке» и «Клиентах»: после скидки заказа и с НДС
+// (скидка и НДС уже распределены по строкам с точностью до цента в calcTotals). Проданные материалы
+// (идут в расчёте после изделий) в «Топ изделий» не входят.
+function _stItemSums(o, cb) {
+    const lines = _orderTotals(o).lines;
+    (o.items || []).forEach((it, i) => cb(it, lines[i].gross));
+}
 function _stpTotals(bd) {
     const tot = {}, qty = {};
-    _stclOrders(bd).forEach(o => (o.items || []).forEach(it => {
+    _stclOrders(bd).forEach(o => _stItemSums(o, (it, sum) => {
         const k = it.product || '';
-        tot[k] = (tot[k] || 0) + it.quantity * it.price;
+        tot[k] = (tot[k] || 0) + sum;
         qty[k] = (qty[k] || 0) + Number(it.quantity || 0);
     }));
     return { tot, qty };
@@ -500,7 +507,7 @@ function stpRender() {
         + `<button class="stcl-chip cal${rg === 'custom' ? ' on' : ''}" onclick="stpPickRange(event)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></button>`;
     const cap = bd ? `${formatDateDMY(bd.from)} – ${formatDateDMY(bd.to)}` : t('stcl_all_cap');
     let html = `<div class="stcl-chips">${chips}</div><div class="stcl-cap">${escapeHtml(cap)}</div>`;
-    html += `<div class="stcl-card"><div class="stcl-sum"><div><div class="stcl-big">${_stMoneyVal(total)}</div><div class="stcl-lbl">${escapeHtml(t('stp_summary').replace('{n}', rows.length).replace('{q}', _stpFq(qtyAll)))}</div></div>${deltaHtml}</div></div>`;
+    html += `<div class="stcl-card"><div class="stcl-sum"><div><div class="stcl-big">${_stMoneyVal(total)}</div><div class="stcl-lbl">${escapeHtml(t('stp_summary').replace('{n}', rows.length).replace('{q}', _stpFq(qtyAll)) + (hasVat() ? ' · ' + t('stats_cap_vat') : ''))}</div></div>${deltaHtml}</div></div>`;
 
     if (!rows.length || total <= 0) {
         html += `<div class="stcl-card"><div class="stcl-empty">${escapeHtml(t('stcl_empty'))}</div></div>`;
