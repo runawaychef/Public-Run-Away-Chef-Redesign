@@ -1,4 +1,4 @@
-const CACHE_NAME = 'runwaychef-public-cache-v1007';
+const CACHE_NAME = 'runwaychef-public-cache-v1008';
 const ASSETS = [
   './index.html',
   './i18n-core.js',
@@ -67,8 +67,8 @@ self.addEventListener('install', (event) => {
       ))
     )
   );
-  // Больше не переключаемся на новую версию автоматически —
-  // ждём явной команды от пользователя (кнопка "Обновить" в приложении)
+  // Сам воркер на новую версию не переключается: приложение присылает SKIP_WAITING
+  // в безопасный момент (см. автообновление в index.html)
 });
 
 self.addEventListener('message', (event) => {

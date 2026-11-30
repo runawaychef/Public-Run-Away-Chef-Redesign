@@ -463,7 +463,8 @@ I18N.ru = {
         employees_permissions_label: 'Полномочия:',
         employees_permissions_locked: 'Права этого сотрудника недоступны для изменения.',
         employees_perm_costs: 'Видеть себестоимость и маржу',
-        employees_perm_delete: 'Удаление заказов и клиентов',
+        employees_perm_delete: 'Удаление и отмена',
+        employees_perm_delete_hint: 'Заказы, позиции, оплаты, клиенты, меню, ингредиенты. Включая отмену, корзину и архив клиентов. Позиции и упаковку в черновике может убирать каждый.',
         employees_perm_inventory: 'Изменение меню и рецептов',
         menu_edit_denied: 'Нет права «Изменение меню и рецептов».',
         employees_perm_reports: 'Просмотр отчётов и статистики',
@@ -689,8 +690,6 @@ I18N.ru = {
         stats_chart_profit: 'Прибыль',
 
         // Баннер обновления приложения
-        update_banner_text: 'Доступна новая версия приложения',
-        update_banner_btn: 'Обновить',
         update_overlay_text: 'Обновляем Simple Bake…',
 
         // Общие сообщения сохранения/обновления (переиспользуются по всему проекту)

@@ -469,7 +469,8 @@ I18N.uk = {
         employees_permissions_label: 'Повноваження:',
         employees_permissions_locked: 'Права цього співробітника недоступні для зміни.',
         employees_perm_costs: 'Бачити собівартість і маржу',
-        employees_perm_delete: 'Видалення замовлень і клієнтів',
+        employees_perm_delete: 'Видалення та скасування',
+        employees_perm_delete_hint: 'Замовлення, позиції, оплати, клієнти, меню, інгредієнти. Включно зі скасуванням, кошиком і архівом клієнтів. Позиції та пакування в чернетці може прибирати кожен.',
         employees_perm_inventory: 'Зміна меню та рецептів',
         menu_edit_denied: 'Немає права «Зміна меню та рецептів».',
         employees_perm_reports: 'Перегляд звітів і статистики',
@@ -695,8 +696,6 @@ I18N.uk = {
         stats_chart_profit: 'Прибуток',
 
         // Баннер обновления приложения
-        update_banner_text: 'Доступна нова версія застосунку',
-        update_banner_btn: 'Оновити',
         update_overlay_text: 'Оновлюємо Simple Bake…',
 
         // Общие сообщения сохранения/обновления (переиспользуются по всему проекту)

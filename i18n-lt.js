@@ -469,7 +469,8 @@ I18N.lt = {
         employees_permissions_label: 'Teisės:',
         employees_permissions_locked: 'Šio darbuotojo teisių keisti negalima.',
         employees_perm_costs: 'Matyti savikainą ir pelno maržą',
-        employees_perm_delete: 'Trinti užsakymus ir klientus',
+        employees_perm_delete: 'Trynimas ir atšaukimas',
+        employees_perm_delete_hint: 'Užsakymai, pozicijos, mokėjimai, klientai, meniu, ingredientai. Įskaitant atšaukimą, šiukšlinę ir klientų archyvą. Pozicijas ir pakuotę juodraštyje gali šalinti visi.',
         employees_perm_inventory: 'Meniu ir receptų keitimas',
         menu_edit_denied: 'Neturite teisės keisti meniu ir receptų.',
         employees_perm_reports: 'Peržiūrėti ataskaitas ir statistiką',
@@ -695,8 +696,6 @@ I18N.lt = {
         stats_chart_profit: 'Pelnas',
 
         // Баннер обновления приложения
-        update_banner_text: 'Pasiekiama nauja programėlės versija',
-        update_banner_btn: 'Atnaujinti',
         update_overlay_text: 'Atnaujiname Simple Bake…',
 
         // Общие сообщения сохранения/обновления (переиспользуются по всему проекту)

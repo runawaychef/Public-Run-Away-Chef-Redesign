@@ -151,7 +151,17 @@ async function confirmDelete() {
     if (deleteId === null || !deleteType) { delDiag('D10'); return; }
     // Страховка: даже если кнопка удаления где-то по ошибке не спрятана,
     // без права can_delete фактическое удаление не выполнится.
-    if (!hasPermission('can_delete')) {
+    // v1008: исключение — позиция и упаковка в черновике без оплат и документов.
+    let allowed = hasPermission('can_delete');
+    if (!allowed && (deleteType === 'item' || deleteType === 'ordmat')) {
+        const wasId = deleteId, wasType = deleteType;
+        showLoading();
+        try { allowed = await draftPositionAllowed(currentOrderId); }
+        catch (e) { console.error(e); }
+        finally { hideLoading(); }
+        if (deleteId !== wasId || deleteType !== wasType) return; // окно уже закрыли или открыли другое
+    }
+    if (!allowed) {
         closeModal();
         showInfo(t('ing_no_delete_permission'));
         return;

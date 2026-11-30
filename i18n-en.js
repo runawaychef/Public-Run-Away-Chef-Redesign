@@ -464,7 +464,8 @@ I18N.en = {
         employees_permissions_label: 'Permissions:',
         employees_permissions_locked: "This employee's permissions cannot be changed.",
         employees_perm_costs: 'View Cost and Margin',
-        employees_perm_delete: 'Delete orders and customers',
+        employees_perm_delete: 'Delete and cancel',
+        employees_perm_delete_hint: 'Orders, order items, payments, customers, menu, ingredients. Includes cancelling, trash and customer archive. Anyone can remove items and packaging from a draft.',
         employees_perm_inventory: 'Edit Menu and Recipes',
         menu_edit_denied: 'You don’t have permission to edit the menu and recipes.',
         employees_perm_reports: 'View Reports and Statistics',
@@ -690,8 +691,6 @@ I18N.en = {
         stats_chart_profit: 'Profit',
 
         // App update banner
-        update_banner_text: 'A new version of the app is available',
-        update_banner_btn: 'Update',
         update_overlay_text: 'Updating Simple Bake…',
 
         // Common save/update messages (reused across the whole project)

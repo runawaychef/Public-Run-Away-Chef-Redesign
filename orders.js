@@ -2332,6 +2332,17 @@ async function confirmOrderTotalChange(order, patched, modalId) {
     return ok;
 }
 // Перед удалением позиции/упаковки. null — удалять нельзя (причина показана); иначе { warn, hasStock }.
+// v1008: без права «Удаление и отмена» позицию или упаковку можно убрать только из черновика
+// (заказ без номера и не оформлен) без оплат и документов. Это кнопка на экране:
+function canRemovePosition(order) { return hasPermission('can_delete') || (!!order && !isOrderSaved(order)); }
+// ...а это проверка по базе перед самим удалением. st — уже полученный orderMoneyState (если есть).
+async function draftPositionAllowed(orderId, st) {
+    const { data, error } = await db.from('orders').select('order_number, is_confirmed').eq('id', orderId).single();
+    if (error || !data) throw (error || new Error('order not found'));
+    if (isOrderSaved(data)) return false;
+    return !(st || await orderMoneyState(orderId)).locked;
+}
+
 async function preparePositionDelete(order, id, type) {
     const item = type === 'item' ? order.items[id] : null;
     const mat = type === 'ordmat' ? (order.materials || []).find(m => m.ingredient_id === id) : null;
@@ -2339,6 +2350,7 @@ async function preparePositionDelete(order, id, type) {
     showLoading();
     try {
         const st = await orderMoneyState(order.id);
+        if (!hasPermission('can_delete') && !(await draftPositionAllowed(order.id, st))) { hideLoading(); showInfo(t('ing_no_delete_permission')); return null; }
         if (item && st.locked && order.items.length <= 1) { hideLoading(); showInfo(t('pos_last_blocked')); return null; }
         let warn = '';
         if (st.locked) {
@@ -2661,7 +2673,7 @@ function renderDetailItems(order) {
                 <td class="p-0.5 table-text text-center whitespace-nowrap">${formatMoney(item.price)}</td>
                 <td class="p-0.5 table-text text-center font-medium whitespace-nowrap">${total}</td>
                 <td class="p-0.5 text-center" onclick="event.stopPropagation()">
-                    ${hasPermission('can_delete') ? svgDelete(`deleteItem(${i})`) : ''}
+                    ${canRemovePosition(order) ? svgDelete(`deleteItem(${i})`) : ''}
                 </td>`;
             tbody.appendChild(row);
         });
@@ -3087,7 +3099,7 @@ function renderOrderMaterials(order) {
             <td class="p-0.5 table-text text-center whitespace-nowrap"${gr}>${fmt(m.quantity)} ${escapeHtml(ing ? unitAbbrev(ing.unit) : '')}</td>
             <td class="p-0.5 table-text text-center whitespace-nowrap"${gr}>${Number(m.price) > 0 ? formatMoney(m.price) : '0'}</td>
             <td class="p-0.5 table-text text-center font-medium whitespace-nowrap"${gr}>${Number(m.price) > 0 ? formatMoney(Math.round(Number(m.quantity || 0) * Number(m.price) * 100) / 100) : '0'}</td>
-            <td class="p-0.5 text-center" onclick="event.stopPropagation()">${hasPermission('can_delete') ? svgDelete(`deleteOrderMat(${m.ingredient_id})`) : ''}</td>`;
+            <td class="p-0.5 text-center" onclick="event.stopPropagation()">${canRemovePosition(order) ? svgDelete(`deleteOrderMat(${m.ingredient_id})`) : ''}</td>`;
         body.appendChild(tr);
     });
     // Выбор: только материалы со склада; при выборе подставляется цена продажи
