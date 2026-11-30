@@ -6412,7 +6412,7 @@ function _swApplyUpdate() {
         <div class="uo-box"><div class="uo-text">${escapeHtml(t('update_overlay_text'))}</div><div class="uo-track"><i id="uoBar"></i></div></div>`;
     document.body.appendChild(ov);
     const bar = ov.querySelector('#uoBar');
-    // Имитация загрузки: быстро до ~70%, затем медленно до 90%; 100% — перед перезапуском
+    // Имитация загрузки: быстро до ~70%, затем медленно до 90%; 100% — уже после перезапуска (#splashScreen)
     const t0 = performance.now();
     (function step(now) {
         if (!document.getElementById('updateOverlay')) return;
@@ -6471,7 +6471,8 @@ if ('serviceWorker' in navigator) {
             if (refreshedAfterUpdate) return;
             refreshedAfterUpdate = true;
             const bar = document.getElementById('uoBar');
-            if (bar) { bar.dataset.done = '1'; bar.style.width = '100%'; }
+            // v1007: останавливаем на 90% — с этого же места продолжает экран после перезапуска
+            if (bar) { bar.dataset.done = '1'; bar.style.width = '90%'; }
             setTimeout(() => window.location.reload(), bar ? 200 : 0);
         });
     });

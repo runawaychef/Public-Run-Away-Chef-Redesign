@@ -1,4 +1,4 @@
-const CACHE_NAME = 'runwaychef-public-cache-v1006';
+const CACHE_NAME = 'runwaychef-public-cache-v1007';
 const ASSETS = [
   './index.html',
   './i18n-core.js',
@@ -101,6 +101,22 @@ self.addEventListener('fetch', (event) => {
   // внешний сервер отвечал нормально. Кэшировать чужие домены в свой офлайн-кэш
   // нам и не нужно — только собственные файлы приложения (см. ниже).
   if (self.location.origin && !req.url.startsWith(self.location.origin)) {
+    return;
+  }
+
+  // v1007: картинка заставки — сначала из сохранённой копии (она кладётся туда при установке
+  // версии). Иначе при перезапуске после обновления она заново качалась из сети, и заставка моргала.
+  if (new URL(req.url).pathname.endsWith('/splash.jpg')) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(req, { ignoreSearch: true }).then((hit) =>
+          hit || fetch(req).then((res) => {
+            if (res.ok) cache.put(req, res.clone());
+            return res;
+          })
+        )
+      )
+    );
     return;
   }
 
