@@ -3790,6 +3790,10 @@ function hideSplashScreen() {
                         <div><span data-i18n="orders_items_sum">Сумма позиций</span>: <span id="detailSubtotal" class="font-medium text-gray-800">0.00</span></div>
                         <div id="detailDiscountRow"><span data-i18n="customers_discount_word">Скидка</span> (<span id="detailDiscountPct">0</span>%): <span id="detailDiscountAmount" class="font-medium" style="color:#c0685c;">-0.00</span></div>
                         <div id="detailVatRow"><span id="detailVatLabel">НДС</span>: <span id="detailVatAmount" class="font-medium text-gray-800">0.00</span></div>
+                        <div id="detailVatUpdate" style="display:none; background:#f8efd9; color:#7a5a12; border-radius:10px; padding:7px 10px; margin:4px 0;">
+                            <div id="detailVatUpdateText"></div>
+                            <button type="button" class="pill-btn-secondary" style="margin-top:6px;" onclick="updateOrderVatRate()" data-i18n="vat_upd_btn">Обновить ставку</button>
+                        </div>
                         <div class="text-xs font-semibold text-gray-900 pt-1 border-t mt-1"><span data-i18n="customers_total_due">Итого к оплате</span>: <span id="detailTotal">0.00</span></div>
                         <div class="perm-view-costs pt-1 border-t mt-1">
                             <div><span data-i18n="stats_cost_price">Себестоимость</span>: <span id="detailCost" class="font-medium text-gray-700">0.00</span></div>
@@ -5481,12 +5485,12 @@ function hideSplashScreen() {
 </div><!-- container -->
 
 <script src="dates.js?v=10"></script>
-    <script src="money.js?v=17"></script>
-    <script src="i18n-core.js?v=260"></script>
+    <script src="money.js?v=18"></script>
+    <script src="i18n-core.js?v=261"></script>
     <script src="supabaseClient.js?v=7"></script>
     <script src="cache.js?v=25"></script>
     <script src="auth.js?v=36"></script>
-    <script src="employees.js?v=89"></script>
+    <script src="employees.js?v=90"></script>
     <script src="company.js?v=30"></script>
     <script src="inventory.js?v=96"></script>
     <script src="billing.js?v=29"></script>
@@ -5495,14 +5499,14 @@ function hideSplashScreen() {
 <script src="batches.js?v=18"></script>
 <script src="semifinished.js?v=83"></script>
 <script src="products.js?v=75"></script>
-<script src="customers.js?v=95"></script>
+<script src="customers.js?v=96"></script>
 <script src="calendar.js?v=17"></script>
-<script src="orders.js?v=208"></script>
+<script src="orders.js?v=209"></script>
 <script src="dashboard.js?v=30"></script>
-<script src="invoice.js?v=60"></script>
-<script src="send-document.js?v=53"></script>
-<script src="confirmation.js?v=8"></script>
-<script src="payments.js?v=56"></script>
+<script src="invoice.js?v=61"></script>
+<script src="send-document.js?v=54"></script>
+<script src="confirmation.js?v=9"></script>
+<script src="payments.js?v=57"></script>
 <script src="documents.js?v=19"></script>
 <script src="documents2.js?v=43"></script>
 <script src="bank.js?v=17"></script>
@@ -5510,7 +5514,7 @@ function hideSplashScreen() {
 <script src="history.js?v=12"></script>
 <script src="modals.js?v=36"></script>
 <script src="demoData.js?v=40"></script>
-<script src="helpers.js?v=61"></script>
+<script src="helpers.js?v=62"></script>
 <script>
 // SUPABASE_URL, SUPABASE_KEY, db перенесены в supabaseClient.js
 
@@ -5605,7 +5609,7 @@ async function loadAllData(silent) {
             fetchAllRows(() => db.from('customers').select('id, name, contact, email, discount, vat_exempt, notes, address, reg_number, vat_code, personal_code, entity_type, payment_term_days, invoice_mode, archived_at').eq('org_id', currentOrgId).order('name').order('id')),
             // invoice_snapshot / delivery_note_snapshot сюда НЕ входят: это копии документов с логотипом
             // (у большой пекарни ~15 МБ), в списке они не нужны — документы читают свой снимок из базы сами.
-            fetchAllRows(() => db.from('orders').select('id, customer_id, order_date, status, discount, vat_exempt, employee_id, notes, order_number, due_date, inventory_pending, is_confirmed, is_demo, created_by, inv_no, dn_no, invoice_sent_at, invoice_sent_via, delivery_note_sent_at, delivery_note_sent_via, invoice_sent_message_id, delivery_note_sent_message_id, invoice_delivery_status, delivery_note_delivery_status, consolidated_invoice_id, inv_due_date, cons_excluded, cancelled_at, cancelled_by, cancel_retained').eq('org_id', currentOrgId).is('deleted_at', null).order('id')),
+            fetchAllRows(() => db.from('orders').select('id, customer_id, order_date, status, discount, vat_exempt, vat_rate, employee_id, notes, order_number, due_date, inventory_pending, is_confirmed, is_demo, created_by, inv_no, dn_no, invoice_sent_at, invoice_sent_via, delivery_note_sent_at, delivery_note_sent_via, invoice_sent_message_id, delivery_note_sent_message_id, invoice_delivery_status, delivery_note_delivery_status, consolidated_invoice_id, inv_due_date, cons_excluded, cancelled_at, cancelled_by, cancel_retained').eq('org_id', currentOrgId).is('deleted_at', null).order('id')),
             fetchAllRows(() => db.from('order_items').select('id, order_id, product_id, quantity, price, item_cost').eq('org_id', currentOrgId).order('id')),
             db.from('employees').select('id, name').eq('org_id', currentOrgId).order('name').limit(1000),
             fetchAllRows(() => db.from('ingredients').select('id, name, package_price, package_size, unit, shelf_life_days, kind, sale_price, archived_at').eq('org_id', currentOrgId).order('name').order('id')),
@@ -5727,6 +5731,7 @@ async function loadAllData(silent) {
                 status: o.status || 'принят',
                 discount: Number(o.discount || 0),
                 vat_exempt: !!o.vat_exempt,
+                vat_rate: o.vat_rate != null ? Number(o.vat_rate) : null,
                 employee_id: o.employee_id || null,
                 employee: emp ? emp.name : '',
                 notes: o.notes || '',
@@ -5769,6 +5774,7 @@ async function loadAllData(silent) {
         cancelledOrders = orders.filter(o => o.cancelled_at);   // v983
         orders = orders.filter(o => !o.cancelled_at);
 
+        if (typeof refreshVatLabels === 'function') refreshVatLabels(); // подписи «с НДС» зависят и от ставок заказов
         saveAppSnapshot(); // кэш для мгновенного запуска (см. cache.js) — держим свежим после каждой успешной загрузки
         renderAllScreens();
         if (typeof expiryReload === 'function') expiryReload(true); // срок годности (Full): плитки Склада

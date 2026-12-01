@@ -472,7 +472,7 @@ async function _reserveDocSnapshot(order, docType, dateOverride) {
     if (freshErr) throw freshErr;
     const existing = freshRow ? freshRow[field] : null;
     const snap = await freezeDocumentSnapshot(order, docType, existing, dateOverride || undefined);
-    if (order.id === currentOrderId) renderDetailDocSummary(order); // v982: открытая карточка сразу показывает выставленный документ
+    if (order.id === currentOrderId) { renderDetailDocSummary(order); renderOrderRateBox(order); } // v982: открытая карточка сразу показывает выставленный документ
     return snap;
 }
 
@@ -550,7 +550,8 @@ async function _sendLoadConsolidated(order) {
     const curOrders = orders.filter(o => o.consolidated_invoice_id === data.id)
         .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || (a.id - b.id));
     const curMemberIds = curOrders.map(o => o.id);
-    const cur = curOrders.reduce((s, o) => s + Math.round(orderGrandTotal(o) * 100), 0) / 100;
+    const docRate = snap.vat_mode === 'none' ? 0 : (snap.vat_rate != null ? Number(snap.vat_rate) : null);
+    const cur = curOrders.reduce((s, o) => s + Math.round(consOrderCalc(o, docRate).tt.grand * 100), 0) / 100;
     const old = snap.consolidated.totals.grand;
     const sameMembers = curMemberIds.length === memberIds.length && memberIds.every(id => curMemberIds.includes(id));
     return { id: data.id, number: _formatDocNumber('invoice', data.number), rawNumber: data.number, snapshot: snap,
@@ -809,8 +810,10 @@ function _consBlockHtml(order) {
     }
     const dupSel = st.consSel.filter(id => id !== st.orderId && _consOwnInv(id));
     const dupWarn = dupSel.length ? `<div style="margin-top:6px; font-size:12px; background:#f8efd9; color:#8a6a1f; border-radius:8px; padding:6px 8px;">${t('send_cons_own_inv_warn')}</div>` : '';
+    const rateMsg = consRateProblem(_consSelectedOrders());
+    const rateWarn = rateMsg ? `<div style="margin-top:6px; font-size:12px; background:#f3ded9; color:#9c3f33; border-radius:8px; padding:6px 8px;">${escapeHtml(rateMsg)}</div>` : '';
     return seg + `<div style="${box}">${_consCalHtml()}<div style="font-size:12px; color:#6b675d; margin-bottom:4px;">${t('send_cons_pick_orders')}</div>${rows}${oldHtml}
-        <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:700; color:#3c3a34; border-top:1px solid #e5e0d0; margin-top:4px; padding-top:5px;"><span>${t('send_cons_total')} (${st.consSel.length})</span><span>${formatMoney(_consSelectedTotal())}</span></div>${dupWarn}</div>`;
+        <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:700; color:#3c3a34; border-top:1px solid #e5e0d0; margin-top:4px; padding-top:5px;"><span>${t('send_cons_total')} (${st.consSel.length})</span><span>${formatMoney(_consSelectedTotal())}</span></div>${rateWarn}${dupWarn}</div>`;
 }
 
 function _isConsInvoice() {
@@ -1078,7 +1081,8 @@ function _renderSendSheet() {
             <div style="margin-bottom:14px;">${chips}</div>`;
     }
 
-    const canSubmit = types.length > 0 && (!isEmail || hasEmail) && !(_isConsInvoice() && !st.consExisting && !st.consSel.length);
+    const consRatesBad = _isConsInvoice() && !st.consExisting && !!consRateProblem(_consSelectedOrders());
+    const canSubmit = types.length > 0 && (!isEmail || hasEmail) && !(_isConsInvoice() && !st.consExisting && !st.consSel.length) && !consRatesBad;
     // v990: всё отмеченное уже отправлялось — кнопка прямо говорит, что это повтор
     const isResend = types.length > 0 && types.every(_sendRowSent);
     const countTail = types.length > 1 ? ` (${types.length})` : '';
@@ -1220,7 +1224,12 @@ async function _openSendDocumentSheetImpl(orderId, docType, seq, opts) {
         }
         // По умолчанию — все ещё не включённые в счёт заказы клиента до даты этого заказа включительно,
         // кроме заказов, у которых уже есть отдельный счёт
-        stNew.consSel = stNew.consCand.filter(o => o.id === orderId || (!o.cons_excluded && !stNew.consOwnInv[o.id] && String(o.date || '') <= String(order.date || '') && (currentOrgProtected || orderVatExempt(o) === orderVatExempt(order)))).map(o => o.id);
+        const picked = [order];
+        stNew.consCand.forEach(o => {
+            if (o.id === orderId || o.cons_excluded || stNew.consOwnInv[o.id] || String(o.date || '') > String(order.date || '')) return;
+            if (consRateFits(picked, o)) picked.push(o);
+        });
+        stNew.consSel = stNew.consCand.filter(o => picked.some(p => p.id === o.id)).map(o => o.id);
         if (!stNew.consSel.includes(orderId) && stNew.consCand.some(o => o.id === orderId)) stNew.consSel.push(orderId);
         if (_custUsesConsolidated(order) && stNew.consCand.length && !stNew.docs.invoice.issued) stNew.invKind = 'cons';
         // Из окна зачёта банка: у клиента несколько заказов без счёта — сразу сводный (21.10)
@@ -1436,7 +1445,7 @@ async function _sendPrepareDocs(order, types, lang, noPdf) {
         out.push({ dt, snap, num, updated, cons: !!cons, pdf, filename: _sendAttachmentName(dt, lang, num, orderNumLabel) });
     }
     // v991: документ мог быть выставлен или обновлён — открытая карточка сравнивает со свежей копией
-    if (order.id === currentOrderId) { delete _docSumSnaps[order.id]; refreshDetailDocSummary(order); }
+    if (order.id === currentOrderId) { delete _docSumSnaps[order.id]; refreshDetailDocSummary(order); renderOrderRateBox(order); }
     return out;
 }
 

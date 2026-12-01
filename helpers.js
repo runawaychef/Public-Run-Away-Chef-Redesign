@@ -116,7 +116,7 @@ function newCardGuardOnTab(tabId) {
 
 // Простое уведомление (замена системного alert()) — одна кнопка "ОК".
 // Переиспользует confirmModal, временно пряча кнопку "Отмена".
-function showInfo(message) {
+function showInfo(message, okLabel) {
     return new Promise((resolve) => {
         const modal = document.getElementById('confirmModal');
         const msgEl = document.getElementById('confirmMessage');
@@ -124,11 +124,14 @@ function showInfo(message) {
         const cancelBtn = document.getElementById('confirmCancelBtn');
         if (!modal || !msgEl || !okBtn || !cancelBtn) { window.alert(message); resolve(); return; }
 
+        const origOk = okBtn.textContent;
+        if (okLabel) okBtn.textContent = okLabel;
         msgEl.textContent = message;
         cancelBtn.classList.add('hidden');
         modal.style.display = 'flex';
 
         function cleanup() {
+            okBtn.textContent = origOk;
             modal.style.display = 'none';
             cancelBtn.classList.remove('hidden');
             okBtn.removeEventListener('click', onOk);

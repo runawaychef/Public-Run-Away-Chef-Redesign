@@ -351,12 +351,14 @@ async function freezeDocumentSnapshot(order, docType, existing, opts) {
         // Вид документа по НДС (30.10.2026): у id1 поле не пишется (печать как раньше); у остальных — 'none'/'vat'.
         // У уже выставленного документа сохраняется прежнее значение.
         ...(existing ? (existing.vat_mode ? { vat_mode: existing.vat_mode } : {}) : (currentOrgProtected ? {} : { vat_mode: orderVatExempt(order) ? 'none' : 'vat' })),
-        ...(existing && existing.calc !== 2 ? {} : {
-            calc: 2,
-            vat_rate: (existing && existing.calc === 2 && existing.vat_rate != null)
-                ? Number(existing.vat_rate)
-                : (typeof currentOrgVatRate !== 'undefined' ? Number(currentOrgVatRate) : 0),
-        }),
+        // У нового документа ставка берётся из заказа; у уже выставленного сохраняется ставка документа.
+        // Документ на прежней формуле (без calc 2) не переводится на новую, но записанную в нём ставку не теряет.
+        ...(existing && existing.calc !== 2
+            ? (existing.vat_rate != null ? { vat_rate: Number(existing.vat_rate) } : {})
+            : {
+                calc: 2,
+                vat_rate: (existing && existing.vat_rate != null) ? Number(existing.vat_rate) : orderVatRate(order),
+            }),
         org: {
             name: org.name, legal_name: org.legal_name, entity_type: org.entity_type,
             personal_code: org.personal_code, reg_number: org.reg_number, vat_code: org.vat_code,
@@ -515,8 +517,8 @@ function issuedByLineText(org, sellerName, lang) {
 
 // Суммы документа из снимка — ОДНА точка для HTML-просмотра и PDF.
 // calc === 2: единый расчёт в центах (money.js, calcTotals) со ставкой НДС из снимка.
-// Иначе (старые документы): прежняя формула без округления, ставка — текущая у организации;
-// старые счета намеренно не пересчитываются.
+// Иначе (старые документы): прежняя формула без округления; ставка из снимка, а если её там нет —
+// текущая у организации. Старые счета намеренно не пересчитываются.
 function documentTotals(snapshot) {
     if (snapshot.consolidated) {
         const c = snapshot.consolidated;
@@ -539,7 +541,9 @@ function documentTotals(snapshot) {
     const subtotalAll = items.reduce((s, it) => s + it.quantity * it.price, 0);
     const discountAll = subtotalAll * (Number(order.discount) || 0) / 100;
     const afterDiscountAll = subtotalAll - discountAll;
-    const vatRate = typeof currentOrgVatRate !== 'undefined' ? currentOrgVatRate : 0;
+    const vatRate = snapshot.vat_rate != null
+        ? (Number(snapshot.vat_rate) || 0)
+        : (typeof currentOrgVatRate !== 'undefined' ? currentOrgVatRate : 0);
     const vatAll = order.vat_exempt ? 0 : afterDiscountAll * vatRate;
     const lines = items.map(item => {
         const lineNet = item.quantity * item.price;
@@ -892,14 +896,58 @@ function _consDnLine(cons, lang) {
 // заказам (изменённые суммы, удалённые заказы выпадают): номер и даты прежние, строка в
 // consolidated_invoices обновляется, новый номер не берётся. Вместе с preview — только в памяти.
 // Возвращает { id, snapshot }.
+// Один сводный счёт — одна ставка НДС.
+// Обычные пекарни: у всех заказов одна ставка, 0% («без НДС») с ненулевой не смешивается.
+// Защищённая (id1): две разные ненулевые ставки не объединяются; 0% и одна ставка — можно.
+// docRate — ставка уже выставленного сводного счёта: по ней считаются заказы без записанной ставки.
+function consOrderRate(order, docRate) {
+    if (currentOrgProtected && order && order.vat_exempt) return 0;
+    // Выставленный счёт: заказ без записанной ставки остаётся на ставке счёта, даже если настройки уже другие
+    if (orderOwnVatRate(order) === null && docRate != null) return Number(docRate) || 0;
+    return orderVatExempt(order) ? 0 : orderVatRate(order);
+}
+// Суммы заказа внутри сводного счёта (docRate — ставка выставленного счёта или null)
+function consOrderCalc(order, docRate) {
+    const rate = consOrderRate(order, docRate);
+    const exempt = currentOrgProtected ? !!(order && order.vat_exempt) : !(rate > 0);
+    return { rate, exempt, tt: calcTotals(orderBillItems(order), order.discount, exempt, rate) };
+}
+function _consRateKey(r) { return Math.round((Number(r) || 0) * 10000); }
+// Ставки выбранных заказов (доли, по возрастанию). Защищённая пекарня: 0% не считается отдельной ставкой.
+function consRates(list, docRate) {
+    let keys = [...new Set((list || []).map(o => _consRateKey(consOrderRate(o, docRate))))];
+    if (currentOrgProtected) keys = keys.filter(k => k > 0);
+    return keys.sort((a, b) => a - b).map(k => k / 10000);
+}
+// Можно ли отметить заказ по умолчанию вместе с уже выбранными
+function consRateFits(list, order) { return consRates((list || []).concat(order)).length <= 1; }
+// Сообщение, если ставки не сходятся (с учётом ставки выставленного счёта), иначе ''
+function consRateProblem(list, docRate) {
+    let rates = consRates(list, docRate);
+    if (docRate != null && !(currentOrgProtected && _consRateKey(docRate) === 0) && !rates.some(r => _consRateKey(r) === _consRateKey(docRate)) && rates.length) {
+        rates = rates.concat(Number(docRate) || 0).sort((a, b) => a - b);
+    }
+    return rates.length > 1 ? t('send_cons_rates').replace('{rates}', rates.map(vatPctText).join(', ')) : '';
+}
+
 async function freezeConsolidatedInvoice(orderIds, custId, opts) {
     const list = orderIds.map(id => orders.find(o => o.id === id)).filter(Boolean)
         .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || (a.id - b.id));
     if (!list.length) throw new Error('No orders selected');
     // Сводный счёт — только из заказов одного года (31.10.2026)
     if (new Set(list.map(o => docYearOfIso(o.date))).size > 1) { const e = new Error(t('doc_cons_one_year')); e.docYear = true; throw e; }
-    // Сводный счёт не может объединять заказы с НДС и без НДС (до и после «плательщик с даты») — 30.10.2026
-    if (!currentOrgProtected && new Set(list.map(o => orderVatExempt(o))).size > 1) throw new Error(t('send_cons_vat_split'));
+    // Уже выставленный счёт сохраняет свою ставку и вид (с НДС / без НДС)
+    let prevSnap = null;
+    if (opts && opts.existing) {
+        const { data: pr, error: pe } = await db.from('consolidated_invoices').select('vat:snapshot->vat_rate, mode:snapshot->>vat_mode').eq('id', opts.existing.id).single();
+        if (pe) throw pe;
+        prevSnap = pr || null;
+    }
+    const docRate = prevSnap && prevSnap.vat != null ? Number(prevSnap.vat) : null;
+    // У счёта «без НДС» записанная в снимке ставка ни на что не влияла — с заказами не сравниваем
+    const lockedRate = (prevSnap && prevSnap.mode === 'none') ? 0 : docRate;
+    const rateProblem = consRateProblem(list, lockedRate);
+    if (rateProblem) throw new Error(rateProblem);
     const ids = list.map(o => o.id);
     // В сводном счёте указываются накладные: тем заказам, у которых накладной ещё нет, она
     // выставляется сейчас (датой поставки = дата заказа), по порядку дат — номера идут по возрастанию.
@@ -925,14 +973,14 @@ async function freezeConsolidatedInvoice(orderIds, custId, opts) {
     const unitById = {}; (prodRes.data || []).forEach(p => { unitById[p.id] = p.unit; });
     const dnById = {}, dnDateById = {}; (dnRes.data || []).forEach(r => { if (r.dn) { dnById[r.id] = r.dn; dnDateById[r.id] = r.dnDate || null; } });
 
-    const rate = Number(typeof currentOrgVatRate !== 'undefined' ? currentOrgVatRate : 0) || 0;
+    const taxedRates = consRates(list, lockedRate).filter(r => r > 0);
+    const rate = docRate != null ? docRate : (taxedRates.length ? taxedRates[0] : 0);
     const groups = new Map();
     const orderInfos = [];
     list.forEach(o => {
-        const ex = orderVatExempt(o);
+        const { rate: orderRate, exempt: ex, tt } = consOrderCalc(o, lockedRate);
         const billItems = orderBillItems(o);
-        const tt = calcTotals(billItems, o.discount, ex, rate);
-        const pct = ex ? '0%' : (rate * 100).toFixed(0) + '%';
+        const pct = ex ? '0%' : (orderRate * 100).toFixed(0) + '%';
         billItems.forEach((it, i) => {
             const unit = it._mat ? (it.unit || null) : (it.product_id ? (unitById[it.product_id] || null) : null);
             const price = Number(it.price) || 0;
@@ -974,7 +1022,8 @@ async function freezeConsolidatedInvoice(orderIds, custId, opts) {
     const snapshot = {
         builtAt: new Date().toISOString(),   // v992
         number, issueDate, dueDate, calc: 2, vat_rate: rate,
-        ...(currentOrgProtected ? {} : { vat_mode: orderVatExempt(list[0]) ? 'none' : 'vat' }),   // все заказы сводного счёта на одной стороне «с даты» (проверка в начале)
+        ...(prevSnap && prevSnap.mode ? { vat_mode: prevSnap.mode }
+            : (currentOrgProtected ? {} : { vat_mode: consOrderCalc(list[0], lockedRate).exempt ? 'none' : 'vat' })),   // у всех заказов одна ставка (проверка в начале)
         customerNameFallback: (list[0] && list[0].customer) || '—',
         order: { items: [], discount: 0, vat_exempt: false },
         consolidated: {

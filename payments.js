@@ -24,6 +24,7 @@ function _payOrderSnap(order) {
             items: orderBillItems(order).map(it => ({ product: it.product, quantity: it.quantity, price: it.price })),
             discount: order.discount || 0,
             vat_exempt: orderVatExempt(order),
+            vat_rate: orderVatRate(order),
             total: Math.round(orderGrandTotal(order) * 100) / 100,
             date: order.date || null,
         };
@@ -171,6 +172,7 @@ async function loadOrderPayments(orderId) {
     _orderCreditTotals[orderId] = Math.round(_orderPayments.filter(p => p.kind === 'from_credit').reduce((s, p) => s + Number(p.amount) * 100, 0)) / 100;   // v952
 
     renderPayments();
+    if (order && typeof renderOrderRateBox === 'function') renderOrderRateBox(order);   // после оплаты ставку менять нельзя
     if (typeof displayOrders === 'function') displayOrders();
 }
 

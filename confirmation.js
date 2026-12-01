@@ -54,7 +54,7 @@ function _confData() {
     // v954: после отправки позиции, цены, скидка, НДС и итог берутся из снимка отправленного (не меняются);
     // «оплачено / осталось» всегда на сегодня. Пока пользователь не нажал «Обновить подтверждение».
     const snap = (st.sent && !st.live) ? st.sent.snap : null;
-    const vatRateNow = Number(typeof currentOrgVatRate !== 'undefined' ? currentOrgVatRate : 0) || 0;
+    const vatRateNow = orderVatRate(order);   // ставка заказа (нет записанной — из настроек)
     let tot, srcItems, discountPct, vatExempt, vatRate;
     if (snap) {
         srcItems = snap.items;
@@ -248,7 +248,7 @@ async function _buildConfPdf(d) {
 // snapOverride — если клиенту ушла прежняя (замороженная) версия, запоминаем именно её, а не текущий заказ
 function _confSnapNow(order) {
     const s = (typeof _payOrderSnap === 'function' ? _payOrderSnap(order) : null) || {};
-    s.vat_rate = Number(typeof currentOrgVatRate !== 'undefined' ? currentOrgVatRate : 0) || 0;
+    s.vat_rate = orderVatRate(order);
     return s;
 }
 async function _confMarkSent(order, via, snapOverride) {

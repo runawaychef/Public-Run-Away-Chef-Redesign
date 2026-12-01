@@ -87,7 +87,7 @@ function displayOrders() {
         return localStr(getMondayOf(new Date(order.date)));
     }
 
-    const hasVat = (typeof currentOrgVatRate !== 'undefined') && currentOrgVatRate > 0 && (currentOrgProtected || currentOrgVatPayer);
+    const showVatSums = hasVat(sorted);
 
     function weekHeadHtml(weekKey) {
         const monday = new Date(weekKey + 'T00:00:00');
@@ -100,7 +100,7 @@ function displayOrders() {
     function weekSummaryHtml(weekKey) {
         const wt = calcGroupTotals(sorted, o => weekKeyOf(o) === weekKey);
         const countsText = `${wt.count} ${t('orders_orders_short')}, ${wt.qty} ${t('unit_pcs')}`;
-        const sumsText = hasVat
+        const sumsText = showVatSums
             ? `${formatMoney(wt.net)} ${t('orders_sum_novat_short')} · <b>${formatMoney(wt.sum)}</b> ${t('orders_sum_withvat_short')}`
             : `<b>${formatMoney(wt.sum)}</b>`;
         return `<div class="ot-week-summary">
@@ -1294,10 +1294,10 @@ function updateOrdersFilterSummary(filtered) {
     const desc = ordersCancelledMode() ? '' : ordersFilterDescription();
     if (!desc) { el.classList.add('hidden'); _ofsFiltered = []; return; }
     _ofsFiltered = filtered;
-    const hasVat = (typeof currentOrgVatRate !== 'undefined') && currentOrgVatRate > 0 && (currentOrgProtected || currentOrgVatPayer);
+    const showVatSums = hasVat(filtered);
     const wt = calcGroupTotals(filtered, () => true);
     const counts = `${wt.count} ${t('orders_orders_short')}, ${wt.qty} ${t('unit_pcs')}`;
-    const sums = hasVat
+    const sums = showVatSums
         ? `${formatMoney(wt.net)} ${t('orders_sum_novat_short')} · <b>${formatMoney(wt.sum)}</b> ${t('orders_sum_withvat_short')}`
         : `<b>${formatMoney(wt.sum)}</b>`;
     const clearX = (ordersStatusFilter || _dashUnpaidOnly) ? `<span class="ofs-x" role="button" aria-label="${escapeHtml(t('dash_clear_filter'))}" onclick="event.stopPropagation(); clearOrdersStatusFilter()">✕</span>` : '';
@@ -1308,7 +1308,7 @@ function updateOrdersFilterSummary(filtered) {
 
 function openOrdersProductsModal() {
     const orders_ = _ofsFiltered || [];
-    const hasVat = (typeof currentOrgVatRate !== 'undefined') && currentOrgVatRate > 0 && (currentOrgProtected || currentOrgVatPayer);
+    const showVatSums = hasVat(_ofsFiltered);
     const agg = {};
     orders_.forEach(o => {
         const tot = _orderTotals(o);
@@ -1327,14 +1327,14 @@ function openOrdersProductsModal() {
     const sumHead = t('stats_col_sum');
     let html = '<table class="w-full stats-table table-clean"><thead><tr style="background-color:#e3e8df; position:sticky; top:0;">'
         + `<th class="p-0.5 text-left">${t('stats_col_product')}</th><th class="p-0.5 text-right">${t('stats_col_qty')}</th><th class="p-0.5 text-right">${sumHead}</th>`
-        + (hasVat ? `<th class="p-0.5 text-right">${t('stats_col_vat')}</th>` : '') + '</tr></thead><tbody>';
+        + (showVatSums ? `<th class="p-0.5 text-right">${t('stats_col_vat')}</th>` : '') + '</tr></thead><tbody>';
     rows.forEach(([name, a]) => {
         html += `<tr class="border-b"><td class="p-0.5">${escapeHtml(name)}</td><td class="p-0.5 text-right">${roundQty(a.qty)}</td><td class="p-0.5 text-right stats-num">${a.gross.toFixed(2)}</td>`
-            + (hasVat ? `<td class="p-0.5 text-right" style="color:#6b7280;">${a.vat.toFixed(2)}</td>` : '') + '</tr>';
+            + (showVatSums ? `<td class="p-0.5 text-right" style="color:#6b7280;">${a.vat.toFixed(2)}</td>` : '') + '</tr>';
     });
     html += `<tr style="font-weight:700;"><td class="p-0.5">${t('orders_products_total')}</td><td class="p-0.5 text-right">${roundQty(tq)}</td><td class="p-0.5 text-right stats-num">${tg.toFixed(2)}</td>`
-        + (hasVat ? `<td class="p-0.5 text-right">${tv.toFixed(2)}</td>` : '') + '</tr></tbody></table>';
-    if (hasVat) html += `<p class="text-xs mt-2" style="color:#6b7280;">${formatMoney(tg - tv)} ${t('orders_sum_novat_short')} · ${formatMoney(tg)} ${t('orders_sum_withvat_short')}</p>`;
+        + (showVatSums ? `<td class="p-0.5 text-right">${tv.toFixed(2)}</td>` : '') + '</tr></tbody></table>';
+    if (showVatSums) html += `<p class="text-xs mt-2" style="color:#6b7280;">${formatMoney(tg - tv)} ${t('orders_sum_novat_short')} · ${formatMoney(tg)} ${t('orders_sum_withvat_short')}</p>`;
     document.getElementById('ordersProductsModalTitle').textContent = t('orders_products_title');
     document.getElementById('ordersProductsModalSub').textContent = ordersFilterDescription() + ' · ' + orders_.length + ' ' + t('orders_orders_short');
     document.getElementById('ordersProductsModalBody').innerHTML = rows.length ? html : `<p class="text-xs text-gray-400">${t('stats_no_data')}</p>`;
@@ -1545,6 +1545,7 @@ async function createDraftOrderAndOpen() {
             id: data.id, customer_id: null, customer: '',
             date: data.order_date, status: data.status, discount: 0,
             vat_exempt: false,
+            vat_rate: data.vat_rate != null ? Number(data.vat_rate) : null,   // ставку записала база
             employee_id: data.employee_id || null, employee: emp ? emp.name : '',
             notes: '', order_number: data.order_number || null,
             due_date: null,
@@ -1591,6 +1592,7 @@ async function copyOrder(i) {
             id: data.id, customer_id: o.customer_id, customer: o.customer,
             date: data.order_date, status: data.status, discount: Number(data.discount || 0),
             vat_exempt: !!data.vat_exempt,
+            vat_rate: data.vat_rate != null ? Number(data.vat_rate) : null,   // копия получает текущую ставку от базы
             employee_id: data.employee_id || null, employee: emp ? emp.name : '',
             order_number: null,
             due_date: null,
@@ -2575,7 +2577,8 @@ async function saveDetailHeader() {
     const old = {
         customer_id: order.customer_id, customer: order.customer, date: order.date, status: order.status,
         discount: order.discount, vat_exempt: order.vat_exempt, employee_id: order.employee_id,
-        employee: order.employee, notes: order.notes || '', inventory_pending: order.inventory_pending
+        employee: order.employee, notes: order.notes || '', inventory_pending: order.inventory_pending,
+        vat_rate: order.vat_rate
     };
 
     // ── Применяем изменения сразу, не дожидаясь ответа сервера ──────────────
@@ -2597,6 +2600,9 @@ async function saveDetailHeader() {
         await updateChecked(db.from('orders').update({
             customer_id: custId, order_date: date, status, discount, vat_exempt: vatExempt, employee_id: employeeId, notes
         }).eq('id', order.id));
+
+        // При смене даты база может изменить ставку заказа — перечитываем её (и при необходимости предупреждаем)
+        if (old.date !== order.date) await _afterOrderDateRate(order, old.date);
 
         // Дата заказа могла пересечь порог отложенного списания (INVENTORY_PENDING_DAYS) —
         // если да, нужно либо списать склад прямо сейчас, либо сторнировать уже списанное.
@@ -2649,6 +2655,125 @@ async function saveDetailHeader() {
     }
 }
 
+// ==================== СТАВКА НДС ЗАКАЗА ====================
+// Заказ хранит свою ставку (orders.vat_rate). Настройки пекарни сами записанные ставки не меняют.
+
+// После сохранения новой даты: берём ставку из базы. Если у заказа есть оплата или документ и новая дата
+// по другую сторону «плательщик НДС с даты» — один раз предупреждаем (ставка осталась прежней).
+// Ошибка здесь не отменяет сохранение даты.
+async function _afterOrderDateRate(order, oldDate) {
+    try {
+        const { data, error } = await db.from('orders').select('vat_rate').eq('id', order.id).single();
+        if (error) throw error;
+        order.vat_rate = data && data.vat_rate != null ? Number(data.vat_rate) : null;
+        if (order.id === currentOrderId) renderDetailItems(order);
+        if (currentOrgProtected || !currentOrgVatPayer || !currentOrgVatPayerFrom || orderOwnVatRate(order) === null || !oldDate || !order.date) return;
+        const from = String(currentOrgVatPayerFrom).slice(0, 10);
+        if ((String(oldDate).slice(0, 10) >= from) === (String(order.date).slice(0, 10) >= from)) return;
+        const st = await _orderRateState(order.id);
+        if (st.hasPayment || st.hasDocument) showInfo(t('vat_date_check').replace('{rate}', vatPctText(order.vat_rate)), t('vat_date_ok'));
+    } catch (e) { console.error('ставка заказа после смены даты', e); }
+}
+
+// Оплата, документ, отмена, корзина — по базе (локальные пометки о документах обновляются не сразу)
+async function _orderRateState(orderId) {
+    const [o, p] = await Promise.all([
+        db.from('orders').select('vat_rate, order_date, inv_no, dn_no, consolidated_invoice_id, cancelled_at, deleted_at').eq('id', orderId).single(),
+        db.from('order_payments').select('order_id', { count: 'exact', head: true }).eq('order_id', orderId),
+    ]);
+    if (o.error) throw o.error;
+    if (p.error) throw p.error;
+    const row = o.data || {};
+    return {
+        row,
+        hasPayment: (p.count || 0) > 0,
+        hasDocument: !!(row.inv_no || row.dn_no || row.consolidated_invoice_id),
+        closed: !!(row.cancelled_at || row.deleted_at),
+    };
+}
+
+// «Обновить ставку»: только владелец; не id1; только если записанная ставка отличается от настроек для даты заказа
+function _rateUpdateCandidate(order) {
+    return !!(order && currentEmployee && currentEmployee.is_owner && !currentOrgProtected && !order.cancelled_at && orderOwnVatRate(order) !== null);
+}
+function _rateDiffers(a, b) { return Math.abs(Number(a) - Number(b)) > 1e-9; }
+
+let _rateBoxSeq = 0;
+async function renderOrderRateBox(order) {
+    const box = document.getElementById('detailVatUpdate');
+    if (!box || !order || order.id !== currentOrderId) return;
+    const seq = ++_rateBoxSeq;
+    box.style.display = 'none';
+    if (!_rateUpdateCandidate(order)) return;
+    const next = vatRateBySettings(order, { vat_rate: currentOrgVatRate, vat_payer: currentOrgVatPayer, vat_payer_from: currentOrgVatPayerFrom, is_protected: currentOrgProtected });
+    if (!_rateDiffers(orderOwnVatRate(order), next)) return;
+    try {
+        const st = await _orderRateState(order.id);
+        if (seq !== _rateBoxSeq || order.id !== currentOrderId || st.hasPayment || st.hasDocument || st.closed) return;
+        document.getElementById('detailVatUpdateText').textContent = t('vat_upd_line')
+            .replace('{old}', vatPctText(orderOwnVatRate(order))).replace('{new}', vatPctText(next));
+        box.style.display = '';
+    } catch (e) { console.error('строка о ставке НДС', e); }
+}
+
+async function updateOrderVatRate() {
+    const orderId = currentOrderId;
+    const find = () => orders.find(o => o.id === orderId);
+    if (!_rateUpdateCandidate(find())) return;
+    // Свежие данные: заказ, оплаты, документы и настройки (их могли изменить на другом устройстве)
+    const read = async () => {
+        const [st, org] = await Promise.all([
+            _orderRateState(orderId),
+            db.from('organizations').select('vat_rate, vat_payer, vat_payer_from, is_protected').eq('id', currentOrgId).single(),
+        ]);
+        if (org.error) throw org.error;
+        const own = st.row.vat_rate != null ? Number(st.row.vat_rate) : null;
+        const next = vatRateBySettings({ date: st.row.order_date }, org.data);
+        return { st, own, next, blocked: st.hasPayment || st.hasDocument || st.closed || !!(org.data && org.data.is_protected) };
+    };
+    try {
+        showLoading();
+        let first;
+        try { first = await read(); } finally { hideLoading(); }
+        if (first.blocked) { await showInfo(t('vat_upd_blocked')); renderOrderRateBox(find()); return; }
+        let order = find();
+        if (!order) return;
+        order.vat_rate = first.own;
+        if (first.own === null || !_rateDiffers(first.own, first.next)) { await showInfo(t('vat_upd_nothing')); renderDetailItems(order); return; }
+        const oldSum = _orderTotals(order).grand;
+        const newSum = _orderTotals(Object.assign({}, order, { vat_rate: first.next })).grand;
+        const text = t('vat_upd_confirm')
+            .replace('{old}', vatPctText(first.own)).replace('{new}', vatPctText(first.next))
+            .replace('{a}', formatMoney(oldSum)).replace('{b}', formatMoney(newSum));
+        if (!await showConfirm(text, { ok: t('vat_upd_ok') })) return;
+        suppressRealtimeFor3s();
+        showLoading();
+        try {
+            // Пока окно было открыто, могли внести оплату или выставить документ — проверяем ещё раз
+            const again = await read();
+            if (again.blocked || again.own === null || _rateDiffers(again.own, first.own) || _rateDiffers(again.next, first.next)) {
+                hideLoading();
+                await showInfo(t('vat_upd_blocked'));
+                return;
+            }
+            await updateChecked(db.from('orders').update({ vat_rate: first.next }).eq('id', orderId).is('cancelled_at', null).is('deleted_at', null));
+        } finally { hideLoading(); }
+        order = find();
+        if (!order) return;
+        order.vat_rate = first.next;
+        logActivity('order', t('vat_upd_log').replace('{num}', orderLogNum(order)).replace('{old}', vatPctText(first.own)).replace('{new}', vatPctText(first.next)), orderId);
+        if (typeof refreshVatLabels === 'function') refreshVatLabels();
+        if (currentOrderId === orderId) renderDetailItems(order);
+        if (typeof refreshDocSummaryAfterEdit === 'function') refreshDocSummaryAfterEdit();
+        displayOrders();
+        if (typeof saveAppSnapshot === 'function') saveAppSnapshot();
+        showAutosaveToast();
+    } catch (e) {
+        console.error(e);
+        showInfo(t('error_save_check_connection'));
+    }
+}
+
 function renderDetailItems(order) {
     renderDetailHead(order); // v990: сводка шапки обновляется вместе с карточкой (в т. ч. при откате сохранения)
     if (order && order.id === currentOrderId && typeof renderDetailDocSummary === 'function') renderDetailDocSummary(order);   // v943: плашка «заказ изменён после документа»
@@ -2695,10 +2820,11 @@ function renderDetailItems(order) {
     document.getElementById('detailDiscountAmount').textContent = '-' + formatMoney(discAmt);
     document.getElementById('detailVatAmount').textContent    = formatMoney(vatAmt);
     const _vatLbl = document.getElementById('detailVatLabel');
-    if (_vatLbl) _vatLbl.textContent = vatWordLabel();
+    if (_vatLbl) _vatLbl.textContent = vatWordLabel(order);
     // Строка НДС — только если к заказу применяется НДС (плательщик НДС и дата не раньше «с даты»); у id1 — по ставке, как раньше (v934)
     const _vatRow = document.getElementById('detailVatRow');
-    if (_vatRow) _vatRow.style.display = (hasVat() && (currentOrgProtected || !orderVatExempt(order))) ? '' : 'none';
+    if (_vatRow) _vatRow.style.display = orderShowsVat(order) ? '' : 'none';
+    renderOrderRateBox(order);
     document.getElementById('detailTotal').textContent        = formatMoney(grand);
 
     // Скрыть строку скидки если скидки нет

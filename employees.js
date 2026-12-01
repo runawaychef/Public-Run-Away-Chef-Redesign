@@ -73,10 +73,12 @@ async function loadMonetizationLiveFlag() {
 // Есть ли у организации ненулевой НДС — используется, чтобы скрывать/менять
 // любые упоминания "с НДС"/"VAT" в интерфейсе, когда ставка равна нулю
 // (организация вообще не работает с НДС).
-function hasVat() {
-    // id1 (защищённая) — по ставке, как раньше; остальные — только если пекарня плательщик НДС (30.10.2026)
-    if (!currentOrgProtected && !currentOrgVatPayer) return false;
-    return Number(currentOrgVatRate) > 0;
+function hasVat(list) {
+    // Нужны ли вообще подписи «с НДС»: по настройкам пекарни ИЛИ есть заказы с записанной ставкой выше 0
+    // (тогда НДС старых заказов не скрывается, даже если сейчас ставка 0% или пекарня уже не плательщик).
+    if ((currentOrgProtected || currentOrgVatPayer) && Number(currentOrgVatRate) > 0) return true;
+    const src = list || (typeof orders !== 'undefined' ? orders : []);
+    return (src || []).some(o => orderOwnVatRate(o) > 0 && !orderVatExempt(o));
 }
 
 // ==================== ТАРИФНЫЙ ДОСТУП (feature gating) ====================

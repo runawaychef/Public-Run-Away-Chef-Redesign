@@ -78,11 +78,26 @@ function calcTotals(items, discountPct, vatExempt, vatRate) {
     };
 }
 
-// «Без НДС» у заказа (30.10.2026). Защищённая пекарня (id1) — прежняя логика: флаг заказа order.vat_exempt.
-// Остальные: НДС есть, только если пекарня — плательщик НДС и дата заказа не раньше «плательщик с даты»
-// (пусто = с начала). Флаг заказа/клиента vat_exempt там не учитывается.
+// Ставка в заказе (orders.vat_rate, доля). null — не записана (старый заказ или старый снимок кэша):
+// такой заказ считается по текущим настройкам пекарни.
+function orderOwnVatRate(order) {
+    const v = order ? order.vat_rate : null;
+    return (v === null || v === undefined || v === '') ? null : (Number(v) || 0);
+}
+
+// Ставка, по которой считается заказ: записанная, а если её нет — текущая из настроек
+function orderVatRate(order) {
+    const own = orderOwnVatRate(order);
+    if (own !== null) return own;
+    return Number(typeof currentOrgVatRate !== 'undefined' ? currentOrgVatRate : 0) || 0;
+}
+
+// «Без НДС» у заказа. Защищённая пекарня (id1) — флаг заказа order.vat_exempt. Остальные: если ставка записана
+// в заказе, решает только она (0% — без НДС); если не записана — по настройкам (плательщик и «с даты»).
 function orderVatExempt(order) {
     if (typeof currentOrgProtected !== 'undefined' && currentOrgProtected) return !!(order && order.vat_exempt);
+    const own = orderOwnVatRate(order);
+    if (own !== null) return !(own > 0);
     if (typeof currentOrgVatPayer === 'undefined' || !currentOrgVatPayer) return true;
     const from = typeof currentOrgVatPayerFrom !== 'undefined' ? currentOrgVatPayerFrom : null;
     const d = order && (order.date || order.order_date);
@@ -90,13 +105,44 @@ function orderVatExempt(order) {
     return false;
 }
 
-// Подпись «НДС (N%)» по ставке из настроек пекарни; ставка 0 — просто «НДС»
-function vatWordLabel() {
-    const rate = Number(typeof currentOrgVatRate !== 'undefined' ? currentOrgVatRate : 0) || 0;
+// Подпись «НДС (N%)». Без аргумента — ставка из настроек. С заказом или списком заказов — ставка этих заказов;
+// если ставки разные (или ставка 0) — просто «НДС».
+function vatWordLabel(target) {
     const word = t('customers_vat_word');
+    let rate = Number(typeof currentOrgVatRate !== 'undefined' ? currentOrgVatRate : 0) || 0;
+    if (target) {
+        const list = Array.isArray(target) ? target : [target];
+        const taxed = list.filter(o => !orderVatExempt(o));
+        const rates = [...new Set((taxed.length ? taxed : list).map(o => Math.round(orderVatRate(o) * 10000)))];
+        if (rates.length > 1) return word;
+        if (rates.length === 1) rate = rates[0] / 10000;
+    }
     if (rate <= 0) return word;
     const pct = Math.round(rate * 10000) / 100;
     return word + ' (' + String(pct) + '%)';
+}
+
+// Показывать ли строку НДС у этого заказа. id1 — по ставке заказа (и при галке «Без НДС» строка с нулём, как раньше).
+function orderShowsVat(order) {
+    if (!(orderVatRate(order) > 0)) return false;
+    if (typeof currentOrgProtected !== 'undefined' && currentOrgProtected) return true;
+    return !orderVatExempt(order);
+}
+
+// Ставка, которую настройки пекарни дают для даты заказа (та же формула, что в триггере базы set_order_vat_rate).
+// org — строка organizations: { vat_rate, vat_payer, vat_payer_from, is_protected }
+function vatRateBySettings(order, org) {
+    const rate = Number(org && org.vat_rate) || 0;
+    if (org && org.is_protected) return rate;
+    if (!org || !org.vat_payer) return 0;
+    const from = org.vat_payer_from ? String(org.vat_payer_from).slice(0, 10) : '';
+    const d = String((order && (order.date || order.order_date)) || '').slice(0, 10);
+    if (from && d && d < from) return 0;
+    return rate;
+}
+
+function vatPctText(rate) {
+    return String(Math.round((Number(rate) || 0) * 10000) / 100) + '%';
 }
 
 // Строки заказа для денег и документов: позиции + материалы, добавленные в заказ вручную С ЦЕНОЙ
@@ -113,8 +159,7 @@ function orderBillItems(order) {
 }
 
 function _orderTotals(order) {
-    const rate = typeof currentOrgVatRate !== 'undefined' ? currentOrgVatRate : 0;
-    return calcTotals(orderBillItems(order), order.discount, orderVatExempt(order), rate);
+    return calcTotals(orderBillItems(order), order.discount, orderVatExempt(order), orderVatRate(order));
 }
 
 // Сумма позиций без скидки и НДС
