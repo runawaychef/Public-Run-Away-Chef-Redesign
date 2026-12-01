@@ -5400,6 +5400,7 @@ function hideSplashScreen() {
                     <input id="employeeEditEmail" type="email" class="border p-1 rounded-xl text-xs w-full mb-1" placeholder="Оставьте пустым для входа по имени на общем устройстве" data-i18n-placeholder="employees_email_placeholder">
                     <p class="text-xs text-gray-400" data-i18n="employees_email_hint">Если указать email — сотрудник сможет установить приложение на свой телефон и войти под собой. Он должен зарегистрироваться в приложении именно на этот email.</p>
                 </div>
+                <p id="employeeSharedHint" class="text-xs text-gray-400 hidden" data-i18n="employees_shared_hint">Эта запись для общего устройства. Чтобы дать личный вход, добавьте сотрудника заново с email, а эту запись отправьте в архив или удалите.</p>
             </div>
             <div class="cmp-card">
                 <p class="cmp-card-title" data-i18n="employees_permissions_label">Полномочия:</p>
@@ -5481,11 +5482,11 @@ function hideSplashScreen() {
 
 <script src="dates.js?v=10"></script>
     <script src="money.js?v=17"></script>
-    <script src="i18n-core.js?v=259"></script>
+    <script src="i18n-core.js?v=260"></script>
     <script src="supabaseClient.js?v=7"></script>
     <script src="cache.js?v=25"></script>
     <script src="auth.js?v=36"></script>
-    <script src="employees.js?v=88"></script>
+    <script src="employees.js?v=89"></script>
     <script src="company.js?v=30"></script>
     <script src="inventory.js?v=96"></script>
     <script src="billing.js?v=29"></script>
@@ -5494,7 +5495,7 @@ function hideSplashScreen() {
 <script src="batches.js?v=18"></script>
 <script src="semifinished.js?v=83"></script>
 <script src="products.js?v=75"></script>
-<script src="customers.js?v=94"></script>
+<script src="customers.js?v=95"></script>
 <script src="calendar.js?v=17"></script>
 <script src="orders.js?v=208"></script>
 <script src="dashboard.js?v=30"></script>
@@ -5507,7 +5508,7 @@ function hideSplashScreen() {
 <script src="bank.js?v=17"></script>
 <script src="stats.js?v=49"></script>
 <script src="history.js?v=12"></script>
-<script src="modals.js?v=35"></script>
+<script src="modals.js?v=36"></script>
 <script src="demoData.js?v=40"></script>
 <script src="helpers.js?v=61"></script>
 <script>
@@ -5720,7 +5721,8 @@ async function loadAllData(silent) {
             return {
                 id: o.id,
                 customer_id: o.customer_id,
-                customer: cust ? (cust.name || '(имя клиента не указано)') : '(удалённый клиент)',
+                // v1009: черновик без клиента — пустое имя (на экране «клиент не выбран»), а не «(удалённый клиент)»
+                customer: cust ? (cust.name || '(имя клиента не указано)') : ((!o.customer_id && !o.order_number && !o.is_confirmed) ? '' : '(удалённый клиент)'),
                 date: o.order_date,
                 status: o.status || 'принят',
                 discount: Number(o.discount || 0),
@@ -5809,7 +5811,7 @@ function showTab(tabId) {
     if (typeof forgetDocsReturn === 'function') forgetDocsReturn(); // возврат в просмотр документа (22.10)
     if (typeof forgetDocs2Return === 'function') forgetDocs2Return(); // возврат на страницу нового раздела «Документы» (1.11)
     if (tabId === 'stats' && typeof hasPermission === 'function' && !hasPermission('can_view_reports')) {
-        showInfo('У вас нет доступа к статистике. Обратитесь к владельцу пекарни.');
+        showInfo(t('stats_no_access'));
         return;
     }
     // Переход по нижнему меню/иконкам должен сам закрывать любую открытую

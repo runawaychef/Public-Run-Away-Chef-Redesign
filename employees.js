@@ -976,6 +976,8 @@ function openEmployeeEditModal(emp) {
 
     // Поле email для приглашения имеет смысл только при создании новой записи
     document.getElementById('employeeEditEmailBlock').classList.toggle('hidden', !!emp);
+    // v1009: у записи общего устройства вид не меняется — подсказываем, как дать личный вход
+    document.getElementById('employeeSharedHint')?.classList.toggle('hidden', !emp || !!emp.is_owner || !!emp.user_id || !!emp.archived_at);
 
     PERMISSION_FIELDS.forEach(field => {
         document.getElementById(PERMISSION_CHECKBOX_IDS[field]).checked = emp ? !!emp[field] : false;

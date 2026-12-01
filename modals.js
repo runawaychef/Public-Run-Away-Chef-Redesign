@@ -220,6 +220,7 @@ async function confirmDelete() {
             const { error } = await db.from('customers').delete().eq('id', cust.id);
             if (error) throw error;
             customers.splice(deleteId, 1);
+            detachCustomerFromDrafts(cust.id); // v1009
             if (wasOpenInDetail) {
                 currentCustomerId = null;
                 document.getElementById('customersList').classList.remove('hidden');

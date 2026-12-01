@@ -446,39 +446,6 @@ async function cleanupAbandonedCustomerDrafts() {
     } catch (e) { console.error('cleanupAbandonedCustomerDrafts:', e); }
 }
 
-// Массово проставляет текущий НДС-статус клиента во ВСЕХ его существующих заказах.
-// Разовое действие по явному запросу — НДС-статус заказа сам по себе не меняется
-// задним числом автоматически при смене статуса клиента (см. saveCdHeader).
-async function applyVatExemptToAllOrders() {
-    const cust = customers.find(c => c.id === currentCustomerId);
-    if (!cust) return;
-
-    const custOrders = orders.filter(o => o.customer_id === cust.id);
-    const toUpdate = custOrders.filter(o => !!o.vat_exempt !== !!cust.vat_exempt);
-
-    if (!toUpdate.length) {
-        await showInfo(t('customers_vat_already_matches'));
-        return;
-    }
-
-    const statusLabel = cust.vat_exempt ? t('customers_vat_status_exempt') : t('customers_vat_status_included');
-    const orderWord = toUpdate.length === 1 ? t('customers_order_word_one') : t('customers_order_word_many');
-    const ok = await showConfirm(`${t('customers_apply_vat_confirm_prefix')} ${statusLabel} ${t('common_to')} ${toUpdate.length} ${orderWord} ${t('customers_of_customer')} «${cust.name}»?\n${t('customers_apply_vat_confirm_suffix')}`);
-    if (!ok) return;
-
-    showLoading();
-    try {
-        const ids = toUpdate.map(o => o.id);
-        await updateChecked(db.from('orders').update({ vat_exempt: cust.vat_exempt }).in('id', ids));
-        toUpdate.forEach(o => { o.vat_exempt = cust.vat_exempt; });
-        logActivity('customer', `${t('log_vat_status_applied')} ${statusLabel} ${t('common_to')} ${toUpdate.length} ${t('customers_order_word_many')} ${t('customers_of_customer')} «${cust.name}»`);
-        renderCustomerStats(cust);
-        renderCustomerOrders();
-        await showInfo(`${t('common_done')}: ${t('customers_orders_updated')} — ${toUpdate.length}.`);
-    } catch (e) { console.error(e); showInfo(t('error_save_check_connection')); }
-    finally { hideLoading(); }
-}
-
 // Возвращает заказы клиента, отфильтрованные по выбранному в карточке периоду
 // (тот же фильтр, что используется для списка заказов клиента).
 function getCustomerOrdersForRange(cust) {
@@ -1283,12 +1250,20 @@ async function closeCustomerDetail() {
     }
 }
 
-// Примечание в окне удаления клиента (v941): удаление необратимо; заказы остаются без связи с карточкой
-// (orders.customer_id → NULL), особые даты удаляются каскадом (на Free/Light в памяти их нет — пишем «если есть»).
+// Примечание в окне удаления клиента (v941, изменено в v1009): удаление необратимо, особые даты удаляются
+// каскадом (на Free/Light в памяти их нет — пишем «если есть»). Удалить можно только клиента без истории;
+// черновики истории не создают и остаются без клиента (orders.customer_id → NULL).
 function customerDeleteNote(cust) {
     if (!cust) return '';
-    const n = orders.filter(o => o.customer_id === cust.id && !o.deleted_at).length;
-    return n > 0 ? t('cust_delete_note_orders').replace('{n}', String(n)) : t('cust_delete_note_none');
+    const hasDraft = orders.some(o => o.customer_id === cust.id && !o.deleted_at && !isOrderSaved(o));
+    return t('cust_delete_note_none') + (hasDraft ? '\n' + t('cust_delete_note_draft') : '');
+}
+
+// v1009: после удаления клиента его черновики в памяти тоже остаются без клиента
+function detachCustomerFromDrafts(custId) {
+    let changed = false;
+    orders.forEach(o => { if (o.customer_id === custId && !isOrderSaved(o)) { o.customer_id = null; o.customer = ''; changed = true; } });
+    if (changed && typeof displayOrders === 'function') displayOrders();
 }
 
 // Удаление клиента прямо из его карточки (то же окно подтверждения, что и из списка)
@@ -1544,11 +1519,24 @@ function updateCustomerDetailButtons(cust) {
 }
 
 // Есть ли у клиента история, из-за которой удалять нельзя (проверка на сервере: включая заказы в корзине)
+// v1009: черновик (нет номера и не оформлен) без оплат и документов историей не считается.
 async function customerHasHistory(custId) {
     const q = (tbl) => db.from(tbl).select('id', { count: 'exact', head: true }).eq('customer_id', custId);
-    const [a, b, c] = await Promise.all([q('orders'), q('customer_credits'), q('consolidated_invoices')]);
-    if (a.error) throw a.error; if (b.error) throw b.error; if (c.error) throw c.error;
-    return (a.count || 0) + (b.count || 0) + (c.count || 0) > 0;
+    const [a, b, c, d] = await Promise.all([
+        q('orders').or('order_number.not.is.null,is_confirmed.eq.true,inv_no.not.is.null,dn_no.not.is.null,consolidated_invoice_id.not.is.null'),
+        q('customer_credits'), q('consolidated_invoices'),
+        db.from('orders').select('id').eq('customer_id', custId)
+    ]);
+    for (const r of [a, b, c, d]) if (r.error) throw r.error;
+    if ((a.count || 0) + (b.count || 0) + (c.count || 0) > 0) return true;
+    // Здесь остались только черновики: проверяем, нет ли по ним оплат
+    const ids = (d.data || []).map(r => r.id);
+    for (let i = 0; i < ids.length; i += 100) {
+        const p = await db.from('order_payments').select('id', { count: 'exact', head: true }).in('order_id', ids.slice(i, i + 100));
+        if (p.error) throw p.error;
+        if ((p.count || 0) > 0) return true;
+    }
+    return false;
 }
 
 let _custArchiveId = null;
