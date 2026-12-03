@@ -120,6 +120,7 @@ I18N.lt = {
         company_vat_payer_hint_on: 'Kepyklos dokumentai išrašomi su PVM. Užsakymai, datuoti anksčiau nei „nuo“ data, — be PVM; tuščia — nuo pradžių.',
         company_vat_payer_hint_off: 'Dokumentai išrašomi be PVM. Įjunkite, kai kepykla taps PVM mokėtoja.',
         company_vat_payer_hint_locked: 'Šiai kepyklai užfiksuota — programoje pakeisti negalima.',
+        company_vat_payer_hint_locked_owner: 'Varnelė ir data užfiksuotos. Tarifą gali pakeisti savininkas.',
         company_entity_type_label: 'Asmens tipas',
         company_entity_individual: 'Fizinis asmuo',
         company_entity_company: 'Juridinis asmuo',
@@ -2256,4 +2257,10 @@ I18N.lt = {
         vat_bulk_log: 'PVM tarifas atnaujintas užsakymams: {n}, nuo datos {date}',
         vat_bulk_owner_only: 'Tarifą gali atnaujinti tik savininkas.',
         vat_bulk_protected: 'Šioje kepykloje PVM tarifas apsaugotas nuo keitimo.',
+        vat_bulk_past_date: 'Šioje kepykloje praėję užsakymai nekeičiami. Pasirinkite šiandienos ar vėlesnę datą.',
+        vat_bulk_intro_protected: 'Kepyklos tarifas pasikeitė. Pasirinkite datą: užsakymai nuo šios datos gaus naują tarifą. Praėję užsakymai nekeičiami. Keisti galima tik užsakymus be apmokėjimo ir dokumento.',
+        vat_rate_protected_confirm: 'Tai pagrindinė kepykla. Naujas tarifas bus taikomas naujiems užsakymams. Seni užsakymai, apmokėjimai ir išrašyti dokumentai nesikeis.\n\nPakeisti tarifą iš {old}% į {new}%?',
+        vat_rate_protected_ok: 'Pakeisti',
+        vat_rate_protected_owner_only: 'Šios kepyklos tarifą gali pakeisti tik savininkas.',
+        vat_rate_protected_log: 'Pagrindinės kepyklos PVM tarifas: {old}% → {new}%',
 };

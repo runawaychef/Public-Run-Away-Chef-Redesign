@@ -115,6 +115,7 @@ I18N.en = {
         company_vat_payer_hint_on: 'Bakery documents are issued with VAT. Orders dated before the “since” date are without VAT; empty means from the start.',
         company_vat_payer_hint_off: 'Documents are issued without VAT. Turn this on when the bakery becomes a VAT payer.',
         company_vat_payer_hint_locked: 'Locked for this bakery — it cannot be changed from the app.',
+        company_vat_payer_hint_locked_owner: 'The checkbox and the date are fixed. The owner can change the rate.',
         company_entity_type_label: 'Entity type',
         company_entity_individual: 'Individual',
         company_entity_company: 'Legal entity',
@@ -2259,4 +2260,10 @@ I18N.en = {
         vat_bulk_log: 'VAT rate updated in orders: {n}, from date {date}',
         vat_bulk_owner_only: 'Only the owner can update the rate.',
         vat_bulk_protected: 'The VAT rate is protected from changes in this bakery.',
+        vat_bulk_past_date: 'Past orders in this bakery are not changed. Pick today\'s date or later.',
+        vat_bulk_intro_protected: 'The bakery rate has changed. Pick a date: orders from that date on will get the new rate. Past orders are not changed. Only orders without a payment or a document can be changed.',
+        vat_rate_protected_confirm: 'This is the main bakery. The new rate will apply to new orders. Old orders, payments and issued documents will not change.\n\nChange the rate from {old}% to {new}%?',
+        vat_rate_protected_ok: 'Change',
+        vat_rate_protected_owner_only: 'Only the owner can change this bakery\'s rate.',
+        vat_rate_protected_log: 'Main bakery VAT rate: {old}% → {new}%',
 };

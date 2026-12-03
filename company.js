@@ -294,10 +294,14 @@ function updateVatPayerUI() {
     cb.checked = _cmpVatPayer;
     cb.disabled = locked;
     document.getElementById('cmpVatPayerRow')?.style.setProperty('opacity', locked ? '.7' : '1');
-    ['cmpVatRate', 'cmpVatPayerFrom', 'cmpVatPayerFromBtn'].forEach(id => { const e = document.getElementById(id); if (e) e.disabled = locked; });
+    // v1012 (этап 7): у защищённой пекарни (id1) ставку может менять владелец (через rpc_set_org_vat_rate); галка и «с даты» закреплены
+    const rateOpen = locked && !!(currentEmployee && currentEmployee.is_owner);
+    ['cmpVatPayerFrom', 'cmpVatPayerFromBtn'].forEach(id => { const e = document.getElementById(id); if (e) e.disabled = locked; });
+    const rateEl = document.getElementById('cmpVatRate');
+    if (rateEl) rateEl.disabled = locked && !rateOpen;
     document.getElementById('cmpVatPayerFields')?.classList.toggle('hidden', !_cmpVatPayer);
     const hint = document.getElementById('cmpVatPayerHint');
-    if (hint) hint.textContent = t(locked ? 'company_vat_payer_hint_locked' : (_cmpVatPayer ? 'company_vat_payer_hint_on' : 'company_vat_payer_hint_off'));
+    if (hint) hint.textContent = t(locked ? (rateOpen ? 'company_vat_payer_hint_locked_owner' : 'company_vat_payer_hint_locked') : (_cmpVatPayer ? 'company_vat_payer_hint_on' : 'company_vat_payer_hint_off'));
     updateCountrySpecificLabels();
     refreshVatBulkButton();
 }
@@ -341,9 +345,58 @@ function saveVatRatePercent(percentStr) {
     const pct = parseFloat(String(percentStr).replace(',', '.'));
     if (isNaN(pct) || pct < 0 || pct > 100) {
         showInfo(t('vat_rate_invalid'));
+        if (currentOrgProtected) _restoreVatRateField();
         return;
     }
+    if (currentOrgProtected) { setProtectedVatRate(pct); return; }
     saveCompanyInfo('vat_rate', pct / 100);
+}
+
+// ==================== СТАВКА НДС ОСНОВНОЙ ПЕКАРНИ (этап 7, v1012) ====================
+// У защищённой пекарни (id1) прямое сохранение ставки закрыто в базе. Владелец меняет её через rpc_set_org_vat_rate
+// после одного окна подтверждения. Прошлые заказы, оплаты и документы не меняются; будущие заказы можно перевести окном «Ставка НДС у заказов».
+function _restoreVatRateField() {
+    const el = document.getElementById('cmpVatRate');
+    if (el) el.value = currentOrgVatRate != null ? String(Math.round(Number(currentOrgVatRate) * 10000) / 100) : '0';
+}
+
+async function setProtectedVatRate(pct) {
+    const rate = Math.round(pct * 100) / 10000;   // доля с точностью до 4 знаков (23.5% → 0.235), как в базе
+    const cur = Number(currentOrgVatRate) || 0;
+    if (Math.abs(rate - cur) < 1e-9) { _restoreVatRateField(); return; }
+    if (!(currentEmployee && currentEmployee.is_owner)) {
+        _restoreVatRateField();
+        showInfo(t('vat_rate_protected_owner_only'));
+        return;
+    }
+    const oldPct = Math.round(cur * 10000) / 100, newPct = Math.round(rate * 10000) / 100;
+    const ok = await showConfirm(
+        t('vat_rate_protected_confirm').replace('{old}', String(oldPct)).replace('{new}', String(newPct)),
+        { ok: t('vat_rate_protected_ok') });
+    if (!ok) { _restoreVatRateField(); return; }
+    showLoading(t('common_saving'));
+    try {
+        const { data, error } = await db.rpc('rpc_set_org_vat_rate', { p_org_id: currentOrgId, p_rate: rate });
+        if (error) throw error;
+        currentOrgVatRate = Number(data != null ? data : rate);
+        _restoreVatRateField();
+        if (typeof refreshVatLabels === 'function') refreshVatLabels();
+        if (typeof saveAppSnapshot === 'function') saveAppSnapshot();
+        logActivity('system', t('vat_rate_protected_log').replace('{old}', String(oldPct)).replace('{new}', String(newPct)));
+        showAutosaveToast();
+    } catch (e) {
+        console.error(e);
+        _restoreVatRateField();
+        hideLoading();
+        const m = String((e && (e.message || e.details)) || '');
+        showInfo(m.includes('VAT_OWNER_ONLY') ? t('vat_rate_protected_owner_only')
+               : m.includes('VAT_RATE_RANGE') ? t('vat_rate_invalid')
+               : t('error_save_check_connection'));
+        return;
+    } finally {
+        hideLoading();
+    }
+    offerVatBulkAfterChange();
 }
 
 // Закрытие выпадающего списка валют по клику снаружи (как у фильтра заказов)
@@ -705,11 +758,11 @@ async function toggleLogoOnDocuments() {
 // Заказ хранит свою ставку, настройки её сами не меняют. После смены настроек владелец выбирает дату заказа и
 // видит список заказов без оплаты и документов, у которых ставка по настройкам отличается от записанной.
 // Список и сам перевод делает база (rpc_vat_rate_candidates / rpc_apply_vat_rate): перевод идёт одной транзакцией,
-// «всё или ничего». Суммы «было → станет» считает приложение (money.js). id1 — окна нет.
+// «всё или ничего». Суммы «было → станет» считает приложение (money.js). У id1 (v1012) окно тоже есть, но только для будущих заказов (дата не раньше сегодняшней, база отклоняет иначе).
 let _vatBulk = { from: '', rows: [], loaded: false, error: '', busy: false };
 
 function _vatBulkAllowed() {
-    return !!(currentEmployee && currentEmployee.is_owner && !currentOrgProtected);
+    return !!(currentEmployee && currentEmployee.is_owner);   // v1012: и у защищённой пекарни (только будущие заказы)
 }
 
 function refreshVatBulkButton() {
@@ -720,6 +773,7 @@ function refreshVatBulkButton() {
 function _vatBulkErrText(e) {
     const m = String((e && (e.message || e.details)) || '');
     if (m.includes('VAT_OWNER_ONLY')) return t('vat_bulk_owner_only');
+    if (m.includes('VAT_PAST_DATE')) return t('vat_bulk_past_date');
     if (m.includes('VAT_PROTECTED')) return t('vat_bulk_protected');
     return t('error_save_check_connection');
 }
@@ -730,9 +784,13 @@ function openVatBulk() {
     if (!modal) return;
     _vatBulk = { from: '', rows: [], loaded: false, error: '', busy: false };
     calSetFieldValue('vatBulkFrom', 'vatBulkFromLabel', '');
+    const intro = document.getElementById('vatBulkIntro');
+    if (intro) intro.textContent = t(currentOrgProtected ? 'vat_bulk_intro_protected' : 'vat_bulk_intro');
     _vatBulkRender();
     modal.style.zIndex = '170';   // выше страницы настроек
     modal.style.display = 'flex';
+    // Основная пекарня: меняются только будущие заказы — сразу показываем список с сегодняшней даты (записи нет, пока не нажато «Обновить»)
+    if (currentOrgProtected) vatBulkLoad(getLocalDateStr());
 }
 
 function closeVatBulk() {
@@ -747,7 +805,7 @@ async function offerVatBulkAfterChange() {
         if (!_vatBulkAllowed()) return;
         const modal = document.getElementById('vatBulkModal');
         if (modal && modal.style.display === 'flex') return;
-        const { data, error } = await db.rpc('rpc_vat_rate_candidates', { p_org_id: currentOrgId, p_from: '1900-01-01' });
+        const { data, error } = await db.rpc('rpc_vat_rate_candidates', { p_org_id: currentOrgId, p_from: currentOrgProtected ? getLocalDateStr() : '1900-01-01' });
         if (error) throw error;
         if ((data || []).some(r => !r.blocked)) openVatBulk();
     } catch (e) { console.error('предложение обновить ставку у прошлых заказов', e); }
