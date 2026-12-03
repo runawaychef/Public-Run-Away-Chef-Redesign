@@ -274,6 +274,7 @@ async function selectCountry(code) {
         if (defaultTz) { currentOrgTimezone = defaultTz; renderTimezoneDropdown(); updateTimezoneUI(); }
         logActivity('system', `${t('log_country_changed')}: ${found.label}`);
         showAutosaveToast();
+        offerVatBulkAfterChange();   // v1011: этап 6 (страна меняет и ставку)
     } catch (e) {
         console.error(e);
         showInfo(t('error_save_country'));
@@ -298,6 +299,7 @@ function updateVatPayerUI() {
     const hint = document.getElementById('cmpVatPayerHint');
     if (hint) hint.textContent = t(locked ? 'company_vat_payer_hint_locked' : (_cmpVatPayer ? 'company_vat_payer_hint_on' : 'company_vat_payer_hint_off'));
     updateCountrySpecificLabels();
+    refreshVatBulkButton();
 }
 
 async function _saveVatPayerField(patch, onOk, onFail) {
@@ -308,6 +310,7 @@ async function _saveVatPayerField(patch, onOk, onFail) {
         if (typeof saveAppSnapshot === 'function') saveAppSnapshot();
         logActivity('system', `${t('log_field_changed')} «${Object.keys(patch)[0]}» ${t('log_in_company_info')}`);
         showAutosaveToast();
+        offerVatBulkAfterChange();   // v1011: этап 6
     } catch (e) {
         console.error(e);
         onFail();
@@ -491,6 +494,7 @@ async function saveCompanyInfo(field, value) {
 
         logActivity('system', `${t('log_field_changed')} «${field}» ${t('log_in_company_info')}`);
         showAutosaveToast();
+        if (field === 'vat_rate') offerVatBulkAfterChange();   // v1011: этап 6
     } catch (e) {
         console.error(e);
         showInfo(t('error_save_check_connection'));
@@ -695,4 +699,159 @@ async function toggleLogoOnDocuments() {
         console.error(e);
         showInfo(t('error_save_check_connection'));
     }
+}
+
+// ==================== СТАВКА НДС У ПРОШЛЫХ ЗАКАЗОВ (этап 6, v1011) ====================
+// Заказ хранит свою ставку, настройки её сами не меняют. После смены настроек владелец выбирает дату заказа и
+// видит список заказов без оплаты и документов, у которых ставка по настройкам отличается от записанной.
+// Список и сам перевод делает база (rpc_vat_rate_candidates / rpc_apply_vat_rate): перевод идёт одной транзакцией,
+// «всё или ничего». Суммы «было → станет» считает приложение (money.js). id1 — окна нет.
+let _vatBulk = { from: '', rows: [], loaded: false, error: '', busy: false };
+
+function _vatBulkAllowed() {
+    return !!(currentEmployee && currentEmployee.is_owner && !currentOrgProtected);
+}
+
+function refreshVatBulkButton() {
+    const b = document.getElementById('cmpVatBulkBtn');
+    if (b) b.style.display = _vatBulkAllowed() ? '' : 'none';
+}
+
+function _vatBulkErrText(e) {
+    const m = String((e && (e.message || e.details)) || '');
+    if (m.includes('VAT_OWNER_ONLY')) return t('vat_bulk_owner_only');
+    if (m.includes('VAT_PROTECTED')) return t('vat_bulk_protected');
+    return t('error_save_check_connection');
+}
+
+function openVatBulk() {
+    if (!_vatBulkAllowed()) return;
+    const modal = document.getElementById('vatBulkModal');
+    if (!modal) return;
+    _vatBulk = { from: '', rows: [], loaded: false, error: '', busy: false };
+    calSetFieldValue('vatBulkFrom', 'vatBulkFromLabel', '');
+    _vatBulkRender();
+    modal.style.zIndex = '170';   // выше страницы настроек
+    modal.style.display = 'flex';
+}
+
+function closeVatBulk() {
+    if (typeof closeAllCalendarPopups === 'function') closeAllCalendarPopups();
+    const modal = document.getElementById('vatBulkModal');
+    if (modal) modal.style.display = 'none';
+}
+
+// После сохранения настройки НДС: окно показываем, только если есть заказы, которые могут измениться
+async function offerVatBulkAfterChange() {
+    try {
+        if (!_vatBulkAllowed()) return;
+        const modal = document.getElementById('vatBulkModal');
+        if (modal && modal.style.display === 'flex') return;
+        const { data, error } = await db.rpc('rpc_vat_rate_candidates', { p_org_id: currentOrgId, p_from: '1900-01-01' });
+        if (error) throw error;
+        if ((data || []).some(r => !r.blocked)) openVatBulk();
+    } catch (e) { console.error('предложение обновить ставку у прошлых заказов', e); }
+}
+
+async function vatBulkLoad(iso) {
+    if (!iso) return;
+    _vatBulk.from = iso; _vatBulk.rows = []; _vatBulk.loaded = false; _vatBulk.error = '';
+    calSetFieldValue('vatBulkFrom', 'vatBulkFromLabel', iso);
+    _vatBulkRender();
+    try {
+        const { data, error } = await db.rpc('rpc_vat_rate_candidates', { p_org_id: currentOrgId, p_from: iso });
+        if (error) throw error;
+        if (_vatBulk.from !== iso) return;   // за это время выбрали другую дату
+        _vatBulk.rows = (data || []).map(r => ({
+            id: Number(r.order_id), date: r.order_date,
+            oldRate: Number(r.old_rate), newRate: Number(r.new_rate), blocked: !!r.blocked
+        }));
+        _vatBulk.loaded = true;
+    } catch (e) {
+        console.error(e);
+        if (_vatBulk.from !== iso) return;
+        _vatBulk.error = _vatBulkErrText(e);
+    }
+    _vatBulkRender();
+}
+
+// Строки для показа: заказ из памяти приложения; суммы — по записанной в базе и по новой ставке
+function _vatBulkLine(r) {
+    const o = (typeof orders !== 'undefined' ? orders : []).find(x => x.id === r.id);
+    const head = (o ? orderLogNum(o) : '#' + r.id) + ' · ' + formatDateDMY(r.date) + ' · ' + vatPctText(r.oldRate) + ' → ' + vatPctText(r.newRate);
+    if (!o) return { text: head, a: null, b: null };
+    const a = _orderTotals(Object.assign({}, o, { vat_rate: r.oldRate })).grand;
+    const b = _orderTotals(Object.assign({}, o, { vat_rate: r.newRate })).grand;
+    return { text: head + ' · ' + formatMoney(a) + ' → ' + formatMoney(b), a, b };
+}
+
+function _vatBulkRender() {
+    const body = document.getElementById('vatBulkBody');
+    const okBtn = document.getElementById('vatBulkOkBtn');
+    if (!body || !okBtn) return;
+    const setOk = (on) => { okBtn.disabled = !on; okBtn.style.opacity = on ? '' : '.45'; };
+    setOk(false);
+    if (!_vatBulk.from) { body.innerHTML = '<p class="text-gray-400">' + escapeHtml(t('vat_bulk_pick')) + '</p>'; return; }
+    if (_vatBulk.error) { body.innerHTML = '<p style="color:#8b3a3a;">' + escapeHtml(_vatBulk.error) + '</p>'; return; }
+    if (!_vatBulk.loaded) { body.innerHTML = '<p class="text-gray-400">' + escapeHtml(t('common_loading')) + '</p>'; return; }
+    const ready = _vatBulk.rows.filter(r => !r.blocked);
+    const manual = _vatBulk.rows.filter(r => r.blocked);
+    let html = '';
+    if (!ready.length) {
+        html += '<p class="text-gray-500">' + escapeHtml(t('vat_bulk_none')) + '</p>';
+    } else {
+        const lines = ready.map(_vatBulkLine);
+        const sumA = lines.reduce((s, l) => s + (l.a || 0), 0);
+        const sumB = lines.reduce((s, l) => s + (l.b || 0), 0);
+        const summary = t('vat_bulk_summary').replace('{n}', String(ready.length)).replace('{a}', formatMoney(sumA)).replace('{b}', formatMoney(sumB));
+        html += '<p class="font-semibold mb-1" style="white-space:pre-line;">' + escapeHtml(summary) + '</p>';
+        html += '<div class="text-[12px]">' + lines.slice(0, 50).map(l => '<div class="py-0.5 border-b border-gray-100">' + escapeHtml(l.text) + '</div>').join('') + '</div>';
+        if (lines.length > 50) html += '<p class="text-gray-400 text-[12px] mt-1">' + escapeHtml(t('vat_bulk_more').replace('{k}', String(lines.length - 50))) + '</p>';
+        setOk(true);
+    }
+    if (manual.length) {
+        const nums = manual.slice(0, 50).map(r => { const o = (typeof orders !== 'undefined' ? orders : []).find(x => x.id === r.id); return o ? orderLogNum(o) : '#' + r.id; }).join(', ')
+            + (manual.length > 50 ? ' …' : '');
+        const txt = t('vat_bulk_manual').replace('{n}', String(manual.length)).replace('{list}', nums);
+        html += '<p class="text-[12px] mt-3" style="white-space:pre-line;color:#8d6a2f;">' + escapeHtml(txt) + '</p>';
+    }
+    body.innerHTML = html;
+}
+
+async function vatBulkApply() {
+    if (_vatBulk.busy || !_vatBulk.loaded) return;
+    const ready = _vatBulk.rows.filter(r => !r.blocked);
+    if (!ready.length) return;
+    const from = _vatBulk.from;
+    _vatBulk.busy = true;
+    let changed = false;
+    try {
+        suppressRealtimeFor3s();
+        showLoading();
+        let n;
+        try {
+            const { data, error } = await db.rpc('rpc_apply_vat_rate', { p_org_id: currentOrgId, p_from: from, p_order_ids: ready.map(r => r.id) });
+            if (error) throw error;
+            n = Number(data) || ready.length;
+        } finally { hideLoading(); }
+        ready.forEach(r => { const o = (typeof orders !== 'undefined' ? orders : []).find(x => x.id === r.id); if (o) o.vat_rate = r.newRate; });
+        logActivity('system', t('vat_bulk_log').replace('{n}', String(n)).replace('{date}', formatDateDMY(from)));
+        closeVatBulk();
+        if (typeof refreshVatLabels === 'function') refreshVatLabels();
+        if (typeof displayOrders === 'function') displayOrders();
+        if (typeof saveAppSnapshot === 'function') saveAppSnapshot();
+        showAutosaveToast();
+        await showInfo(t('vat_bulk_done').replace('{n}', String(n)));
+    } catch (e) {
+        console.error(e);
+        if (String((e && e.message) || '').includes('VAT_CHANGED')) {
+            changed = true;
+            await showInfo(t('vat_bulk_changed'));
+        } else {
+            await showInfo(_vatBulkErrText(e));
+        }
+    } finally {
+        _vatBulk.busy = false;
+    }
+    if (changed) vatBulkLoad(from);
 }

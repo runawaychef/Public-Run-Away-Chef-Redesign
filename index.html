@@ -3469,6 +3469,25 @@ function hideSplashScreen() {
             </div>
         </div>
 
+        <!-- Окно «Ставка НДС у прошлых заказов» (этап 6, v1011; company.js: openVatBulk) -->
+        <div id="vatBulkModal" class="modal">
+            <div class="modal-content" style="max-width:380px;">
+                <h2 class="text-sm font-semibold mb-2 text-gray-800" data-i18n="vat_bulk_title">Ставка НДС у прошлых заказов</h2>
+                <p class="text-[11px] text-gray-500 mb-2" data-i18n="vat_bulk_intro">Ставка записана в каждом заказе и сама не меняется.</p>
+                <label class="table-text text-gray-500" data-i18n="vat_bulk_from">С какой даты заказа</label>
+                <div class="flex gap-2 mb-2">
+                    <input id="vatBulkFrom" type="hidden">
+                    <button type="button" class="field-select-btn flex-1" id="vatBulkFromBtn" onclick="event.stopPropagation(); toggleCustomCalendar('globalCalendarPopup','vatBulkFrom','vatBulkFromLabel',{onPick:function(iso){vatBulkLoad(iso)}})"><span id="vatBulkFromLabel">—</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path stroke-linecap="round" d="M8 3v4M16 3v4M3.5 10h17"/></svg></button>
+                    <button type="button" class="pill-btn-secondary" onclick="vatBulkLoad(getLocalDateStr())" data-i18n="vat_bulk_today">Сегодня</button>
+                </div>
+                <div id="vatBulkBody" class="table-text text-gray-700" style="max-height:42vh;overflow-y:auto;"></div>
+                <div class="flex gap-2 mt-3">
+                    <button type="button" id="vatBulkOkBtn" onclick="vatBulkApply()" class="pill-btn flex-1 justify-center" disabled style="opacity:.45;" data-i18n="vat_bulk_ok">Обновить</button>
+                    <button type="button" onclick="closeVatBulk()" class="pill-btn-secondary flex-1" data-i18n="settings_close">Закрыть</button>
+                </div>
+            </div>
+        </div>
+
         <!-- Скрытые поля-хранилища для кастомного попап-календаря (см. calendar.js) —
              используются точечной правкой даты документа/срока оплаты одного счёта/накладной -->
         <input id="editIssueDateInput" type="hidden">
@@ -5246,6 +5265,8 @@ function hideSplashScreen() {
 
                     <p class="text-[11px] text-gray-400 mt-0.5" id="cmpVatPayerHint"></p>
 
+                    <button type="button" id="cmpVatBulkBtn" onclick="openVatBulk()" class="pill-btn-secondary mt-2" style="display:none;" data-i18n="vat_bulk_btn">Обновить ставку у прошлых заказов</button>
+
                     <div class="grid grid-cols-2 gap-1 mt-2 hidden" id="cmpVatPayerFields">
 
                         <div>
@@ -5486,12 +5507,12 @@ function hideSplashScreen() {
 
 <script src="dates.js?v=10"></script>
     <script src="money.js?v=18"></script>
-    <script src="i18n-core.js?v=261"></script>
+    <script src="i18n-core.js?v=262"></script>
     <script src="supabaseClient.js?v=7"></script>
     <script src="cache.js?v=25"></script>
     <script src="auth.js?v=36"></script>
     <script src="employees.js?v=90"></script>
-    <script src="company.js?v=30"></script>
+    <script src="company.js?v=31"></script>
     <script src="inventory.js?v=96"></script>
     <script src="billing.js?v=29"></script>
     <script src="push.js?v=13"></script>
