@@ -32,6 +32,7 @@ function semiFinishedUnitCost(sf) {
 // «Склад» — справочник (21.10): прогноза нет, наверх — минус/ноль или неподтверждённый рецепт.
 function semiFinishedSeverity(sf, ctx) {
     if (!stockForecastOn()) return 2; // Free/Light (2.11): только алфавит
+    if (isRareStock(sf)) return sf.recipe_confirmed ? 2 : 0;
     const f = stockFullInfo('sf', sf, ctx, stockTrackedIds());
     if (f.on && (f.attention || !sf.recipe_confirmed)) return f.zone === 'critical' || !sf.recipe_confirmed ? 0 : 1;
     const after = stockState('sf', sf.id, ctx).after;
@@ -83,7 +84,8 @@ function renderSemiFinishedCards() {
 
         // «Склад» — справочник (21.10): без прогноза; красным — минус/ноль, наверх — и неподтверждённый рецепт.
         const fi = stockFullInfo('sf', sf, ctx, tracked); // Full + отслеживается: аналитика «Умного склада»
-        const isCritical = fi.on ? fi.zone === 'critical' : (balance !== null && balance <= 0);
+        const rare = isRareStock(sf);
+        const isCritical = !rare && (fi.on ? fi.zone === 'critical' : (balance !== null && balance <= 0));
         const isWarning = fi.on && fi.zone === 'warning';
         const notConfirmed = !sf.recipe_confirmed;
         const batchRed = fi.on && fi.batchShort.length > 0;
@@ -94,7 +96,7 @@ function renderSemiFinishedCards() {
         const expAttn = typeof expiryAttn === 'function' && expiryAttn('sf', sf.id); // срок годности (Full)
         const isAttn = fullOn && (!!accentColor || notConfirmed || expAttn);
         const recipeLabel = notConfirmed ? `<span class="stk-chip bad stk-nr">${t('sf_recipe_not_confirmed')}</span>` : '';
-        const afterColor = isCritical ? '#c0685c' : isWarning ? '#96712a' : '#4f6349';
+        const afterColor = rare ? '#6f6a5f' : isCritical ? '#c0685c' : isWarning ? '#96712a' : '#4f6349';
         const thirdLabel = '';
         const thirdText = '';
         const beforeText = balanceBefore !== null ? `${_n1(balanceBefore)} ${unitLabel}` : '—';
@@ -105,7 +107,7 @@ function renderSemiFinishedCards() {
 
         if (tiles) {
             const showPrice = (typeof hasPermission !== 'function' || hasPermission('can_view_costs'));
-            (isAttn ? htmlAttn : htmlOk).push(stockTileHtml({ name: sf.name, attn: isAttn, flag: !!accentColor, recipe: notConfirmed, red: isCritical, numText: balance !== null ? _n1(balance) : '—', unit: balance !== null ? unitLabel : '', priceText: showPrice ? priceText : '', chip: (fi.on && fi.chip) ? { cls: fi.chip.cls, text: fi.chip.tile } : null, lowExp: expAttn, expiry: (typeof expiryTileInfo === 'function' ? expiryTileInfo('sf', sf.id) : null), openCall: `openSemiFinishedDetail(${sf.id})` }));
+            (isAttn ? htmlAttn : htmlOk).push(stockTileHtml({ name: sf.name, attn: isAttn, flag: !!accentColor, recipe: notConfirmed, red: isCritical, numText: balance !== null ? _n1(balance) : '—', unit: balance !== null ? unitLabel : '', priceText: showPrice ? priceText : '', chip: rare ? { cls: 'rare', text: t('rare_chip') } : (fi.on && fi.chip) ? { cls: fi.chip.cls, text: fi.chip.tile } : null, lowExp: expAttn, expiry: (typeof expiryTileInfo === 'function' ? expiryTileInfo('sf', sf.id) : null), openCall: `openSemiFinishedDetail(${sf.id})` }));
             return;
         }
         (isAttn ? htmlAttn : htmlOk).push(`
@@ -116,7 +118,7 @@ function renderSemiFinishedCards() {
                 <div class="order-card-body">
                     <div class="oc-row">
                         <span class="oc-name">${escapeHtml(sf.name || t('semifinished_no_name_fallback'))}</span>
-                        ${recipeLabel}${stockFullChipHtml(fi)}
+                        ${recipeLabel}${rare ? rareChipHtml() : stockFullChipHtml(fi)}
                     </div>
                     ${stockCardCellsHtml({ priceLabel: t('sf_unit_cost_short'), priceText: (typeof hasPermission !== 'function' || hasPermission('can_view_costs')) ? priceText : '', beforeText, afterText, afterColor, thirdLabel: thirdLabel, thirdText: thirdText, thirdColor: afterColor })}
                     ${stockFullExtraHtml(fi, unitLabel)}
@@ -747,16 +749,18 @@ async function renderSfStockBlock(sf) {
             balEl.textContent = _n1(balance);
             // Цвет (21.10, без прогноза): терракота — минус/ноль, шалфей — есть запас
             balEl.className = 'text-lg font-bold';
-            balEl.style.color = balance <= 0 ? '#c0685c' : '#4f6349';
+            balEl.style.color = isRareStock(sf) ? '#6f6a5f' : balance <= 0 ? '#c0685c' : '#4f6349';
         } else {
             balEl.textContent = '0';
             balEl.className = 'text-lg font-bold';
-            balEl.style.color = '#c0685c';
+            balEl.style.color = isRareStock(sf) ? '#6f6a5f' : '#c0685c';
         }
     }
     if (unitEl) unitEl.textContent = unitLabel;
     // Прогноз из «Склада» убран (21.10) — на Full вместо него блок «Умный склад»
     if (daysEl) { daysEl.textContent = ''; daysEl.style.color = ''; }
+    const rareBox = document.getElementById('sfdRare');
+    if (rareBox) rareBox.checked = !!sf.is_rare;
     if (typeof renderStockSmartInfo === 'function') renderStockSmartInfo('sf', sf, 'sfSmartInfo');
     if (typeof expiryReload === 'function') { await expiryReload(false); expiryRenderBox('sf', sf, 'sfExpiryBox'); }
     if (typeof updateBatchesBlockVisibility === 'function') updateBatchesBlockVisibility('semi_finished', sf.id, 'sfBatchesBlock', balanceBefore);

@@ -183,12 +183,12 @@ function _dashStock() {
     (typeof ingredients !== 'undefined' ? ingredients : []).forEach(i => {
         if (i.kind === 'material' || i.archived_at) return; // упаковка считается отдельно: не хватит под заказы
         const a = stockState('ing', i.id, ctx).after;
-        if ((a !== null && a <= 0) || (typeof expiryAttn === 'function' && expiryAttn('ing', i.id))) ing++;
+        if ((!isRareStock(i) && a !== null && a <= 0) || (typeof expiryAttn === 'function' && expiryAttn('ing', i.id))) ing++;
     });
     (typeof semiFinished !== 'undefined' ? semiFinished : []).forEach(s => {
         if (s.archived_at) return;
         const a = stockState('sf', s.id, ctx).after;
-        if ((a !== null && a <= 0) || (typeof expiryAttn === 'function' && expiryAttn('sf', s.id))) sf++;
+        if ((!isRareStock(s) && a !== null && a <= 0) || (typeof expiryAttn === 'function' && expiryAttn('sf', s.id))) sf++;
     });
     const mat = typeof packagingShortCount === 'function' ? packagingShortCount(ctx) : 0;
     return { ing, sf, mat };

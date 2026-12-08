@@ -1578,7 +1578,7 @@
         .stt-price { margin-top: auto; flex-shrink: 0; font-size: 10px; font-weight: 700; color: #7a7568; white-space: nowrap; }
         /* Капсула «Хватит на N дн.» в карточке Склада (Full) — справа в строке названия */
         .stk-chip { flex-shrink: 0; align-self: center; font-size: 11.5px; font-weight: 700; line-height: 1.4; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
-        .stk-chip.ok { background: #e3ebdf; color: #4f6349; } .stk-chip.warn { background: #f6ecd0; color: #8a6a1f; } .stk-chip.bad { background: #f6e3df; color: #a3493d; }
+        .stk-chip.ok { background: #e3ebdf; color: #4f6349; } .stk-chip.warn { background: #f6ecd0; color: #8a6a1f; } .stk-chip.bad { background: #f6e3df; color: #a3493d; } .stk-chip.rare { background: #ece9e0; color: #7d786c; }
 .stk-chip.stk-nr { font-size: 11px; line-height: 1.2; padding: 2px 8px; margin-left: auto; }
 .stx-ft .stx-rcp { color: #a3493d; }
         /* ===== /THEME-UNIFIED-TILES-STOCK ===== */
@@ -3064,6 +3064,10 @@ function hideSplashScreen() {
                         <!-- «Умный склад» — прогноз и ближайшие заказы (только Full, inventory.js renderStockSmartInfo) -->
                         <div id="ingSmartInfo" class="inv-info itm-smart hidden"></div>
                         <div id="ingExpiryBox"></div>
+                        <label class="flex items-start gap-2 table-text text-gray-700 cursor-pointer plan-cost-only" style="margin-top:10px;">
+                            <input type="checkbox" id="idRare" onchange="toggleRareStock('ing')" style="accent-color:#7c9473;margin-top:2px;">
+                            <span><span data-i18n="rare_label">Редкая позиция</span><span class="block text-gray-400" style="font-size:12px;" data-i18n="rare_hint">Не краснеет из-за остатка. Нехватка под заказ и срок годности — по-прежнему.</span></span>
+                        </label>
                     </div>
 
                     <!-- Действия -->
@@ -3181,6 +3185,10 @@ function hideSplashScreen() {
                     <!-- «Умный склад» — прогноз и ближайшие заказы (только Full, inventory.js renderStockSmartInfo) -->
                     <div id="sfSmartInfo" class="inv-info itm-smart hidden"></div>
                     <div id="sfExpiryBox"></div>
+                        <label class="flex items-start gap-2 table-text text-gray-700 cursor-pointer plan-cost-only" style="margin-top:10px;">
+                            <input type="checkbox" id="sfdRare" onchange="toggleRareStock('sf')" style="accent-color:#7c9473;margin-top:2px;">
+                            <span><span data-i18n="rare_label">Редкая позиция</span><span class="block text-gray-400" style="font-size:12px;" data-i18n="rare_hint">Не краснеет из-за остатка. Нехватка под заказ и срок годности — по-прежнему.</span></span>
+                        </label>
                 </div>
 
                 <!-- Действия -->
@@ -5507,23 +5515,23 @@ function hideSplashScreen() {
 
 <script src="dates.js?v=10"></script>
     <script src="money.js?v=18"></script>
-    <script src="i18n-core.js?v=264"></script>
+    <script src="i18n-core.js?v=265"></script>
     <script src="supabaseClient.js?v=7"></script>
     <script src="cache.js?v=25"></script>
     <script src="auth.js?v=36"></script>
-    <script src="employees.js?v=90"></script>
+    <script src="employees.js?v=91"></script>
     <script src="company.js?v=33"></script>
-    <script src="inventory.js?v=96"></script>
+    <script src="inventory.js?v=97"></script>
     <script src="billing.js?v=29"></script>
     <script src="push.js?v=13"></script>
-<script src="ingredients.js?v=89"></script>
+<script src="ingredients.js?v=90"></script>
 <script src="batches.js?v=18"></script>
-<script src="semifinished.js?v=84"></script>
+<script src="semifinished.js?v=85"></script>
 <script src="products.js?v=75"></script>
 <script src="customers.js?v=96"></script>
 <script src="calendar.js?v=17"></script>
 <script src="orders.js?v=209"></script>
-<script src="dashboard.js?v=30"></script>
+<script src="dashboard.js?v=31"></script>
 <script src="invoice.js?v=61"></script>
 <script src="send-document.js?v=54"></script>
 <script src="confirmation.js?v=9"></script>
@@ -5633,9 +5641,9 @@ async function loadAllData(silent) {
             fetchAllRows(() => db.from('orders').select('id, customer_id, order_date, status, discount, vat_exempt, vat_rate, employee_id, notes, order_number, due_date, inventory_pending, is_confirmed, is_demo, created_by, inv_no, dn_no, invoice_sent_at, invoice_sent_via, delivery_note_sent_at, delivery_note_sent_via, invoice_sent_message_id, delivery_note_sent_message_id, invoice_delivery_status, delivery_note_delivery_status, consolidated_invoice_id, inv_due_date, cons_excluded, cancelled_at, cancelled_by, cancel_retained').eq('org_id', currentOrgId).is('deleted_at', null).order('id')),
             fetchAllRows(() => db.from('order_items').select('id, order_id, product_id, quantity, price, item_cost').eq('org_id', currentOrgId).order('id')),
             db.from('employees').select('id, name').eq('org_id', currentOrgId).order('name').limit(1000),
-            fetchAllRows(() => db.from('ingredients').select('id, name, package_price, package_size, unit, shelf_life_days, kind, sale_price, archived_at').eq('org_id', currentOrgId).order('name').order('id')),
+            fetchAllRows(() => db.from('ingredients').select('id, name, package_price, package_size, unit, shelf_life_days, kind, sale_price, archived_at, is_rare').eq('org_id', currentOrgId).order('name').order('id')),
             fetchAllRows(() => db.from('product_ingredients').select('id, product_id, ingredient_id, semi_finished_id, quantity').eq('org_id', currentOrgId).order('id')),
-            fetchAllRows(() => db.from('semi_finished').select('id, name, batch_size, unit, cost_items, recipe_confirmed, track_stock, shelf_life_days, archived_at').eq('org_id', currentOrgId).order('name').order('id')),
+            fetchAllRows(() => db.from('semi_finished').select('id, name, batch_size, unit, cost_items, recipe_confirmed, track_stock, shelf_life_days, archived_at, is_rare').eq('org_id', currentOrgId).order('name').order('id')),
             fetchAllRows(() => db.from('semi_finished_ingredients').select('id, semi_finished_id, ingredient_id, quantity, is_primary').eq('org_id', currentOrgId).order('id')),
             fetchAllRows(() => db.from('order_payments').select('order_id, amount, bank_transaction_id, kind').eq('org_id', currentOrgId).order('id')),
             fetchAllRows(() => db.from('order_materials').select('id, order_id, ingredient_id, quantity, cost, price').eq('org_id', currentOrgId).order('id'))

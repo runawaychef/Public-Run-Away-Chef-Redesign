@@ -60,6 +60,7 @@ function ingredientSeverity(ing, ctx) {
 }
 function _ingSeverityBase(ing, ctx) {
     if (!stockForecastOn()) return 2; // Free/Light (2.11): только алфавит, без подъёма критичных наверх
+    if (isRareStock(ing)) return 2;
     const f = stockFullInfo('ing', ing, ctx, stockTrackedIds());
     if (f.on) return f.zone === 'critical' ? 0 : (f.attention ? 1 : 2);
     const after = stockState('ing', ing.id, ctx).after;
@@ -229,6 +230,32 @@ function stockFullExtraHtml(f, unit) {
     if (f.batchShort.length) h += `<div class="inv-batch-warn">${INV_WARN_ICON}<span>${t('inv_sf_batch_short')} ${f.batchShort.map(escapeHtml).join(', ')}</span></div>`;
     return h;
 }
+function rareChipHtml() { return `<span class="stk-chip rare">${t('rare_chip')}</span>`; }
+// Переключатель «Редкая позиция» в карточке ингредиента/упаковки ('ing') и полуфабриката ('sf')
+async function toggleRareStock(kind) {
+    const isSf = kind === 'sf';
+    const box = document.getElementById(isSf ? 'sfdRare' : 'idRare');
+    if (!box) return;
+    if (isSf && !requireMenuEdit()) { box.checked = !box.checked; return; }
+    const item = (isSf ? semiFinished : ingredients).find(x => x.id === (isSf ? currentSemiFinishedId : currentIngredientId));
+    if (!item) return;
+    const checked = box.checked;
+    showLoading();
+    try {
+        suppressRealtimeFor3s();
+        const { error } = await db.from(isSf ? 'semi_finished' : 'ingredients').update({ is_rare: checked }).eq('id', item.id);
+        if (error) throw error;
+        item.is_rare = checked;
+        if (isSf) { displaySemiFinished(); renderSfStockBlock(item); }
+        else { displayIngredients(); renderIngredientStockBlock(item); }
+        updateInventoryAlertDot();
+        refreshOrderStockUi();
+        logActivity(isSf ? 'semiFinished' : 'ingredient', `«${item.name}» — ${t('rare_label')}: ${checked ? t('log_enabled') : t('log_disabled')}`);
+    } catch (e) {
+        console.error(e); showInfo(t('error_save_generic'));
+        box.checked = !checked;
+    } finally { hideLoading(); }
+}
 function stockFullChipHtml(f) {
     return f.on && f.chip ? `<span class="stk-chip ${f.chip.cls}">${f.chip.text}</span>` : '';
 }
@@ -279,13 +306,14 @@ function renderIngredientCards() {
 
         // «Склад» — справочник (21.10): без прогноза; наверх и красным — только минус или ноль.
         const fi = stockFullInfo('ing', ing, ctx, tracked); // Full + отслеживается: аналитика «Умного склада»
-        const isCritical = fi.on ? fi.zone === 'critical' : (balance !== null && balance <= 0);
+        const rare = isRareStock(ing);
+        const isCritical = !rare && (fi.on ? fi.zone === 'critical' : (balance !== null && balance <= 0));
         const isWarning = fi.on && fi.zone === 'warning';
         // Free/Light (2.11): ни уголка, ни полосы — минус виден только красной цифрой.
-        const accentColor = !stockForecastOn() ? '' : isCritical ? '#c0685c' : fi.on && fi.attention ? (isWarning ? '#d9a441' : '#c0685c') : (!fi.on && balance !== null && balance <= 0 ? '#c0685c' : '');
+        const accentColor = (!stockForecastOn() || rare) ? '' : isCritical ? '#c0685c' : fi.on && fi.attention ? (isWarning ? '#d9a441' : '#c0685c') : (!fi.on && balance !== null && balance <= 0 ? '#c0685c' : '');
         const expAttn = typeof expiryAttn === 'function' && expiryAttn('ing', ing.id); // срок годности (Full)
         const isAttn = (fi.on ? fi.attention : !!accentColor) || expAttn;
-        const afterColor = isCritical ? '#c0685c' : isWarning ? '#96712a' : '#4f6349';
+        const afterColor = rare ? '#6f6a5f' : isCritical ? '#c0685c' : isWarning ? '#96712a' : '#4f6349';
         const thirdLabel = '';
         const thirdText = '';
         const beforeText = balanceBefore !== null ? `${_n1(balanceBefore)} ${unitLabel}` : '—';
@@ -295,7 +323,7 @@ function renderIngredientCards() {
         if (attnOnly && !isAttn) return;
 
         if (tiles) {
-            const tChip = fi.on ? (fi.chip ? { cls: fi.chip.cls, text: fi.chip.tile } : null) : null;
+            const tChip = rare ? { cls: 'rare', text: t('rare_chip') } : fi.on ? (fi.chip ? { cls: fi.chip.cls, text: fi.chip.tile } : null) : null;
             (isAttn ? htmlAttn : htmlOk).push(stockTileHtml({ name: ing.name, attn: isAttn, flag: !!accentColor, red: isCritical, numText: balance !== null ? _n1(balance) : '—', unit: balance !== null ? unitLabel : '', priceText, chip: tChip, lowExp: expAttn, expiry: (typeof expiryTileInfo === 'function' ? expiryTileInfo('ing', ing.id) : null), openCall: `openIngredientDetail(${ing.id})` }));
             return;
         }
@@ -307,7 +335,7 @@ function renderIngredientCards() {
                 <div class="order-card-body">
                     <div class="oc-row">
                         <span class="oc-name">${escapeHtml(ing.name || t('semifinished_no_name_fallback'))}</span>
-                        ${stockFullChipHtml(fi)}
+                        ${rare ? rareChipHtml() : stockFullChipHtml(fi)}
                     </div>
                     ${stockCardCellsHtml({ priceLabel: t('ing_price_per_unit'), priceText, beforeText, afterText, afterColor, thirdLabel: thirdLabel, thirdText: thirdText, thirdColor: afterColor })}
                     ${stockFullExtraHtml(fi, unitLabel)}
@@ -1060,6 +1088,8 @@ async function renderIngredientStockBlock(ing) {
     const balance  = st.after;
     const balanceBefore = st.now;
     const daily   = st.daily;
+    const rareBox = document.getElementById('idRare');
+    if (rareBox) rareBox.checked = !!ing.is_rare;
 
     const balEl   = document.getElementById('ingBalanceValue');
     const unitEl  = document.getElementById('ingBalanceUnit');
@@ -1075,7 +1105,7 @@ async function renderIngredientStockBlock(ing) {
         // раньше отрицательный баланс подменялся на "0", скрывая проблему.
         if (balance !== null) {
             balEl.textContent = _n1(balance);
-            const colorClass = balance <= 0 ? 'text-[#c0685c]' : 'text-[#4f6349]';
+            const colorClass = isRareStock(ing) ? 'text-[#6f6a5f]' : balance <= 0 ? 'text-[#c0685c]' : 'text-[#4f6349]';
             balEl.className = colorClass + ' font-bold';
         } else {
             balEl.textContent = '0';

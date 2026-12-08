@@ -469,7 +469,7 @@ function packagingShortCount(ctx) {
     ctx = ctx || stockStateContext(30);
     let n = 0;
     (ingredients || []).forEach(i => {
-        if (i.kind !== 'material' || i.archived_at) return;
+        if (i.kind !== 'material' || i.archived_at || isRareStock(i)) return;
         const r = stockRunout('ing', i.id, ctx);
         if (r.orders.length && (r.firstShort || r.st.shortage)) n++;
     });
@@ -547,6 +547,10 @@ function _invFmt(x) { return x === null || x === undefined ? '—' : _decSep(Str
 const INV_SF_ICON = '<svg class="inv-sf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l-8 4l8 4l8-4l-8-4"/><path d="M4 12l8 4l8-4"/><path d="M4 16l8 4l8-4"/></svg>';
 const INV_WARN_ICON = '<svg class="inv-warn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>';
 
+// «Редкая позиция» (08.12.2026, только Full): не краснеет из-за остатка, не входит в счётчики и точки,
+// прогноза нет; нехватка под заказ (orderScopedRows) и срок годности — как у всех.
+function isRareStock(item) { return !!(item && item.is_rare) && stockForecastEnabled(); }
+
 // Состав общего списка «Умного склада» (решение владельца 21.10):
 //   — полуфабрикаты: отмеченные сами или входящие в рецепт отслеживаемого изделия;
 //   — ингредиенты: только стоящие НАПРЯМУЮ в рецепте отслеживаемого изделия
@@ -560,6 +564,9 @@ function smartStockItemIds() {
             else if (ri.ingredient_id) ing.add(ri.ingredient_id);
         });
     });
+    // «Редкая» главнее «Отслеживать остатки постоянно»
+    (semiFinished || []).forEach(x => { if (isRareStock(x)) sf.delete(x.id); });
+    (ingredients || []).forEach(x => { if (isRareStock(x)) ing.delete(x.id); });
     return { sf, ing };
 }
 
@@ -575,7 +582,7 @@ function sfBatchShortNames(sf, ctx) {
         if (st.after === null || !(need[id] > 0)) return;
         if (st.after < need[id]) {
             const ing = (ingredients || []).find(i => i.id === Number(id));
-            if (ing) names.push(ing.name || '');
+            if (ing && !isRareStock(ing)) names.push(ing.name || '');
         }
     });
     return names.sort((x, y) => x.localeCompare(y));
@@ -730,7 +737,7 @@ function renderStockSmartInfo(kind, item, elId) {
     const unit = unitAbbrev(item.unit);
     let html = ''; // заголовок «Умный склад» с иконкой убран (владелец 21.10)
     if (ro.firstShort) html += stockShortLineHtml(ro, unit);
-    if (kind === 'sf') {
+    if (kind === 'sf' && !isRareStock(item)) {
         const bs = sfBatchShortNames(item, ctx);
         if (bs.length) html += `<div class="inv-batch-warn">${INV_WARN_ICON}<span>${t('inv_sf_batch_short')} ${bs.map(escapeHtml).join(', ')}</span></div>`;
     }
@@ -743,7 +750,7 @@ function renderStockSmartInfo(kind, item, elId) {
     // Метки внизу блока (вариант А, владелец 22.10) — как в карточках «Умного склада»:
     // «Запас до ≈ …» (только если нехватки нет), «За 30 дн. X», «Y в день»
     const chips = [];
-    if (!ro.firstShort && ro.forecastDate) chips.push(`${t('inv_stock_until')} ≈ ${_invDM(ro.forecastDate)}`);
+    if (!ro.firstShort && ro.forecastDate && !isRareStock(item)) chips.push(`${t('inv_stock_until')} ≈ ${_invDM(ro.forecastDate)}`);
     chips.push(`${t('inv_used_for_days').replace('{n}', 30)} ${_invFmt(st.usedInPeriod)} ${unit}`);
     chips.push(`${_invFmt(st.daily)} ${unit} ${t('inv_per_day_word')}`);
     html += `<div class="inv-an inv-info-chips">${chips.map(c => `<span>${escapeHtml(c)}</span>`).join('')}</div>`;

@@ -416,7 +416,7 @@ function applyMenuEditLock() {
     const ro = !canEditMenu();
     ['productDetail', 'semiFinishedDetail'].forEach(id => document.getElementById(id)?.classList.toggle('menu-ro', ro));
     ['pdName', 'pdUnit', 'pdPrice', 'pdBatchSize', 'pdRecipeConfirmed', 'pdTrackStock',
-     'sfdName', 'sfdBatchSize', 'sfdUnit', 'sfdRecipeConfirmed', 'sfdTrackStock', 'sfdShelfDays']
+     'sfdName', 'sfdBatchSize', 'sfdUnit', 'sfdRecipeConfirmed', 'sfdTrackStock', 'sfdShelfDays', 'sfdRare']
         .forEach(id => { const el = document.getElementById(id); if (el) el.disabled = ro; });
 }
 // После смены сотрудника или прав: списки и открытая карточка перерисовываются под новые права
