@@ -3472,7 +3472,7 @@ function hideSplashScreen() {
         <!-- Окно «Ставка НДС у прошлых заказов» (этап 6, v1011; company.js: openVatBulk) -->
         <div id="vatBulkModal" class="modal">
             <div class="modal-content" style="max-width:380px;">
-                <h2 class="text-sm font-semibold mb-2 text-gray-800" data-i18n="vat_bulk_title">Ставка НДС у прошлых заказов</h2>
+                <h2 class="text-sm font-semibold mb-2 text-gray-800" id="vatBulkTitle" data-i18n="vat_bulk_title">Ставка НДС у прошлых заказов</h2>
                 <p class="text-[11px] text-gray-500 mb-2" id="vatBulkIntro">Ставка записана в каждом заказе и сама не меняется.</p>
                 <label class="table-text text-gray-500" data-i18n="vat_bulk_from">С какой даты заказа</label>
                 <div class="flex gap-2 mb-2">
@@ -5507,12 +5507,12 @@ function hideSplashScreen() {
 
 <script src="dates.js?v=10"></script>
     <script src="money.js?v=18"></script>
-    <script src="i18n-core.js?v=263"></script>
+    <script src="i18n-core.js?v=264"></script>
     <script src="supabaseClient.js?v=7"></script>
     <script src="cache.js?v=25"></script>
     <script src="auth.js?v=36"></script>
     <script src="employees.js?v=90"></script>
-    <script src="company.js?v=32"></script>
+    <script src="company.js?v=33"></script>
     <script src="inventory.js?v=96"></script>
     <script src="billing.js?v=29"></script>
     <script src="push.js?v=13"></script>

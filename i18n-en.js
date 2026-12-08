@@ -2260,6 +2260,8 @@ I18N.en = {
         vat_bulk_log: 'VAT rate updated in orders: {n}, from date {date}',
         vat_bulk_owner_only: 'Only the owner can update the rate.',
         vat_bulk_protected: 'The VAT rate is protected from changes in this bakery.',
+        vat_bulk_btn_protected: 'Update VAT rate in future orders',
+        vat_bulk_title_protected: 'VAT rate in future orders',
         vat_bulk_past_date: 'Past orders in this bakery are not changed. Pick today\'s date or later.',
         vat_bulk_intro_protected: 'The bakery rate has changed. Pick a date: orders from that date on will get the new rate. Past orders are not changed. Only orders without a payment or a document can be changed.',
         vat_rate_protected_confirm: 'This is the main bakery. The new rate will apply to new orders. Old orders, payments and issued documents will not change.\n\nChange the rate from {old}% to {new}%?',

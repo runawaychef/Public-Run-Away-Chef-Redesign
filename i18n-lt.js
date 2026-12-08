@@ -2257,6 +2257,8 @@ I18N.lt = {
         vat_bulk_log: 'PVM tarifas atnaujintas užsakymams: {n}, nuo datos {date}',
         vat_bulk_owner_only: 'Tarifą gali atnaujinti tik savininkas.',
         vat_bulk_protected: 'Šioje kepykloje PVM tarifas apsaugotas nuo keitimo.',
+        vat_bulk_btn_protected: 'Atnaujinti būsimų užsakymų tarifą',
+        vat_bulk_title_protected: 'Būsimų užsakymų PVM tarifas',
         vat_bulk_past_date: 'Šioje kepykloje praėję užsakymai nekeičiami. Pasirinkite šiandienos ar vėlesnę datą.',
         vat_bulk_intro_protected: 'Kepyklos tarifas pasikeitė. Pasirinkite datą: užsakymai nuo šios datos gaus naują tarifą. Praėję užsakymai nekeičiami. Keisti galima tik užsakymus be apmokėjimo ir dokumento.',
         vat_rate_protected_confirm: 'Tai pagrindinė kepykla. Naujas tarifas bus taikomas naujiems užsakymams. Seni užsakymai, apmokėjimai ir išrašyti dokumentai nesikeis.\n\nPakeisti tarifą iš {old}% į {new}%?',

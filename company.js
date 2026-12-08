@@ -767,7 +767,12 @@ function _vatBulkAllowed() {
 
 function refreshVatBulkButton() {
     const b = document.getElementById('cmpVatBulkBtn');
-    if (b) b.style.display = _vatBulkAllowed() ? '' : 'none';
+    if (!b) return;
+    b.style.display = _vatBulkAllowed() ? '' : 'none';
+    // v1013: у основной пекарни меняются только будущие заказы — другое название
+    const key = currentOrgProtected ? 'vat_bulk_btn_protected' : 'vat_bulk_btn';
+    b.setAttribute('data-i18n', key);
+    b.textContent = t(key);
 }
 
 function _vatBulkErrText(e) {
@@ -784,6 +789,8 @@ function openVatBulk() {
     if (!modal) return;
     _vatBulk = { from: '', rows: [], loaded: false, error: '', busy: false };
     calSetFieldValue('vatBulkFrom', 'vatBulkFromLabel', '');
+    const title = document.getElementById('vatBulkTitle');
+    if (title) { const tk = currentOrgProtected ? 'vat_bulk_title_protected' : 'vat_bulk_title'; title.setAttribute('data-i18n', tk); title.textContent = t(tk); }
     const intro = document.getElementById('vatBulkIntro');
     if (intro) intro.textContent = t(currentOrgProtected ? 'vat_bulk_intro_protected' : 'vat_bulk_intro');
     _vatBulkRender();
