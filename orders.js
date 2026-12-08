@@ -1916,13 +1916,23 @@ async function saveDraftOrder(order) {
         if (order.id === currentOrderId) { _detailHeadOpen = true; renderDetailHead(order); }
         showInfo(t('cust_archived_pick').replace('{name}', arch.name || '')); return false;
     }
-    // Full: не хватает ингредиентов под этот заказ — предупреждаем, но не блокируем (30.10)
+    // Full: нехватка ингредиентов и срок годности под этот заказ — одно окно, не блокирует
+    const warn = [];
     if (typeof orderStockShortList === 'function') {
         const sh = orderStockShortList(order);
-        if (sh.length) {
-            const ok = await showConfirm(t('ord_short_title') + '\n\n' + orderStockShortLinesText(sh).join('\n'), { ok: t('ord_short_anyway'), cancel: t('common_back') });
-            if (!ok) return false;
-        }
+        if (sh.length) warn.push(t('ord_short_title') + '\n' + orderStockShortLinesText(sh).join('\n'));
+    }
+    if (typeof orderExpiryList === 'function') {
+        showLoading();
+        try {
+            const ex = await orderExpiryList(order);
+            if (ex.length) warn.push(t('exp_ord_title') + '\n' + orderExpiryLinesText(order, ex).join('\n'));
+        } catch (e) { console.error(e); } // срок не прочитался — сохранению не мешаем
+        finally { hideLoading(); }
+    }
+    if (warn.length) {
+        const ok = await showConfirm(warn.join('\n\n'), { ok: t('ord_short_anyway'), cancel: t('common_back') });
+        if (!ok) return false;
     }
     suppressRealtimeFor3s();
     showLoading();
@@ -1944,6 +1954,7 @@ async function saveDraftOrder(order) {
         order.is_confirmed = true;
         delete order._copyDraft;
         _draftOrderIds.delete(order.id);
+        if (order.id === currentOrderId && typeof updateOrderStockWarn === 'function') updateOrderStockWarn();
         if (order.id === currentOrderId) {
             const hdr = document.getElementById('detailOrderId');
             if (hdr && order.order_number) hdr.textContent = `${t('trash_order_word')} ${order.order_number}`;
@@ -2634,6 +2645,7 @@ async function saveDetailHeader() {
         if ((old.employee || '') !== (order.employee || '')) changes.push(`${t('orders_master').toLowerCase()} «${old.employee || '—'}» → «${order.employee || '—'}»`);
         if (old.notes !== order.notes) changes.push(t('log_comment_changed'));
         if (changes.length) logActivity('order', `${t('log_order_changed')} ${orderLogNum(order)}: ${changes.join(', ')}`, order.id);
+        if (typeof updateOrderStockWarn === 'function') updateOrderStockWarn(); // дата/статус влияют на предупреждение о сроке
         showAutosaveToast();
     } catch (e) {
         console.error(e);

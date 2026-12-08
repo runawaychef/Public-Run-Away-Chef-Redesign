@@ -603,34 +603,40 @@ function expiryProdWarn(sf) {
     el.innerHTML = names.length ? `<span>${t('exp_prod_warn').replace('{names}', escapeHtml(names.join(', ')))}</span>` : '';
 }
 
-// Предупреждение при добавлении позиции в заказ (Full): в рецепте есть ингредиент/п/ф с просроченной ближайшей партией.
-// Только напоминание, списание не блокируется. Сообщения собираются в одно окно (копирование заказа, правки подряд).
-function expiryExpiredNames(recipe) {
-    const names = [];
-    if (!expIsFull()) return names;
-    (recipe || []).forEach(ri => {
-        const isSf = !!ri.semi_finished_id;
-        const id = isSf ? ri.semi_finished_id : ri.ingredient_id;
-        if (!id) return;
-        const a = expState[isSf ? 'sf' : 'ing'][id];
-        if (a && a.length && expStatus(a[0].iso).days < 0) {
-            const item = (isSf ? semiFinished : ingredients).find(x => x.id === id);
-            if (item && item.name) names.push('«' + item.name + '»');
-        }
+// Срок годности под заказ (Full): партии, из которых списано под ЭТОТ заказ (batch_breakdown несторнированных
+// списаний), со сроком раньше даты заказа. Только напоминание. Партии берутся по списанию, поэтому
+// учитывается и партия, израсходованная этим заказом целиком. Недостача (без партии) срока не имеет.
+async function orderExpiryList(order) {
+    if (!expIsFull() || !order || !order.date || order.status === 'выполнен') return [];
+    const { data: rows, error } = await db.from('inventory')
+        .select('id, type, ingredient_id, semi_finished_id, order_item_id, batch_breakdown')
+        .eq('order_id', order.id).in('type', ['расход', 'сторно']);
+    if (error) throw error;
+    const items = new Set((order.items || []).map(i => i.id));
+    const mats = new Set((order.materials || []).map(m => m.ingredient_id));
+    const open = openExpenseRows(dropKeptRows(rows, await orderKeptStockIds(order.id)))
+        .filter(r => r.order_item_id ? items.has(r.order_item_id) : mats.has(r.ingredient_id));
+    const used = []; // [{kind, id, batch}]
+    open.forEach(r => (r.batch_breakdown || []).forEach(b => {
+        if (b.batch_id && Number(b.quantity) > 0) used.push({ kind: r.semi_finished_id ? 'sf' : 'ing', id: r.semi_finished_id || r.ingredient_id, batch: b.batch_id });
+    }));
+    if (!used.length) return [];
+    const { data: batches, error: bErr } = await db.from('stock_batches')
+        .select('id, expires_on').in('id', Array.from(new Set(used.map(u => u.batch)))).not('expires_on', 'is', null);
+    if (bErr) throw bErr;
+    const exp = {};
+    (batches || []).forEach(b => { exp[b.id] = b.expires_on; });
+    const worst = {};
+    used.forEach(u => {
+        const iso = exp[u.batch];
+        if (!iso || !(iso < order.date)) return;
+        const key = u.kind + u.id;
+        if (worst[key] && worst[key].iso <= iso) return;
+        const item = (u.kind === 'sf' ? semiFinished : ingredients).find(x => x.id === u.id);
+        if (item) worst[key] = { name: item.name || '', iso };
     });
-    return names;
+    return Object.values(worst).sort((a, b) => a.name.localeCompare(b.name));
 }
-let _expOrderPending = new Set(), _expOrderTimer = null;
-function expiryOrderWarn(recipe) {
-    try {
-        const names = expiryExpiredNames(recipe);
-        if (!names.length) return;
-        names.forEach(n => _expOrderPending.add(n));
-        clearTimeout(_expOrderTimer);
-        _expOrderTimer = setTimeout(() => {
-            const list = Array.from(_expOrderPending).join(', ');
-            _expOrderPending = new Set();
-            showInfo(t('exp_order_warn').replace('{names}', list));
-        }, 500);
-    } catch (e) { console.error(e); }
+function orderExpiryLinesText(order, list) {
+    return list.map(x => t('exp_ord_line').replace('{name}', () => x.name).replace('{exp}', expFmtDM(x.iso)).replace('{date}', expFmtDM(order.date)));
 }

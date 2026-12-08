@@ -147,6 +147,7 @@ async function loadInventory() {
         });
         _inventoryCache = cache;
         _inventoryMovements = data || [];
+        _expOrdSeq++; // срок годности в карточке заказа перечитать
         updateInventoryAlertDot();
         try { refreshOrderStockUi(); } catch (e) { console.error(e); }
         if (typeof isAppPageOpen === 'function' && isAppPageOpen('inventoryPage')) renderInventoryPage();
@@ -358,14 +359,35 @@ function orderStockShortCapsuleHtml(order) {
     const names = l.slice(0, 2).map(x => escapeHtml(x.name.toLowerCase())).join(', ') + (l.length > 2 ? ` +${l.length - 2}` : '');
     return `<div class="oc-doc-line"><span class="oc-chip" style="background:#f6e3df;color:#a3493d;max-width:100%;overflow:hidden;text-overflow:ellipsis;">${INV_WARN_ICON}${t('ord_short_cap')} ${names}</span></div>`;
 }
-// Красный блок в карточке сохранённого заказа (у черновика — окно при сохранении)
+// Красный блок в карточке сохранённого заказа (у черновика — окно при сохранении): нехватка и срок годности.
+// Срок читается из базы (orderExpiryList), поэтому дописывается в блок, когда придёт ответ.
+let _expOrdSeq = 0, _expOrd = { id: null, key: '', list: [] };
+function _expOrdRefresh(order) {
+    if (typeof orderExpiryList !== 'function') return;
+    const key = [order.id, order.date, order.status, _expOrdSeq,
+        (order.items || []).map(i => i.id + ':' + i.product_id + ':' + i.quantity).join(','),
+        (order.materials || []).map(m => m.ingredient_id + ':' + m.quantity).join(',')].join('|');
+    if (_expOrd.key === key) return;
+    _expOrd = { id: order.id, key, list: _expOrd.id === order.id ? _expOrd.list : [] };
+    orderExpiryList(order).then(list => {
+        if (_expOrd.key !== key) return;
+        _expOrd.list = list;
+        updateOrderStockWarn();
+    }).catch(e => console.error(e));
+}
 function updateOrderStockWarn() {
     const el = document.getElementById('detailStockWarn');
     if (!el) return;
     const order = (typeof currentOrderId !== 'undefined' && currentOrderId !== null) ? (orders || []).find(o => o.id === currentOrderId) : null;
-    const l = order && typeof isOrderSaved === 'function' && isOrderSaved(order) ? orderStockShortList(order) : [];
-    if (!l.length) { el.classList.add('hidden'); el.innerHTML = ''; return; }
-    el.innerHTML = `${INV_WARN_ICON}<span><b>${t('ord_short_title')}</b><br>${orderStockShortLinesText(l).map(escapeHtml).join('<br>')}</span>`;
+    const saved = !!(order && typeof isOrderSaved === 'function' && isOrderSaved(order));
+    if (saved) _expOrdRefresh(order);
+    const l = saved ? orderStockShortList(order) : [];
+    const ex = saved && order.status !== 'выполнен' && _expOrd.id === order.id ? _expOrd.list : [];
+    const blocks = [];
+    if (l.length) blocks.push(`<b>${t('ord_short_title')}</b><br>${orderStockShortLinesText(l).map(escapeHtml).join('<br>')}`);
+    if (ex.length) blocks.push(`<b>${t('exp_ord_title')}</b><br>${orderExpiryLinesText(order, ex).map(escapeHtml).join('<br>')}`);
+    if (!blocks.length) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+    el.innerHTML = `${INV_WARN_ICON}<span>${blocks.join('<br><br>')}</span>`;
     el.classList.remove('hidden');
 }
 // После перезагрузки склада: обновить блок в карточке и (если список заказов поменялся) сам список
@@ -1107,7 +1129,6 @@ async function writeOffInventoryForItem(prod, itemQty, orderId, orderItemId = nu
     const order = orders.find(o => o.id === orderId);
     if (!order) return 0;
     if (!prod || !prod.ingredients || !prod.ingredients.length) return 0;
-    if (typeof expiryOrderWarn === 'function') expiryOrderWarn(prod.ingredients); // срок годности: только напоминание
     const rows = [];
     const qtyFactor = 1 / Number(prod.batch_size || 1);
 
