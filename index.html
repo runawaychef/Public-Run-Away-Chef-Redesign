@@ -5678,7 +5678,7 @@ async function loadAllData(silent) {
             if (p.bank_transaction_id) (_orderBankTx[p.order_id] = _orderBankTx[p.order_id] || []).push(p.bank_transaction_id);
         });
 
-        ingredients = (ingRes.data || []).map(i => ({ id: i.id, kind: i.kind === 'material' ? 'material' : 'ingredient', sale_price: Number(i.sale_price) || 0, name: i.name, package_price: Number(i.package_price), package_size: Number(i.package_size), unit: i.unit, shelf_life_days: i.shelf_life_days == null ? null : Number(i.shelf_life_days), archived_at: i.archived_at || null }));
+        ingredients = (ingRes.data || []).map(i => ({ id: i.id, kind: i.kind === 'material' ? 'material' : 'ingredient', sale_price: Number(i.sale_price) || 0, name: i.name, package_price: Number(i.package_price), package_size: Number(i.package_size), unit: i.unit, shelf_life_days: i.shelf_life_days == null ? null : Number(i.shelf_life_days), archived_at: i.archived_at || null, is_rare: !!i.is_rare }));
 
         const sfRecipeBySf = {};
         (sfiRes.data || []).forEach(ri => {
@@ -5689,6 +5689,7 @@ async function loadAllData(silent) {
             id: sf.id, name: sf.name, batch_size: Number(sf.batch_size || 1), unit: sf.unit, cost_items: costItemsOf(sf),
             recipe_confirmed: !!sf.recipe_confirmed,
             track_stock: !!sf.track_stock,
+            is_rare: !!sf.is_rare,
             shelf_life_days: sf.shelf_life_days == null ? null : Number(sf.shelf_life_days),
             archived_at: sf.archived_at || null,
             ingredients: sfRecipeBySf[sf.id] || []
