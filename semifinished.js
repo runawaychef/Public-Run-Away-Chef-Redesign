@@ -771,7 +771,7 @@ async function loadSfPriceHistory(sf) {
     if (!histEl) return;
     try {
         const { data } = await db.from('inventory')
-            .select('id, type, quantity, created_at, notes')
+            .select('id, type, quantity, created_at, notes, order_id')
             .eq('semi_finished_id', sf.id)
             .in('type', ['приход', 'расход'])
             .order('created_at', { ascending: false })
@@ -795,7 +795,7 @@ async function loadSfPriceHistory(sf) {
             html += `<tr class="border-b ing-hist-row">
                 <td class="p-0.5">${date}</td>
                 <td class="p-0.5 text-right font-semibold" style="color:${color};">${sign}${Number(r.quantity).toFixed(2)} ${unitLabel}</td>
-                <td class="p-0.5 text-gray-500">${escapeHtml(typeof stockNoteDisplay === 'function' ? stockNoteDisplay(r.notes || '') : (r.notes || ''))}</td>
+                <td class="p-0.5 text-gray-500">${escapeHtml(typeof stockNoteForRow === 'function' ? stockNoteForRow(r) : (r.notes || ''))}</td>
             </tr>`;
         });
         html += '</tbody></table></div>';

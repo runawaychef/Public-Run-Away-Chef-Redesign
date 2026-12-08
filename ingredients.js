@@ -24,6 +24,17 @@ function stockNoteDisplay(raw) {
     return s;
 }
 
+// Заметка строки истории: если движение записано, когда у заказа ещё не было номера («Заказ #2941»),
+// берём настоящий номер из самого заказа; у несохранённого — «(черновик)». Заметка в базе не меняется (v1014).
+function stockNoteForRow(r) {
+    const raw = String((r && r.notes) || '');
+    const m = raw.match(/^(Заказ|Сторно позиции заказа|Сторно заказа|Сторно материала заказа) #\d+$/);
+    const o = m && r.order_id && typeof findAnyOrder === 'function' ? findAnyOrder(r.order_id) : null;
+    if (!o) return stockNoteDisplay(raw);
+    const label = o.order_number ? '№' + o.order_number : (isOrderSaved(o) ? '' : t('log_draft_mark'));
+    return label ? stockNoteDisplay(m[1] + ' ' + label) : stockNoteDisplay(raw);
+}
+
 function ingredientUnitPrice(ing) {
     if (!ing.package_size) return 0;
     return ing.package_price / ing.package_size;
@@ -1176,7 +1187,7 @@ async function renderIngredientStockBlock(ing) {
             const isStorno = r.type === 'сторно';
             const sign = isIn || isStorno ? '+' : '−';
             const color = isIn ? 'color:#4f6349;' : isStorno ? 'color:#7c9473;' : (cat === 'order' ? 'color:#96712a;' : 'color:#c0685c;');
-            const notes = escapeHtml(stockNoteDisplay(r.notes || ''))
+            const notes = escapeHtml(stockNoteForRow(r))
                 .replace('Корректировка: ', '').replace('Закупка ', '')
                 .replace(t('ing_adjustment_note') + ': ', '').replace(t('ing_purchase_note') + ' ', '');
             const rowCat = isStorno ? 'order' : cat; // сторно фильтруется вместе с заказами
