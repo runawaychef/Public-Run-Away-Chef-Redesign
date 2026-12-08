@@ -327,7 +327,7 @@ function _orderShortMap() {
                 if (!x.short) return;
                 const need = x.need, have = x.before, buy = _r4(Math.max(0, need - have));
                 if (Math.round(buy * 100) / 100 === 0) return; // недостача меньше 0,01 — не показываем строку «докупить 0»
-                (map[x.order.id] || (map[x.order.id] = [])).push({ kind: r.kind, item: r.item, name: r.item.name || '', need, have, buy, unit: unitAbbrev(r.item.unit) });
+                (map[x.order.id] || (map[x.order.id] = [])).push({ kind: r.kind, item: r.item, name: r.item.name || '', need, have, buy, unit: unitAbbrev(r.item.unit), rare: r.kind === 'sf' ? sfRareShortNames(r.item, ctx) : [] });
             });
         });
         Object.keys(map).forEach(k => map[k].sort((a, b) => a.name.localeCompare(b.name)));
@@ -344,7 +344,12 @@ function _invFmtShort(x) {
     return _decSep(String(Math.abs(n) < 1 ? Math.round(n * 100) / 100 : Math.round(n * 10) / 10));
 }
 function orderStockShortLinesText(list) {
-    return list.map(x => t('ord_short_line').replace('{name}', x.name).replace('{need}', `${_invFmtShort(x.need)} ${x.unit}`).replace('{have}', `${_invFmtShort(x.have)} ${x.unit}`).replace('{buy}', `${_invFmtShort(x.buy)} ${x.unit}`));
+    const lines = [];
+    list.forEach(x => {
+        lines.push(t('ord_short_line').replace('{name}', x.name).replace('{need}', `${_invFmtShort(x.need)} ${x.unit}`).replace('{have}', `${_invFmtShort(x.have)} ${x.unit}`).replace('{buy}', `${_invFmtShort(x.buy)} ${x.unit}`));
+        if (x.rare && x.rare.length) lines.push(t('ord_short_sf_rare').replace('{sf}', () => x.name).replace('{names}', () => x.rare.join(', ')));
+    });
+    return lines;
 }
 // Красная капсула в списке заказов: «⚠ Не хватит: сливки, масло» (две позиции и «+N»)
 function orderStockShortCapsuleHtml(order) {
@@ -584,6 +589,21 @@ function sfBatchShortNames(sf, ctx) {
             const ing = (ingredients || []).find(i => i.id === Number(id));
             if (ing && !isRareStock(ing)) names.push(ing.name || '');
         }
+    });
+    return names.sort((x, y) => x.localeCompare(y));
+}
+
+// Этап 3 «редкой позиции»: каких РЕДКИХ ингредиентов не хватит на одну новую партию п/ф.
+// Нужна только под заказ, где не хватает самого п/ф. Ни разу не приходованный — тоже «не хватит».
+function sfRareShortNames(sf, ctx) {
+    const need = {};
+    (sf.ingredients || []).forEach(ri => { if (ri.ingredient_id) need[ri.ingredient_id] = (need[ri.ingredient_id] || 0) + Number(ri.quantity || 0); });
+    const names = [];
+    Object.keys(need).forEach(id => {
+        const ing = (ingredients || []).find(i => i.id === Number(id));
+        if (!ing || !isRareStock(ing) || !(need[id] > 0)) return;
+        const after = stockState('ing', ing.id, ctx).after;
+        if ((after === null ? 0 : after) < need[id]) names.push(ing.name || '');
     });
     return names.sort((x, y) => x.localeCompare(y));
 }

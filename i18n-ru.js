@@ -196,6 +196,7 @@ I18N.ru = {
         conf_email_body: "Здравствуйте, {name}!\n\nВо вложении подтверждение заказа №{n}.\nСпасибо за заказ!\n\n{org}",
         ord_short_title: "Не хватит ингредиентов",
         ord_short_line: "{name} — нужно {need}, на складе {have} (докупить {buy})",
+        ord_short_sf_rare: 'Для «{sf}» не хватит: {names}',
         ord_short_cap: "Не хватит:",
         ord_short_anyway: "Всё равно сохранить",
         pay_mode_by_order: "По заказу",

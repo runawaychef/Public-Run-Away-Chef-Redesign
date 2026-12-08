@@ -202,6 +202,7 @@ I18N.uk = {
         conf_email_body: "Вітаємо, {name}!\n\nУ вкладенні підтвердження замовлення №{n}.\nДякуємо за замовлення!\n\n{org}",
         ord_short_title: "Не вистачить інгредієнтів",
         ord_short_line: "{name} — потрібно {need}, на складі {have} (докупити {buy})",
+        ord_short_sf_rare: 'Для «{sf}» не вистачить: {names}',
         ord_short_cap: "Не вистачить:",
         ord_short_anyway: "Все одно зберегти",
         pay_mode_by_order: "За замовленням",

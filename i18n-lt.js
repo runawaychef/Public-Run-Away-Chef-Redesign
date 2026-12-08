@@ -202,6 +202,7 @@ I18N.lt = {
         conf_email_body: "Sveiki, {name}!\n\nPridedame užsakymo Nr. {n} patvirtinimą.\nAčiū už užsakymą!\n\n{org}",
         ord_short_title: "Nepakaks ingredientų",
         ord_short_line: "{name} — reikia {need}, sandėlyje {have} (papildyti {buy})",
+        ord_short_sf_rare: 'Trūksta „{sf}“ gaminimui: {names}',
         ord_short_cap: "Nepakaks:",
         ord_short_anyway: "Vis tiek išsaugoti",
         pay_mode_by_order: "Pagal užsakymą",

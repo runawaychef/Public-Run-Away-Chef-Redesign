@@ -197,6 +197,7 @@ I18N.en = {
         conf_email_body: "Hello, {name}!\n\nPlease find the confirmation of order #{n} attached.\nThank you for your order!\n\n{org}",
         ord_short_title: "Not enough ingredients",
         ord_short_line: "{name} — need {need}, in stock {have} (buy {buy})",
+        ord_short_sf_rare: 'Not enough to make "{sf}": {names}',
         ord_short_cap: "Short:",
         ord_short_anyway: "Save anyway",
         pay_mode_by_order: "By order",
