@@ -44,26 +44,31 @@ function cupUnitOptionsHtml(selected) {
 // kind: 'prod' (изделие) или 'sf' (полуфабрикат). Под полем — пересчёт «= 240 g» или подсказка.
 function _cupAddIds(kind) {
     return kind === 'sf'
-        ? { ing: 'newSfRecipeIngredient', qty: 'newSfRecipeQty', sel: 'newSfRecipeUnit', note: 'newSfRecipeCupNote' }
-        : { ing: 'newRecipeIngredient', qty: 'newRecipeQty', sel: 'newRecipeUnit', note: 'newRecipeCupNote' };
+        ? { ing: 'newSfRecipeIngredient', qty: 'newSfRecipeQty', sel: 'newSfRecipeUnit', note: 'newSfRecipeCupNote', lbl: 'newSfRecipeUnitLbl' }
+        : { ing: 'newRecipeIngredient', qty: 'newRecipeQty', sel: 'newRecipeUnit', note: 'newRecipeCupNote', lbl: 'newRecipeUnitLbl' };
 }
 function updateCupAddRow(kind) {
     const id = _cupAddIds(kind);
     const sel = document.getElementById(id.sel), note = document.getElementById(id.note);
     if (!sel) return;
     const on = cupsEnabled();
+    const lbl = document.getElementById(id.lbl);
     sel.classList.toggle('hidden', !on);
-    if (!on) { if (note) note.classList.add('hidden'); return; }
     const name = (document.getElementById(id.ing)?.value || '');
-    let ing = null, isSf = false;
+    let ing = null, sfItem = null;
     if (kind === 'sf') ing = ingredientsOnly().find(i => i.name === name.trim()) || null;
     else {
         const r = (typeof resolveRecipeIngredientInput === 'function') ? resolveRecipeIngredientInput(name) : null;
-        if (r && r.type === 'sf') isSf = true;
+        if (r && r.type === 'sf') sfItem = (typeof semiFinished !== 'undefined' ? semiFinished.find(x => x.id === r.id) : null) || { unit: null };
         else if (r) ing = ingredients.find(i => i.id === r.id) || null;
     }
+    const isSf = !!sfItem;
+    const unitCode = ing ? ing.unit : (sfItem ? sfItem.unit : null);
+    // v1027: единица рядом с числом во всех странах (в США и Канаде её показывает первая строка выбора)
+    if (lbl) { lbl.textContent = (!on && unitCode) ? unitAbbrev(unitCode) : ''; lbl.classList.toggle('hidden', on || !unitCode); }
+    if (!on) { if (note) note.classList.add('hidden'); return; }
     const cur = isSf ? '' : (sel.value || '');
-    const baseLabel = ing ? unitAbbrev(ing.unit) : t('unit_recipe_base_short');
+    const baseLabel = unitCode ? unitAbbrev(unitCode) : '—';
     const opt = (v, label) => `<option value="${v}"${v === cur ? ' selected' : ''}>${escapeHtml(label)}</option>`;
     sel.innerHTML = opt('', baseLabel) + (isSf ? '' : opt('cup', t('unit_cup')) + opt('tbsp', t('unit_tbsp')) + opt('tsp', t('unit_tsp')));
     if (!note) return;
@@ -84,16 +89,34 @@ function initCupAddRows() {
         document.getElementById(id.qty)?.addEventListener('focus', () => updateCupAddRow(kind));
         document.getElementById(id.sel)?.addEventListener('change', () => updateCupAddRow(kind));
     });
+    document.getElementById('editRecipeIngredient')?.addEventListener('change', () => updateCupEditRow('prod'));
+    document.getElementById('editSfRecipeIngredient')?.addEventListener('change', () => updateCupEditRow('sf'));
+}
+// Окно правки строки рецепта: подпись единицы справа от числа (все страны); в США и Канаде — выбор с реальной единицей сырья
+function updateCupEditRow(kind) {
+    const ids = kind === 'sf'
+        ? { ing: 'editSfRecipeIngredient', sel: 'editSfRecipeUnit', wrap: 'editSfRecipeUnitWrap', lbl: 'editSfRecipeUnitLbl' }
+        : { ing: 'editRecipeIngredient', sel: 'editRecipeUnit', wrap: 'editRecipeUnitWrap', lbl: 'editRecipeUnitLbl' };
+    const on = cupsEnabled();
+    const raw = document.getElementById(ids.ing)?.value || '';
+    let unitCode = null, isSf = false;
+    if (kind === 'sf') { const i = ingredients.find(x => x.id === Number(raw)); unitCode = i ? i.unit : null; }
+    else if (raw.startsWith('sf-')) { isSf = true; const f = (typeof semiFinished !== 'undefined') ? semiFinished.find(x => x.id === Number(raw.slice(3))) : null; unitCode = f ? f.unit : null; }
+    else if (raw.startsWith('ing-')) { const i = ingredients.find(x => x.id === Number(raw.slice(4))); unitCode = i ? i.unit : null; }
+    const lbl = document.getElementById(ids.lbl), wrap = document.getElementById(ids.wrap), sel = document.getElementById(ids.sel);
+    if (lbl) { lbl.textContent = (!on && unitCode) ? unitAbbrev(unitCode) : ''; lbl.classList.toggle('hidden', on || !unitCode); }
+    if (wrap) wrap.classList.toggle('hidden', !on);
+    if (on && sel) {
+        const cur = isSf ? '' : (sel.value || '');
+        const baseText = t('unit_recipe_base') + (unitCode ? ` (${unitAbbrev(unitCode)})` : '');
+        const opt = (v, label) => `<option value="${v}"${v === cur ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+        sel.innerHTML = opt('', baseText) + (isSf ? '' : opt('cup', t('unit_cup_full')) + opt('tbsp', t('unit_tbsp_full')) + opt('tsp', t('unit_tsp_full')));
+    }
 }
 function refreshCupSelects() {
     const on = cupsEnabled();
     updateCupAddRow('prod'); updateCupAddRow('sf');
-    [['editRecipeUnit', 'editRecipeUnitWrap'], ['editSfRecipeUnit', 'editSfRecipeUnitWrap']].forEach(([selId, boxId]) => {
-        const sel = document.getElementById(selId), box = document.getElementById(boxId);
-        if (!sel || !box) return;
-        box.classList.toggle('hidden', !on);
-        if (on) sel.innerHTML = cupUnitOptionsHtml(sel.value);
-    });
+    updateCupEditRow('prod'); updateCupEditRow('sf');
     refreshIngCupBox();
 }
 // Значение выбранной единицы (только если селект виден)

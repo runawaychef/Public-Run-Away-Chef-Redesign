@@ -859,6 +859,7 @@ function openEditRecipeItemModal(i) {
     refreshCupSelects();
     const eru = document.getElementById('editRecipeUnit'); if (eru) eru.value = ri.entry_unit || '';
     document.getElementById('editRecipeQty').value = (ri.entry_unit && ri.entry_qty) ? ri.entry_qty : ri.quantity;
+    if (typeof updateCupEditRow === 'function') updateCupEditRow('prod');
     document.getElementById('editRecipeItemModal').style.display = 'flex';
 }
 

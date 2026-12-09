@@ -592,6 +592,7 @@ function openEditSfRecipeItemModal(i) {
     refreshCupSelects();
     const esu = document.getElementById('editSfRecipeUnit'); if (esu) esu.value = ri.entry_unit || '';
     document.getElementById('editSfRecipeQty').value = (ri.entry_unit && ri.entry_qty) ? ri.entry_qty : ri.quantity;
+    if (typeof updateCupEditRow === 'function') updateCupEditRow('sf');
     document.getElementById('editSfRecipeItemModal').style.display = 'flex';
 }
 

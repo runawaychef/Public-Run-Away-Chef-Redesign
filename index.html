@@ -2944,7 +2944,7 @@ function hideSplashScreen() {
                         <tbody id="recipeItemsBody"></tbody>
                         <tfoot class="menu-lock"><tr>
                             <td class="p-1"><div class="search-input-wrap"><input id="newRecipeIngredient" placeholder="Ингредиент" autocomplete="off" class="border p-1 rounded-xl table-text w-full" data-i18n-placeholder="inv_col_ingredient"><div id="newRecipeIngredientDropdown" class="search-dropdown hidden"></div></div></td>
-                            <td class="p-1"><div style="display:flex;gap:3px;align-items:center;"><input id="newRecipeQty" type="number" autocomplete="off" inputmode="decimal" step="any" placeholder="Кол-во" class="border p-1 rounded-xl table-text" style="padding-left:4px;padding-right:2px;flex:1 1 0;width:0;min-width:0;" data-i18n-placeholder="inv_col_qty"><select id="newRecipeUnit" class="hidden border rounded-xl table-text" style="flex:none;width:52px;padding:4px 0 4px 2px;"></select></div><div id="newRecipeCupNote" class="hidden" style="font-size:11px;color:#6f6a5f;margin-top:2px;"></div></td>
+                            <td class="p-1"><div style="display:flex;gap:3px;align-items:center;"><input id="newRecipeQty" type="number" autocomplete="off" inputmode="decimal" step="any" placeholder="Кол-во" class="border p-1 rounded-xl table-text" style="padding-left:4px;padding-right:2px;flex:1 1 0;width:0;min-width:0;" data-i18n-placeholder="inv_col_qty"><select id="newRecipeUnit" class="hidden border rounded-xl table-text" style="flex:none;width:52px;padding:4px 0 4px 2px;"></select><span id="newRecipeUnitLbl" class="hidden" style="flex:none;font-size:12px;color:#6f6a5f;"></span></div><div id="newRecipeCupNote" class="hidden" style="font-size:11px;color:#6f6a5f;margin-top:2px;"></div></td>
                             <td class="p-1 text-center text-gray-400 perm-view-costs-base">—</td>
                             <td class="p-1 text-center"><button type="button" onclick="addIngredientToRecipe()" class="pill-btn" style="width:34px;height:34px;padding:0;justify-content:center;font-size:22px;line-height:1;" data-i18n-title="sf_add_btn" aria-label="Добавить">+</button></td>
                         </tr></tfoot>
@@ -3228,7 +3228,7 @@ function hideSplashScreen() {
                         <tbody id="sfRecipeItemsBody"></tbody>
                         <tfoot class="menu-lock"><tr>
                             <td class="p-1"><div class="search-input-wrap"><input id="newSfRecipeIngredient" placeholder="Ингредиент" autocomplete="off" class="border p-1 rounded-xl table-text w-full" data-i18n-placeholder="inv_col_ingredient"><div id="newSfRecipeIngredientDropdown" class="search-dropdown hidden"></div></div></td>
-                            <td class="p-1"><div style="display:flex;gap:3px;align-items:center;"><input id="newSfRecipeQty" type="number" autocomplete="off" inputmode="decimal" step="any" placeholder="Кол-во" class="border p-1 rounded-xl table-text" style="padding-left:4px;padding-right:2px;flex:1 1 0;width:0;min-width:0;" data-i18n-placeholder="inv_col_qty"><select id="newSfRecipeUnit" class="hidden border rounded-xl table-text" style="flex:none;width:52px;padding:4px 0 4px 2px;"></select></div><div id="newSfRecipeCupNote" class="hidden" style="font-size:11px;color:#6f6a5f;margin-top:2px;"></div></td>
+                            <td class="p-1"><div style="display:flex;gap:3px;align-items:center;"><input id="newSfRecipeQty" type="number" autocomplete="off" inputmode="decimal" step="any" placeholder="Кол-во" class="border p-1 rounded-xl table-text" style="padding-left:4px;padding-right:2px;flex:1 1 0;width:0;min-width:0;" data-i18n-placeholder="inv_col_qty"><select id="newSfRecipeUnit" class="hidden border rounded-xl table-text" style="flex:none;width:52px;padding:4px 0 4px 2px;"></select><span id="newSfRecipeUnitLbl" class="hidden" style="flex:none;font-size:12px;color:#6f6a5f;"></span></div><div id="newSfRecipeCupNote" class="hidden" style="font-size:11px;color:#6f6a5f;margin-top:2px;"></div></td>
                             <td class="p-1 text-center text-gray-400 perm-view-costs-base">—</td>
                             <td class="p-1 text-center"><button type="button" onclick="addIngredientToSfRecipe()" class="pill-btn" style="width:34px;height:34px;padding:0;justify-content:center;font-size:22px;line-height:1;" data-i18n-title="sf_add_btn" aria-label="Добавить">+</button></td>
                         </tr></tfoot>
@@ -3940,7 +3940,7 @@ function hideSplashScreen() {
                 </div>
                 <div class="mb-3">
                     <label class="itm-lbl" data-i18n="inv_col_quantity">Количество</label>
-                    <input id="editRecipeQty" type="number" autocomplete="off" inputmode="decimal" step="any" min="0" class="border p-0.5 rounded-xl w-full table-text">
+                    <div style="display:flex;gap:6px;align-items:center;"><input id="editRecipeQty" type="number" autocomplete="off" inputmode="decimal" step="any" min="0" class="border p-0.5 rounded-xl table-text" style="flex:1 1 0;min-width:0;"><span id="editRecipeUnitLbl" class="hidden table-text text-gray-500"></span></div>
                     <div id="editRecipeUnitWrap" class="hidden" style="margin-top:6px;"><select id="editRecipeUnit" class="border p-0.5 rounded-xl w-full table-text"></select></div>
                 </div>
                 <div class="flex gap-2">
@@ -4009,7 +4009,7 @@ function hideSplashScreen() {
                 </div>
                 <div class="mb-3">
                     <label class="itm-lbl" data-i18n="inv_col_quantity">Количество</label>
-                    <input id="editSfRecipeQty" type="number" autocomplete="off" inputmode="decimal" step="any" min="0" class="border p-0.5 rounded-xl w-full table-text">
+                    <div style="display:flex;gap:6px;align-items:center;"><input id="editSfRecipeQty" type="number" autocomplete="off" inputmode="decimal" step="any" min="0" class="border p-0.5 rounded-xl table-text" style="flex:1 1 0;min-width:0;"><span id="editSfRecipeUnitLbl" class="hidden table-text text-gray-500"></span></div>
                     <div id="editSfRecipeUnitWrap" class="hidden" style="margin-top:6px;"><select id="editSfRecipeUnit" class="border p-0.5 rounded-xl w-full table-text"></select></div>
                 </div>
                 <div class="flex gap-2">
@@ -5542,10 +5542,10 @@ function hideSplashScreen() {
     <script src="billing.js?v=29"></script>
     <script src="push.js?v=13"></script>
 <script src="ingredients.js?v=92"></script>
-<script src="cups.js?v=2"></script>
+<script src="cups.js?v=3"></script>
 <script src="batches.js?v=19"></script>
-<script src="semifinished.js?v=87"></script>
-<script src="products.js?v=77"></script>
+<script src="semifinished.js?v=88"></script>
+<script src="products.js?v=78"></script>
 <script src="customers.js?v=97"></script>
 <script src="calendar.js?v=17"></script>
 <script src="orders.js?v=211"></script>
