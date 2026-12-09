@@ -907,6 +907,7 @@ I18N.en = {
         customers_name_label: 'Name',
         customers_contact_label: 'Preferred contact method',
         customers_email_label: 'Email',
+        customers_phone_label: 'Phone',
         customers_discount_label: 'Discount (%)',
         customers_vat_exempt: 'VAT exempt',
         customers_vat_code_label: 'VAT code',

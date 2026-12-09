@@ -896,6 +896,7 @@ I18N.uk = {
         customers_name_label: 'Ім\'я',
         customers_contact_label: 'Спосіб зв\'язку',
         customers_email_label: 'Email',
+        customers_phone_label: 'Телефон',
         customers_discount_label: 'Знижка (%)',
         customers_vat_exempt: 'Без ПДВ',
         customers_vat_code_label: 'Код ПДВ',

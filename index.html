@@ -3350,6 +3350,10 @@ function hideSplashScreen() {
                             <input id="cdEmail" type="email" autocomplete="off" placeholder="client@example.com" onblur="saveCdHeader()" class="border p-0.5 rounded-xl w-full table-text">
                         </div>
                         <div>
+                            <label class="table-text text-gray-500" data-i18n="customers_phone_label">Телефон</label>
+                            <input id="cdPhone" type="tel" autocomplete="off" inputmode="tel" maxlength="40" onblur="saveCdHeader()" class="border p-0.5 rounded-xl w-full table-text">
+                        </div>
+                        <div>
                             <label class="table-text text-gray-500" data-i18n="customers_discount_label">Скидка (%)</label>
                             <input id="cdDiscount" type="number" autocomplete="off" inputmode="decimal" step="0.01" onchange="saveCdHeader()" class="border p-0.5 rounded-xl w-full table-text">
                         </div>
@@ -5515,7 +5519,7 @@ function hideSplashScreen() {
 
 <script src="dates.js?v=10"></script>
     <script src="money.js?v=18"></script>
-    <script src="i18n-core.js?v=267"></script>
+    <script src="i18n-core.js?v=268"></script>
     <script src="supabaseClient.js?v=7"></script>
     <script src="cache.js?v=25"></script>
     <script src="auth.js?v=36"></script>
@@ -5528,7 +5532,7 @@ function hideSplashScreen() {
 <script src="batches.js?v=19"></script>
 <script src="semifinished.js?v=85"></script>
 <script src="products.js?v=75"></script>
-<script src="customers.js?v=96"></script>
+<script src="customers.js?v=97"></script>
 <script src="calendar.js?v=17"></script>
 <script src="orders.js?v=210"></script>
 <script src="dashboard.js?v=31"></script>
@@ -5635,7 +5639,7 @@ async function loadAllData(silent) {
     try {
         const [pRes, cRes, oRes, oiRes, eRes, ingRes, piRes, sfRes, sfiRes, opRes, omRes] = await Promise.all([
             fetchAllRows(() => db.from('products').select('id, name, price, batch_size, cost_items, unit, recipe_confirmed, track_stock, photo_url, archived_at').eq('org_id', currentOrgId).order('name').order('id')),
-            fetchAllRows(() => db.from('customers').select('id, name, contact, email, discount, vat_exempt, notes, address, reg_number, vat_code, personal_code, entity_type, payment_term_days, invoice_mode, archived_at').eq('org_id', currentOrgId).order('name').order('id')),
+            fetchAllRows(() => db.from('customers').select('id, name, contact, email, phone, discount, vat_exempt, notes, address, reg_number, vat_code, personal_code, entity_type, payment_term_days, invoice_mode, archived_at').eq('org_id', currentOrgId).order('name').order('id')),
             // invoice_snapshot / delivery_note_snapshot сюда НЕ входят: это копии документов с логотипом
             // (у большой пекарни ~15 МБ), в списке они не нужны — документы читают свой снимок из базы сами.
             fetchAllRows(() => db.from('orders').select('id, customer_id, order_date, status, discount, vat_exempt, vat_rate, employee_id, notes, order_number, due_date, inventory_pending, is_confirmed, is_demo, created_by, inv_no, dn_no, invoice_sent_at, invoice_sent_via, delivery_note_sent_at, delivery_note_sent_via, invoice_sent_message_id, delivery_note_sent_message_id, invoice_delivery_status, delivery_note_delivery_status, consolidated_invoice_id, inv_due_date, cons_excluded, cancelled_at, cancelled_by, cancel_retained').eq('org_id', currentOrgId).is('deleted_at', null).order('id')),
@@ -5712,7 +5716,7 @@ async function loadAllData(silent) {
             ingredients: recipeByProduct[p.id] || []
         }));
         customers = (cRes.data || []).map(c => ({
-            id: c.id, name: c.name || '', contact: c.contact || '', email: c.email || null, discount: Number(c.discount || 0),
+            id: c.id, name: c.name || '', contact: c.contact || '', email: c.email || null, phone: c.phone || '', discount: Number(c.discount || 0),
             vat_exempt: !!c.vat_exempt, notes: c.notes || '',
             address: c.address || '', reg_number: c.reg_number || '', vat_code: c.vat_code || '',
             personal_code: c.personal_code || '', entity_type: c.entity_type || '',

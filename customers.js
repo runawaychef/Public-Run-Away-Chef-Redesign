@@ -680,6 +680,7 @@ function openCustomerDetail(custId) {
     document.getElementById('cdDateFrom').value = '';
     document.getElementById('cdDateTo').value = '';
     document.getElementById('cdAddress').value = cust.address || '';
+    document.getElementById('cdPhone').value = cust.phone || '';
     document.getElementById('cdRegNumber').value = cust.reg_number || '';
     document.getElementById('cdVatCode').value = cust.vat_code || '';
     document.getElementById('cdPersonalCode').value = cust.personal_code || '';
@@ -1319,6 +1320,7 @@ async function saveCdHeader() {
     const name     = document.getElementById('cdName').value.trim();
     const contact  = document.getElementById('cdContact').value.trim();
     const email    = document.getElementById('cdEmail').value.trim();
+    const phone    = document.getElementById('cdPhone').value.trim().slice(0, 40);
     const discount = parseFloat(document.getElementById('cdDiscount').value) || 0;
     // Галки «Без НДС» в карточке клиента больше нет (29.10): значение не меняется отсюда, остаётся как в базе
     const vatExempt = !!cust.vat_exempt;
@@ -1342,11 +1344,11 @@ async function saveCdHeader() {
     showLoading();
     try {
         await updateChecked(db.from('customers').update({
-            name, contact, email: email || null, discount: parseFloat(discount.toFixed(2)), vat_exempt: vatExempt, notes,
+            name, contact, email: email || null, phone: phone || null, discount: parseFloat(discount.toFixed(2)), vat_exempt: vatExempt, notes,
             address, reg_number: regNumber, vat_code: vatCode, personal_code: personalCode, entity_type: entityType,
             payment_term_days: paymentTermDays
         }).eq('id', cust.id));
-        cust.name = name; cust.contact = contact; cust.email = email || null; cust.discount = parseFloat(discount.toFixed(2)); cust.vat_exempt = vatExempt; cust.notes = notes;
+        cust.name = name; cust.contact = contact; cust.email = email || null; cust.phone = phone; cust.discount = parseFloat(discount.toFixed(2)); cust.vat_exempt = vatExempt; cust.notes = notes;
         cust.address = address; cust.reg_number = regNumber; cust.vat_code = vatCode; cust.personal_code = personalCode; cust.entity_type = entityType;
         cust.payment_term_days = paymentTermDays;
         ordersWithCancelled().forEach(o => { if (o.customer_id === cust.id) o.customer = name; });

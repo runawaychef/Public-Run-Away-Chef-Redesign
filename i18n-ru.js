@@ -906,6 +906,7 @@ I18N.ru = {
         customers_name_label: 'Имя',
         customers_contact_label: 'Способ связи',
         customers_email_label: 'Email',
+        customers_phone_label: 'Телефон',
         customers_discount_label: 'Скидка (%)',
         customers_vat_exempt: 'Без НДС',
         customers_vat_code_label: 'Код НДС',
