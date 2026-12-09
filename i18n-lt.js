@@ -2278,4 +2278,6 @@ I18N.lt = {
         inv_tax_line_ca: 'GST/HST',
         customers_tax_exempt_label: 'Atleidimo nuo mokesčio numeris',
         company_gst_number_label: 'GST/HST numeris',
+        prod_unit_lb_option: 'pagal svorį (lb)',
+        orders_lb_placeholder: 'lb, pvz. 1.4',
 };

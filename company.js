@@ -106,6 +106,32 @@ function countryReqRules(code, own) {
     };
 }
 
+// v1022: единицы по стране. США: американские единицы первыми (lb, oz, fl oz, gal), метрические остаются;
+// Канада: порядок прежний (метрические + американские уже есть). Цена изделия «за фунт» — только США и Канада.
+function applyCountryUnitUi() {
+    const c = (typeof currentOrgCountry !== 'undefined') ? currentOrgCountry : null;
+    const us = c === 'US', na = us || c === 'CA';
+    const order = ['lb', 'oz', 'fl_oz', 'gal', 'pcs', 'g', 'kg', 'ml', 'l'];
+    ['idUnitInput', 'sfdUnit', 'qaiUnit'].forEach(id => {
+        const s = document.getElementById(id);
+        if (!s || !us) return;
+        const cur = s.value, opts = Array.from(s.options);
+        order.forEach(v => { const o = opts.find(x => x.value === v); if (o) s.appendChild(o); });
+        s.value = cur;
+    });
+    const pd = document.getElementById('pdUnit');
+    if (pd) {
+        const has = Array.from(pd.options).find(o => o.value === 'lb');
+        const used = typeof products !== 'undefined' && Array.isArray(products) && products.some(p => p.unit === 'lb');
+        if ((na || used) && !has) {
+            const o = document.createElement('option'); o.value = 'lb'; o.setAttribute('data-i18n', 'prod_unit_lb_option'); o.textContent = t('prod_unit_lb_option');
+            pd.appendChild(o);
+        } else if (!na && !used && has) has.remove();
+    }
+}
+// Единица по умолчанию для нового сырья: США — фунт, остальные — грамм
+function defaultIngredientUnit() { return (typeof currentOrgCountry !== 'undefined' && currentOrgCountry === 'US') ? 'lb' : 'g'; }
+
 function updateCountrySpecificLabels() {
     const personalCodeLabelEl = document.getElementById('cmpPersonalCodeLabel');
     const regNumberLabelEl = document.getElementById('cmpRegNumberLabel');
@@ -260,6 +286,7 @@ async function selectCountry(code) {
     _cmpCurrentCountryCode = code;
     currentOrgCountry = code;
     if (typeof applyI18n === 'function') applyI18n();   // v1021: названия налога по стране
+    if (typeof applyCountryUnitUi === 'function') applyCountryUnitUi();   // v1022
     document.getElementById('cmpCountryLabel').textContent = countryLabel(code);
     document.getElementById('cmpCountryDropdown').classList.add('hidden');
     updateCountrySpecificLabels();

@@ -59,6 +59,13 @@ function snapshotField(docType) {
 // присваивал номер документа уже при просмотре. Сейчас номер — только при отправке
 // (форма «Документ», send-document.js).
 
+// v1022: США и Канада — документы и письма клиенту только на английском (интерфейс может быть на русском).
+// Возвращает 'en' для этих стран, иначе null (язык выбирается как раньше).
+function docLangFixed() {
+    try { return (typeof currentOrgCountry !== 'undefined' && (currentOrgCountry === 'US' || currentOrgCountry === 'CA')) ? 'en' : null; }
+    catch (e) { return null; }
+}
+
 // Переключает язык ТЕКУЩЕГО открытого документа независимо от языка
 // интерфейса приложения — просто перерисовывает превью на новом языке,
 // без похода в базу (снимок с данными уже загружен).
@@ -83,7 +90,7 @@ function updateDocumentLangSwitcherUI() {
     if (container) {
         // Показываем переключатель, только если язык интерфейса не английский
         // (иначе оба варианта совпали бы — нечего переключать).
-        if (currentLang === BASE_LANG) {
+        if (currentLang === BASE_LANG || docLangFixed()) {
             container.innerHTML = '';
         } else if (typeof renderLangSwitcher === 'function') {
             renderLangSwitcher('docLangSwitchContainer', [currentLang, BASE_LANG], _docPreview.lang, 'setDocumentLang');

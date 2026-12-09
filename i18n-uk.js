@@ -2278,4 +2278,6 @@ I18N.uk = {
         inv_tax_line_ca: 'GST/HST',
         customers_tax_exempt_label: 'Номер звільнення від податку',
         company_gst_number_label: 'Номер GST/HST',
+        prod_unit_lb_option: 'на вагу (фунт, lb)',
+        orders_lb_placeholder: 'фунти, напр. 1.4',
 };

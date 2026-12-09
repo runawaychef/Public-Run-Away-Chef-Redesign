@@ -415,7 +415,7 @@ async function createDraftIngredientAndOpen() {
     if (nameInput) nameInput.value = '';
     _newIngKind = stockMode === 'mat' ? 'material' : 'ingredient';
     if (nameInput) nameInput.placeholder = t(_newIngKind === 'material' ? 'mat_name_placeholder' : 'ing_name_placeholder');
-    if (unitInput) unitInput.value = _newIngKind === 'material' ? 'pcs' : 'g';
+    if (unitInput) unitInput.value = _newIngKind === 'material' ? 'pcs' : defaultIngredientUnit();
     const titleEl = document.getElementById('idTitle');
     if (titleEl) titleEl.textContent = t(_newIngKind === 'material' ? 'mat_new_title' : 'ing_new_title');
 
@@ -1498,7 +1498,7 @@ function openQuickAddIngredientModal(name, context) {
     document.getElementById('qaiName').value = name;
     document.getElementById('qaiPrice').value = '';
     document.getElementById('qaiSize').value = '';
-    document.getElementById('qaiUnit').value = 'g';
+    document.getElementById('qaiUnit').value = defaultIngredientUnit();
     document.getElementById('quickAddIngredientModal').style.display = 'flex';
 }
 

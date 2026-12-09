@@ -363,7 +363,7 @@ async function openDocFromOrderSummary(kind) {
             snapshot = data && data[field];
         }
         if (!snapshot) throw new Error(t('inv_unknown_error'));
-        _docPreview = { docType, snapshot, lang: currentLang, readOnly: true, persisted: true,
+        _docPreview = { docType, snapshot, lang: docLangFixed() || currentLang, readOnly: true, persisted: true,
             orderId: order.id, consolidatedId, fromOrderSummary: true };
         _setPreviewReadOnlyUi(true, false);
         renderDocumentPreviewThumbnail();
@@ -883,7 +883,7 @@ function _sendBuildSubject(entries, lang, orgName) {
 }
 
 // Языки документа/письма (21.10): язык программы и английский; если программа на английском — переключателя нет
-function _sendLangs() { return currentLang === 'en' ? ['en'] : [currentLang, 'en']; }
+function _sendLangs() { return (currentLang === 'en' || docLangFixed()) ? ['en'] : [currentLang, 'en']; }
 function _renderSendEmailLangSwitch() {
     if (_sendLangs().length < 2) return '';
     return `<div class="lang-switch" id="sendEmailLangSwitch" style="margin-bottom:10px;">` +
@@ -1192,7 +1192,7 @@ async function _openSendDocumentSheetImpl(orderId, docType, seq, opts) {
     else checked.invoice = true;
 
     _sendSheetState = {
-        orderId, custId: cust ? cust.id : null, emailLang: (typeof currentOrgProtected !== 'undefined' && currentOrgProtected) ? 'en' : currentLang, bccSelf: currentOrgBccSelf, // id1 (защищённая) — по умолчанию английский (21.10)
+        orderId, custId: cust ? cust.id : null, emailLang: (typeof currentOrgProtected !== 'undefined' && currentOrgProtected) ? 'en' : (docLangFixed() || currentLang), bccSelf: currentOrgBccSelf, // id1 (защищённая) — по умолчанию английский (21.10)
         via: (cust && cust.email) ? 'email' : 'share', checked,
         docs: _sendBuildDocInfo(order, row), bodyText: null, bodyEdited: false, extraCc: '',
         // Даты ещё не выставленных документов (21.10): счёт — сегодня, срок — + отсрочка клиента;

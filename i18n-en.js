@@ -2310,4 +2310,6 @@ I18N.en = {
         inv_tax_line_ca: 'GST/HST',
         customers_tax_exempt_label: 'Tax exemption number',
         company_gst_number_label: 'GST/HST number',
+        prod_unit_lb_option: 'by weight (lb)',
+        orders_lb_placeholder: 'lb, e.g. 1.4',
 };

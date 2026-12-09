@@ -2309,4 +2309,6 @@ I18N.ru = {
         inv_tax_line_ca: 'GST/HST',
         customers_tax_exempt_label: 'Номер освобождения от налога',
         company_gst_number_label: 'Номер GST/HST',
+        prod_unit_lb_option: 'на вес (фунт, lb)',
+        orders_lb_placeholder: 'фунты, напр. 1.4',
 };

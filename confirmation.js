@@ -32,7 +32,7 @@ async function openOrderConfirmation(orderId) {
         showInfo(t('error_save_check_connection'));
         return;
     }
-    const lang = currentLang;
+    const lang = (typeof docLangFixed === 'function' && docLangFixed()) || currentLang;   // v1022: США/Канада — только английский
     try { if (typeof ensureLangLoaded === 'function') await ensureLangLoaded(lang); } catch (e) { console.error(e); }
     // v954: что реально отправлено клиенту (снимок v945): после отправки подтверждение открывается ровно таким
     let sent = null;

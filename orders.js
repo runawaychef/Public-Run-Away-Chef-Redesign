@@ -2949,6 +2949,7 @@ function autoFillNewItemPrice() {
         document.getElementById('newItemPrice').value = p.price.toFixed(2);
         const qtyField = document.getElementById('newItemQty');
         if (p.unit === 'kg') qtyField.placeholder = t('orders_kg_placeholder');
+        else if (p.unit === 'lb') qtyField.placeholder = t('orders_lb_placeholder');
         else if (p.unit === 'pcs') qtyField.placeholder = t('unit_pcs');
         else qtyField.placeholder = '1';
     }
