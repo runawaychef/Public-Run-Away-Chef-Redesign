@@ -2326,4 +2326,6 @@ I18N.en = {
         ing_cup_apply: 'Use it',
         cup_need_amount: 'First set how much one cup holds in the ingredient card (“1 cup = …”).',
         cup_only_ingredients: 'Cups and spoons work only for ingredients, not for semi-finished items.',
+        unit_recipe_base_short: 'unit',
+        cup_need_amount_short: 'Set “1 cup” in the ingredient',
 };

@@ -2294,4 +2294,6 @@ I18N.lt = {
         ing_cup_apply: 'Įrašyti',
         cup_need_amount: 'Pirmiausia žaliavos kortelėje nurodykite, kiek telpa viename puodelyje („1 puodelis = …“).',
         cup_only_ingredients: 'Puodeliai ir šaukštai tik žaliavoms, ne pusgaminiams.',
+        unit_recipe_base_short: 'vnt.',
+        cup_need_amount_short: 'Nurodykite „1 puodelis“ žaliavoje',
 };

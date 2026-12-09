@@ -819,6 +819,7 @@ async function addIngredientToRecipe() {
         inputEl.value = '';
         document.getElementById('newRecipeQty').value = '';
         const nru = document.getElementById('newRecipeUnit'); if (nru) nru.value = '';
+        if (typeof updateCupAddRow === 'function') updateCupAddRow('prod');
     } catch (e) { console.error(e); showInfo(t('error_save_check_connection')); }
     finally { hideLoading(); }
 }

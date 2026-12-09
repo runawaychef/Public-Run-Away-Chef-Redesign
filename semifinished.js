@@ -567,6 +567,7 @@ async function addIngredientToSfRecipe() {
         inputEl.value = '';
         document.getElementById('newSfRecipeQty').value = '';
         const nsu = document.getElementById('newSfRecipeUnit'); if (nsu) nsu.value = '';
+        if (typeof updateCupAddRow === 'function') updateCupAddRow('sf');
     } catch (e) { console.error(e); showInfo(t('error_save_check_connection')); }
     finally { hideLoading(); }
 }

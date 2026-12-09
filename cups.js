@@ -40,9 +40,55 @@ function cupUnitOptionsHtml(selected) {
     const opt = (v, label) => `<option value="${v}"${v === (selected || '') ? ' selected' : ''}>${escapeHtml(label)}</option>`;
     return opt('', t('unit_recipe_base')) + opt('cup', t('unit_cup_full')) + opt('tbsp', t('unit_tbsp_full')) + opt('tsp', t('unit_tsp_full'));
 }
+// Строка добавления (компактная): короткие подписи; первая показывает настоящую единицу сырья.
+// kind: 'prod' (изделие) или 'sf' (полуфабрикат). Под полем — пересчёт «= 240 g» или подсказка.
+function _cupAddIds(kind) {
+    return kind === 'sf'
+        ? { ing: 'newSfRecipeIngredient', qty: 'newSfRecipeQty', sel: 'newSfRecipeUnit', note: 'newSfRecipeCupNote' }
+        : { ing: 'newRecipeIngredient', qty: 'newRecipeQty', sel: 'newRecipeUnit', note: 'newRecipeCupNote' };
+}
+function updateCupAddRow(kind) {
+    const id = _cupAddIds(kind);
+    const sel = document.getElementById(id.sel), note = document.getElementById(id.note);
+    if (!sel) return;
+    const on = cupsEnabled();
+    sel.classList.toggle('hidden', !on);
+    if (!on) { if (note) note.classList.add('hidden'); return; }
+    const name = (document.getElementById(id.ing)?.value || '');
+    let ing = null, isSf = false;
+    if (kind === 'sf') ing = ingredientsOnly().find(i => i.name === name.trim()) || null;
+    else {
+        const r = (typeof resolveRecipeIngredientInput === 'function') ? resolveRecipeIngredientInput(name) : null;
+        if (r && r.type === 'sf') isSf = true;
+        else if (r) ing = ingredients.find(i => i.id === r.id) || null;
+    }
+    const cur = isSf ? '' : (sel.value || '');
+    const baseLabel = ing ? unitAbbrev(ing.unit) : t('unit_recipe_base_short');
+    const opt = (v, label) => `<option value="${v}"${v === cur ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+    sel.innerHTML = opt('', baseLabel) + (isSf ? '' : opt('cup', t('unit_cup')) + opt('tbsp', t('unit_tbsp')) + opt('tsp', t('unit_tsp')));
+    if (!note) return;
+    const u = isSf ? '' : sel.value;
+    const q = parseFloat(document.getElementById(id.qty)?.value);
+    if (u && ing && q > 0) {
+        const conv = convertEntryToQty(ing, q, u);
+        note.textContent = conv === null ? t('cup_need_amount_short') : `= ${cupFmt(conv)} ${unitAbbrev(ing.unit)}`;
+        note.style.color = conv === null ? '#a3493d' : '#6f6a5f';
+        note.classList.remove('hidden');
+    } else { note.classList.add('hidden'); note.textContent = ''; }
+}
+function initCupAddRows() {
+    ['prod', 'sf'].forEach(kind => {
+        const id = _cupAddIds(kind);
+        ['input', 'change', 'blur'].forEach(ev => document.getElementById(id.ing)?.addEventListener(ev, () => setTimeout(() => updateCupAddRow(kind), 0)));
+        document.getElementById(id.qty)?.addEventListener('input', () => updateCupAddRow(kind));
+        document.getElementById(id.qty)?.addEventListener('focus', () => updateCupAddRow(kind));
+        document.getElementById(id.sel)?.addEventListener('change', () => updateCupAddRow(kind));
+    });
+}
 function refreshCupSelects() {
     const on = cupsEnabled();
-    [['newRecipeUnit', 'newRecipeUnit'], ['newSfRecipeUnit', 'newSfRecipeUnit'], ['editRecipeUnit', 'editRecipeUnitWrap'], ['editSfRecipeUnit', 'editSfRecipeUnitWrap']].forEach(([selId, boxId]) => {
+    updateCupAddRow('prod'); updateCupAddRow('sf');
+    [['editRecipeUnit', 'editRecipeUnitWrap'], ['editSfRecipeUnit', 'editSfRecipeUnitWrap']].forEach(([selId, boxId]) => {
         const sel = document.getElementById(selId), box = document.getElementById(boxId);
         if (!sel || !box) return;
         box.classList.toggle('hidden', !on);
@@ -132,3 +178,5 @@ async function saveIngredientCup() {
         logActivity('ingredient', `${t('log_ingredient_updated')}: «${ing.name}»`);
     } catch (e) { console.error(e); showInfo(t('error_save_generic')); }
 }
+
+initCupAddRows();
