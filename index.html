@@ -368,6 +368,8 @@
         .search-dropdown { position: absolute; top: 100%; left: 0; right: 0; z-index: 200; background: white; border: 1px solid #d1d5db; border-top: none; max-height: 180px; overflow-y: auto; box-shadow: 0 4px 8px rgba(0,0,0,0.15); }
         .search-dropdown.hidden { display: none; }
         .recipe-entry-tbl .search-dropdown { right: auto; min-width: 230px; }
+        .recipe-entry-tbl { table-layout: fixed; }   /* v1025: колонки строго по процентам, строка добавления не выходит за экран */
+        .recipe-entry-tbl td { overflow-wrap: anywhere; }
         .search-dropdown-item { padding: 5px 6px; font-size: 12px; cursor: pointer; border-bottom: 1px solid #f3f4f6; }
         .search-dropdown-item:last-child { border-bottom: none; }
         .search-dropdown-item:hover, .search-dropdown-item.active { background: #eef2ff; }
@@ -2934,15 +2936,15 @@ function hideSplashScreen() {
                     </div>
                     <table class="w-full table-auto table-clean mb-2 recipe-entry-tbl">
                         <thead><tr style="background-color:#e3e8df;">
-                            <th class="p-1 text-xs w-[30%]" data-i18n="inv_col_ingredient">Ингредиент</th>
-                            <th class="p-1 text-xs w-[32%]" data-i18n="inv_col_quantity">Кол-во</th>
-                            <th class="p-1 text-xs w-[16%] perm-view-costs-base" data-i18n="sf_col_cost">Стоимость</th>
-                            <th class="p-1 text-xs w-[22%] menu-lock" data-i18n="sf_col_actions">Действия</th>
+                            <th class="p-1 text-xs w-[32%]" data-i18n="inv_col_ingredient">Ингредиент</th>
+                            <th class="p-1 text-xs w-[26%]" data-i18n="inv_col_quantity">Кол-во</th>
+                            <th class="p-1 text-xs w-[18%] perm-view-costs-base" data-i18n="sf_col_cost">Стоимость</th>
+                            <th class="p-1 text-xs w-[24%] menu-lock" data-i18n="sf_col_actions">Действия</th>
                         </tr><tr class="tbl-gap"><th colspan="4"></th></tr></thead>
                         <tbody id="recipeItemsBody"></tbody>
                         <tfoot class="menu-lock"><tr>
                             <td class="p-1"><div class="search-input-wrap"><input id="newRecipeIngredient" placeholder="Ингредиент" autocomplete="off" class="border p-1 rounded-xl table-text w-full" data-i18n-placeholder="inv_col_ingredient"><div id="newRecipeIngredientDropdown" class="search-dropdown hidden"></div></div></td>
-                            <td class="p-1"><div style="display:flex;gap:3px;align-items:center;"><input id="newRecipeQty" type="number" autocomplete="off" inputmode="decimal" step="any" placeholder="Кол-во" class="border p-1 rounded-xl table-text" style="padding-left:4px;padding-right:4px;flex:1 1 0;min-width:0;" data-i18n-placeholder="inv_col_qty"><select id="newRecipeUnit" class="hidden border rounded-xl table-text" style="flex:none;width:58px;padding:4px 0 4px 3px;"></select></div><div id="newRecipeCupNote" class="hidden" style="font-size:11px;color:#6f6a5f;margin-top:2px;"></div></td>
+                            <td class="p-1"><div style="display:flex;gap:3px;align-items:center;"><input id="newRecipeQty" type="number" autocomplete="off" inputmode="decimal" step="any" placeholder="Кол-во" class="border p-1 rounded-xl table-text" style="padding-left:4px;padding-right:2px;flex:1 1 0;width:0;min-width:0;" data-i18n-placeholder="inv_col_qty"><select id="newRecipeUnit" class="hidden border rounded-xl table-text" style="flex:none;width:52px;padding:4px 0 4px 2px;"></select></div><div id="newRecipeCupNote" class="hidden" style="font-size:11px;color:#6f6a5f;margin-top:2px;"></div></td>
                             <td class="p-1 text-center text-gray-400 perm-view-costs-base">—</td>
                             <td class="p-1 text-center"><button type="button" onclick="addIngredientToRecipe()" class="pill-btn" style="font-size:11px;padding:4px 7px;line-height:1.15;white-space:normal;" data-i18n="sf_add_btn">+ Добавить</button></td>
                         </tr></tfoot>
@@ -3218,15 +3220,15 @@ function hideSplashScreen() {
                         <p class="table-text text-gray-400 mb-1 menu-lock" data-i18n="sf_star_hint">Нажмите на звёздочку, чтобы отметить основной ингредиент для расчёта производства.</p>
                     <table class="w-full table-auto table-clean mb-2 recipe-entry-tbl">
                         <thead><tr style="background-color:#e3e8df;">
-                            <th class="p-1 text-xs w-[30%]" data-i18n="inv_col_ingredient">Ингредиент</th>
-                            <th class="p-1 text-xs w-[32%]" data-i18n="inv_col_quantity">Кол-во</th>
-                            <th class="p-1 text-xs w-[16%] perm-view-costs-base" data-i18n="sf_col_cost">Стоимость</th>
-                            <th class="p-1 text-xs w-[22%] menu-lock" data-i18n="sf_col_actions">Действия</th>
+                            <th class="p-1 text-xs w-[32%]" data-i18n="inv_col_ingredient">Ингредиент</th>
+                            <th class="p-1 text-xs w-[26%]" data-i18n="inv_col_quantity">Кол-во</th>
+                            <th class="p-1 text-xs w-[18%] perm-view-costs-base" data-i18n="sf_col_cost">Стоимость</th>
+                            <th class="p-1 text-xs w-[24%] menu-lock" data-i18n="sf_col_actions">Действия</th>
                         </tr><tr class="tbl-gap"><th colspan="4"></th></tr></thead>
                         <tbody id="sfRecipeItemsBody"></tbody>
                         <tfoot class="menu-lock"><tr>
                             <td class="p-1"><div class="search-input-wrap"><input id="newSfRecipeIngredient" placeholder="Ингредиент" autocomplete="off" class="border p-1 rounded-xl table-text w-full" data-i18n-placeholder="inv_col_ingredient"><div id="newSfRecipeIngredientDropdown" class="search-dropdown hidden"></div></div></td>
-                            <td class="p-1"><div style="display:flex;gap:3px;align-items:center;"><input id="newSfRecipeQty" type="number" autocomplete="off" inputmode="decimal" step="any" placeholder="Кол-во" class="border p-1 rounded-xl table-text" style="padding-left:4px;padding-right:4px;flex:1 1 0;min-width:0;" data-i18n-placeholder="inv_col_qty"><select id="newSfRecipeUnit" class="hidden border rounded-xl table-text" style="flex:none;width:58px;padding:4px 0 4px 3px;"></select></div><div id="newSfRecipeCupNote" class="hidden" style="font-size:11px;color:#6f6a5f;margin-top:2px;"></div></td>
+                            <td class="p-1"><div style="display:flex;gap:3px;align-items:center;"><input id="newSfRecipeQty" type="number" autocomplete="off" inputmode="decimal" step="any" placeholder="Кол-во" class="border p-1 rounded-xl table-text" style="padding-left:4px;padding-right:2px;flex:1 1 0;width:0;min-width:0;" data-i18n-placeholder="inv_col_qty"><select id="newSfRecipeUnit" class="hidden border rounded-xl table-text" style="flex:none;width:52px;padding:4px 0 4px 2px;"></select></div><div id="newSfRecipeCupNote" class="hidden" style="font-size:11px;color:#6f6a5f;margin-top:2px;"></div></td>
                             <td class="p-1 text-center text-gray-400 perm-view-costs-base">—</td>
                             <td class="p-1 text-center"><button type="button" onclick="addIngredientToSfRecipe()" class="pill-btn" style="font-size:11px;padding:4px 7px;line-height:1.15;white-space:normal;" data-i18n="sf_add_btn">+ Добавить</button></td>
                         </tr></tfoot>
