@@ -567,7 +567,7 @@ function buildDocumentHtml(docType, snapshot, lang) {
     const title = isInvoice ? ((!noVat && (snapshot.vat_mode === 'vat' || org.vat_code)) ? tDoc('inv_title_vat_invoice', lang) : tDoc('inv_title_invoice', lang)) : tDoc('inv_title_delivery_note', lang);
     const numberPrefix = isInvoice ? 'INV-' : 'DN-';
     const sym = CURRENCY_SYMBOLS[org.currency_code] || org.currency_code || '€';
-    const money = n => Number(n).toFixed(2) + ' ' + sym;
+    const money = n => moneyWithSym(Number(n).toFixed(2), org.currency_code || 'EUR');
     const personalCodeLabel = org.country === 'LT' ? tDoc('company_personal_code_label_lt', lang) : tDoc('inv_personal_code', lang);
 
     // ---- Продавец ----
@@ -713,7 +713,7 @@ async function buildDocumentPdf(docType, snapshot, lang) {
     const title = isInvoice ? ((!noVat && (snapshot.vat_mode === 'vat' || org.vat_code)) ? tDoc('inv_title_vat_invoice', lang) : tDoc('inv_title_invoice', lang)) : tDoc('inv_title_delivery_note', lang);
     const numberPrefix = isInvoice ? 'INV-' : 'DN-';
     const sym = CURRENCY_SYMBOLS[org.currency_code] || org.currency_code || '€';
-    const money = n => Number(n).toFixed(2) + ' ' + sym;
+    const money = n => moneyWithSym(Number(n).toFixed(2), org.currency_code || 'EUR');
     const personalCodeLabel = org.country === 'LT' ? tDoc('company_personal_code_label_lt', lang) : tDoc('inv_personal_code', lang);
 
     const sellerName = org.legal_name || org.name || '';

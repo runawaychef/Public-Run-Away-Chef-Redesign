@@ -86,6 +86,7 @@ function _confData() {
         date: (snap && snap.date) || order.date || order.order_date || '',
         clientName: cust ? cust.name : (order.customer || ''),
         sym: CURRENCY_SYMBOLS[st.org.currency_code] || st.org.currency_code || '€',
+        cur: st.org.currency_code || 'EUR',
         org: st.org, lang: st.lang,
     };
 }
@@ -99,7 +100,7 @@ function _confStatusText(d, lang) {
     // v954: остаток считается на сегодня — подписываем датой, чтобы читатель понимал, на какой день цифра
     const asOf = ' (' + tDoc('conf_as_of', lang).replace('{date}', formatDateDMY(getLocalDateStr(0))) + ')';
     if (d.due <= 0.005) return tDoc('conf_paid', lang) + asOf;
-    return (d.paid > 0.005 ? `${tDoc('conf_paid', lang)}: ${d.paid.toFixed(2)} ${d.sym} · ${tDoc('conf_to_pay', lang)}: ${d.due.toFixed(2)} ${d.sym}` : `${tDoc('conf_to_pay', lang)}: ${d.due.toFixed(2)} ${d.sym}`) + asOf;
+    return (d.paid > 0.005 ? `${tDoc('conf_paid', lang)}: ${moneyWithSym(d.paid.toFixed(2), d.cur)} · ${tDoc('conf_to_pay', lang)}: ${moneyWithSym(d.due.toFixed(2), d.cur)}` : `${tDoc('conf_to_pay', lang)}: ${moneyWithSym(d.due.toFixed(2), d.cur)}`) + asOf;
 }
 
 // Строки под таблицей (экран и PDF): скидка → «Итого без НДС» → НДС; «Итого» печатается отдельно.
@@ -124,7 +125,7 @@ function _renderOrderConf() {
     const d = _confData();
     if (!d) { body.innerHTML = ''; return; }
     const L = d.lang, org = d.org, esc = escapeHtml;
-    const money = n => Number(n).toFixed(2) + ' ' + d.sym;
+    const money = n => moneyWithSym(Number(n).toFixed(2), d.cur);
     const logo = (org.logo_on_documents && org.logo_data_url) ? `<img src="${org.logo_data_url}" style="width:44px;height:44px;border-radius:10px;object-fit:cover;">` : '';
     const rows = d.items.map(it => `<tr><td style="padding:5px 4px;border-bottom:1px solid #eee;">${esc(it.product || '')}</td><td style="text-align:center;border-bottom:1px solid #eee;">${esc(String(it.quantity))}</td><td style="text-align:right;border-bottom:1px solid #eee;">${it.price == null ? '—' : money(it.price)}</td><td style="text-align:right;border-bottom:1px solid #eee;">${money(it.sum)}</td></tr>`).join('');
     const status = _confStatusText(d, L);
@@ -188,7 +189,7 @@ async function _buildConfPdf(d) {
     const pdf = await createPdfDoc();
     const pageW = pdf.internal.pageSize.getWidth();
     const mx = 14;
-    const money = n => Number(n).toFixed(2) + ' ' + d.sym;
+    const money = n => moneyWithSym(Number(n).toFixed(2), d.cur);
     let textX = mx, y = 18;
     if (org.logo_on_documents && org.logo_data_url) {
         try {

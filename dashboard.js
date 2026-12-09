@@ -143,11 +143,10 @@ function dashNewOrder() {
 
 // ---------- расчёт чисел ----------
 function _dashMoney(sum) {
-    const sym = (typeof CURRENCY_SYMBOLS !== 'undefined' && CURRENCY_SYMBOLS[typeof currentOrgCurrency !== 'undefined' ? currentOrgCurrency : 'EUR']) || 'EUR';
     let num;
     try { num = Math.round(sum).toLocaleString(typeof currentLang !== 'undefined' ? currentLang : undefined); }
     catch (e) { num = String(Math.round(sum)); }
-    return `${num} ${sym}`;
+    return moneyWithSym(num, typeof currentOrgCurrency !== 'undefined' ? currentOrgCurrency : 'EUR');
 }
 
 function _dashSavedOrders() {

@@ -10,16 +10,26 @@
 // и в invoice.js (там валюта может браться не из текущей, а из снимка счёта).
 const CURRENCY_SYMBOLS = {
     EUR: '€', USD: '$', RUB: '₽', BYN: 'Br', KZT: '₸', KGS: 'с', UZS: 'сум',
-    TJS: 'SM', TMT: 'm', AZN: '₼', AMD: '֏', GEL: '₾', MDL: 'L', UAH: '₴', PLN: 'zł'
+    TJS: 'SM', TMT: 'm', AZN: '₼', AMD: '֏', GEL: '₾', MDL: 'L', UAH: '₴', PLN: 'zł', CAD: '$'
 };
+
+// Валюты, у которых символ пишется ПЕРЕД суммой ($12.50), остальные — после (12.50 €).
+const CURRENCY_SYMBOL_BEFORE = { USD: true, CAD: true };
+
+// Единая сборка «число + символ валюты» по коду валюты. numStr — уже отформатированное число (может начинаться с «-»).
+function moneyWithSym(numStr, code) {
+    const sym = CURRENCY_SYMBOLS[code] || code || '€';
+    const s = String(numStr);
+    if (!CURRENCY_SYMBOL_BEFORE[code]) return s + ' ' + sym;
+    return s.charAt(0) === '-' ? '-' + sym + s.slice(1) : sym + s;
+}
 
 // Единая точка форматирования сумм — везде в приложении, где раньше было
 // `amount.toFixed(2) + ' €'`, теперь formatMoney(amount). Символ берётся из
 // currentOrgCurrency (глобальная переменная, employees.js) — настройки
 // валюты организации из карточки "Информация о компании".
 function formatMoney(amount, decimals) {
-    const sym = CURRENCY_SYMBOLS[typeof currentOrgCurrency !== 'undefined' ? currentOrgCurrency : 'EUR'] || 'EUR';
-    return Number(amount || 0).toFixed(decimals != null ? decimals : 2) + ' ' + sym;
+    return moneyWithSym(Number(amount || 0).toFixed(decimals != null ? decimals : 2), typeof currentOrgCurrency !== 'undefined' ? currentOrgCurrency : 'EUR');
 }
 
 // ==================== РАСЧЁТ СУММ ЗАКАЗА (единственная формула) ====================

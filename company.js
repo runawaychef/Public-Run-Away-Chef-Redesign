@@ -29,6 +29,7 @@ const CURRENCY_OPTIONS = [
     { code: 'GEL', label: 'Грузинский лари (₾)', labelEn: 'Georgian Lari (₾)' },
     { code: 'MDL', label: 'Молдавский лей (L)', labelEn: 'Moldovan Leu (L)' },
     { code: 'UAH', label: 'Украинская гривна (₴)', labelEn: 'Ukrainian Hryvnia (₴)' },
+    { code: 'CAD', label: 'Канадский доллар ($)', labelEn: 'Canadian Dollar ($)' },
 ];
 
 // Выбирает подпись на текущем языке приложения (i18n.js задаёт currentLang
@@ -170,7 +171,9 @@ const TIMEZONE_OPTIONS = [
     'Europe/London', 'Europe/Kyiv', 'Europe/Chisinau', 'Europe/Minsk', 'Europe/Moscow',
     'Asia/Tbilisi', 'Asia/Yerevan', 'Asia/Baku', 'Asia/Dubai', 'Asia/Tashkent',
     'Asia/Ashgabat', 'Asia/Dushanbe', 'Asia/Almaty', 'Asia/Bishkek',
-    'America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles'
+    'America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles',
+    'America/Anchorage', 'Pacific/Honolulu',
+    'America/Toronto', 'America/Winnipeg', 'America/Edmonton', 'America/Vancouver', 'America/Halifax', 'America/St_Johns'
 ];
 
 // Пояс по умолчанию для страны (подставляется при выборе страны, если пояс ещё не задан)
