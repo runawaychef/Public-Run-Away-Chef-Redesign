@@ -32,6 +32,19 @@ function tDoc(key, lang) {
     return key;
 }
 
+// США и Канада (v1021): налог с продаж / GST/HST. В счёте нет колонок налога по строкам:
+// «Subtotal», затем одна строка налога со ставкой, затем итог. Остальные страны — как раньше.
+function isSalesTaxOrg(org) { return !!org && (org.country === 'US' || org.country === 'CA'); }
+function vatCodeLabelDoc(org, lang) {
+    if (!isSalesTaxOrg(org)) return tDoc('inv_vat_code', lang);
+    return tDoc(org.country === 'CA' ? 'company_gst_number_label' : 'customers_tax_exempt_label', lang);
+}
+function taxTotalLabel(org, kind, lang, pct) {
+    if (!isSalesTaxOrg(org)) return tDoc(kind === 'sub' ? 'inv_total_no_vat' : 'inv_vat_sum', lang);
+    if (kind === 'sub') return tDoc('inv_subtotal', lang);
+    return tDoc(org.country === 'CA' ? 'inv_tax_line_ca' : 'inv_tax_line_us', lang) + (pct ? ` (${pct})` : '');
+}
+
 // Единица измерения на нужном языке документа (независимо от языка интерфейса).
 function unitAbbrevDoc(code, lang) {
     const map = { g: 'unit_g', kg: 'unit_kg', ml: 'unit_ml', l: 'unit_l', pcs: 'unit_pcs', lb: 'unit_lb', oz: 'unit_oz', fl_oz: 'unit_fl_oz', gal: 'unit_gal' };
@@ -535,7 +548,7 @@ function documentTotals(snapshot) {
         const tt = calcTotals(items, order.discount, !!order.vat_exempt, vatRate);
         return {
             lines: tt.lines, afterDiscountAll: tt.net, vatAll: tt.vat, grandAll: tt.grand,
-            vatPctLabel: order.vat_exempt ? '0%' : (vatRate * 100).toFixed(0) + '%',
+            vatPctLabel: order.vat_exempt ? '0%' : (+(vatRate * 100).toFixed(2)) + '%',
         };
     }
     const subtotalAll = items.reduce((s, it) => s + it.quantity * it.price, 0);
@@ -554,7 +567,7 @@ function documentTotals(snapshot) {
     });
     return {
         lines, afterDiscountAll, vatAll, grandAll: afterDiscountAll + vatAll,
-        vatPctLabel: order.vat_exempt ? '0%' : (vatRate * 100).toFixed(0) + '%',
+        vatPctLabel: order.vat_exempt ? '0%' : (+(vatRate * 100).toFixed(2)) + '%',
     };
 }
 
@@ -564,7 +577,8 @@ function buildDocumentHtml(docType, snapshot, lang) {
     // Вид документа (30.10.2026): vat_mode 'none' — пекарня не плательщик НДС / заказ до «с даты»: без колонок и строк НДС.
     // Снимки без vat_mode (старые и все документы id1) печатаются как раньше.
     const noVat = snapshot.vat_mode === 'none';
-    const title = isInvoice ? ((!noVat && (snapshot.vat_mode === 'vat' || org.vat_code)) ? tDoc('inv_title_vat_invoice', lang) : tDoc('inv_title_invoice', lang)) : tDoc('inv_title_delivery_note', lang);
+    const noCols = noVat || isSalesTaxOrg(org);   // США/Канада: без колонок налога по строкам, налог одной строкой в итогах
+    const title = isInvoice ? ((!noVat && !isSalesTaxOrg(org) && (snapshot.vat_mode === 'vat' || org.vat_code)) ? tDoc('inv_title_vat_invoice', lang) : tDoc('inv_title_invoice', lang)) : tDoc('inv_title_delivery_note', lang);
     const numberPrefix = isInvoice ? 'INV-' : 'DN-';
     const sym = CURRENCY_SYMBOLS[org.currency_code] || org.currency_code || '€';
     const money = n => moneyWithSym(Number(n).toFixed(2), org.currency_code || 'EUR');
@@ -577,7 +591,7 @@ function buildDocumentHtml(docType, snapshot, lang) {
         : (org.reg_number ? `${tDoc('inv_reg_number', lang)}: ${escapeHtml(org.reg_number)}` : '');
     const sellerLines = [
         sellerIdLine,
-        org.vat_code ? `${tDoc('inv_vat_code', lang)}: ${escapeHtml(org.vat_code)}` : '',
+        org.vat_code ? `${vatCodeLabelDoc(org, lang)}: ${escapeHtml(org.vat_code)}` : '',
         org.address ? escapeHtml(org.address) : '',
         [org.phone, org.email].filter(Boolean).map(escapeHtml).join(' · '),
         org.bank_name ? `${escapeHtml(org.bank_name)}${org.bank_account ? ' — ' + escapeHtml(org.bank_account) : ''}` : '',
@@ -591,7 +605,7 @@ function buildDocumentHtml(docType, snapshot, lang) {
         : (cust && cust.reg_number ? `${tDoc('inv_reg_number', lang)}: ${escapeHtml(cust.reg_number)}` : '');
     const buyerLines = cust ? [
         buyerIdLine,
-        cust.vat_code ? `${tDoc('inv_vat_code', lang)}: ${escapeHtml(cust.vat_code)}` : '',
+        cust.vat_code ? `${vatCodeLabelDoc(org, lang)}: ${escapeHtml(cust.vat_code)}` : '',
         cust.address ? escapeHtml(cust.address) : '',
         cust.contact ? escapeHtml(cust.contact) : '',
     ].filter(Boolean) : [];
@@ -614,7 +628,7 @@ function buildDocumentHtml(docType, snapshot, lang) {
             <td style="padding:9px 8px;border-bottom:1px solid #e5e7eb;text-align:center;">${escapeHtml(unitAbbrevDoc(item.unit, lang))}</td>
             <td style="padding:9px 8px;border-bottom:1px solid #e5e7eb;text-align:right;">${item.price == null ? '—' : money(item.price)}</td>
             <td style="padding:9px 8px;border-bottom:1px solid #e5e7eb;text-align:right;">${money(lineNetAfterDiscount)}</td>
-            ${noVat ? '' : `<td style="padding:9px 8px;border-bottom:1px solid #e5e7eb;text-align:right;">${money(lineVat)}</td>
+            ${noCols ? '' : `<td style="padding:9px 8px;border-bottom:1px solid #e5e7eb;text-align:right;">${money(lineVat)}</td>
             <td style="padding:9px 8px;border-bottom:1px solid #e5e7eb;text-align:center;">${item.vatPct || vatPctLabel}</td>
             <td style="padding:9px 8px;border-bottom:1px solid #e5e7eb;text-align:right;">${money(lineSubtotal)}</td>`}
         </tr>`;
@@ -663,12 +677,12 @@ function buildDocumentHtml(docType, snapshot, lang) {
         <table class="table-clean" style="width:100%;border-collapse:separate;border-spacing:0;font-size:15px;table-layout:fixed;">
             <thead>
                 <tr style="background:#e3e8df;">
-                    <th style="padding:10px 8px;text-align:left;width:${noVat ? 40 : 26}%;">${tDoc('inv_col_name', lang)}</th>
-                    <th style="padding:10px 8px;text-align:center;width:${noVat ? 12 : 8}%;">${tDoc('inv_col_qty', lang)}</th>
-                    <th style="padding:10px 8px;text-align:center;width:${noVat ? 12 : 8}%;">${tDoc('inv_col_unit', lang)}</th>
-                    <th style="padding:10px 8px;text-align:right;width:${noVat ? 18 : 13}%;">${tDoc(noVat ? 'inv_col_price' : 'inv_col_price_no_vat', lang)}</th>
-                    <th style="padding:10px 8px;text-align:right;width:${noVat ? 18 : 13}%;">${tDoc(noVat ? 'inv_col_sum' : 'inv_col_sum_no_vat', lang)}</th>
-                    ${noVat ? '' : `<th style="padding:10px 8px;text-align:right;width:12%;">${tDoc('inv_col_vat', lang)}</th>
+                    <th style="padding:10px 8px;text-align:left;width:${noCols ? 40 : 26}%;">${tDoc('inv_col_name', lang)}</th>
+                    <th style="padding:10px 8px;text-align:center;width:${noCols ? 12 : 8}%;">${tDoc('inv_col_qty', lang)}</th>
+                    <th style="padding:10px 8px;text-align:center;width:${noCols ? 12 : 8}%;">${tDoc('inv_col_unit', lang)}</th>
+                    <th style="padding:10px 8px;text-align:right;width:${noCols ? 18 : 13}%;">${tDoc(noCols ? 'inv_col_price' : 'inv_col_price_no_vat', lang)}</th>
+                    <th style="padding:10px 8px;text-align:right;width:${noCols ? 18 : 13}%;">${tDoc(noCols ? 'inv_col_sum' : 'inv_col_sum_no_vat', lang)}</th>
+                    ${noCols ? '' : `<th style="padding:10px 8px;text-align:right;width:12%;">${tDoc('inv_col_vat', lang)}</th>
                     <th style="padding:10px 8px;text-align:center;width:8%;">${tDoc('inv_col_vat_pct', lang)}</th>
                     <th style="padding:10px 8px;text-align:right;width:12%;">${tDoc('inv_col_total', lang)}</th>`}
                 </tr>
@@ -678,8 +692,8 @@ function buildDocumentHtml(docType, snapshot, lang) {
 
         <div style="margin-top:20px;text-align:right;font-size:15px;">
             <div>${tDoc('inv_total_qty', lang)}: <b>${totalQty}</b></div>
-            ${noVat ? '' : `<div>${tDoc('inv_total_no_vat', lang)}: <b>${money(afterDiscountAll)}</b></div>
-            <div>${tDoc('inv_vat_sum', lang)}: <b>${money(vatAll)}</b></div>`}
+            ${noVat ? '' : `<div>${taxTotalLabel(org, 'sub', lang, vatPctLabel)}: <b>${money(afterDiscountAll)}</b></div>
+            <div>${taxTotalLabel(org, 'tax', lang, vatPctLabel)}: <b>${money(vatAll)}</b></div>`}
             <div style="font-size:19px;margin-top:6px;">${tDoc('inv_total_due', lang)}: <b>${money(grandAll)}</b></div>
         </div>
 
@@ -710,7 +724,8 @@ async function buildDocumentPdf(docType, snapshot, lang) {
     // Вид документа (30.10.2026): vat_mode 'none' — пекарня не плательщик НДС / заказ до «с даты»: без колонок и строк НДС.
     // Снимки без vat_mode (старые и все документы id1) печатаются как раньше.
     const noVat = snapshot.vat_mode === 'none';
-    const title = isInvoice ? ((!noVat && (snapshot.vat_mode === 'vat' || org.vat_code)) ? tDoc('inv_title_vat_invoice', lang) : tDoc('inv_title_invoice', lang)) : tDoc('inv_title_delivery_note', lang);
+    const noCols = noVat || isSalesTaxOrg(org);   // США/Канада: без колонок налога по строкам, налог одной строкой в итогах
+    const title = isInvoice ? ((!noVat && !isSalesTaxOrg(org) && (snapshot.vat_mode === 'vat' || org.vat_code)) ? tDoc('inv_title_vat_invoice', lang) : tDoc('inv_title_invoice', lang)) : tDoc('inv_title_delivery_note', lang);
     const numberPrefix = isInvoice ? 'INV-' : 'DN-';
     const sym = CURRENCY_SYMBOLS[org.currency_code] || org.currency_code || '€';
     const money = n => moneyWithSym(Number(n).toFixed(2), org.currency_code || 'EUR');
@@ -722,7 +737,7 @@ async function buildDocumentPdf(docType, snapshot, lang) {
         : (org.reg_number ? `${tDoc('inv_reg_number', lang)}: ${org.reg_number}` : '');
     const sellerLines = [
         sellerIdLine,
-        org.vat_code ? `${tDoc('inv_vat_code', lang)}: ${org.vat_code}` : '',
+        org.vat_code ? `${vatCodeLabelDoc(org, lang)}: ${org.vat_code}` : '',
         org.address || '',
         [org.phone, org.email].filter(Boolean).join(' · '),
         org.bank_name ? `${org.bank_name}${org.bank_account ? ' — ' + org.bank_account : ''}` : '',
@@ -735,7 +750,7 @@ async function buildDocumentPdf(docType, snapshot, lang) {
         : (cust && cust.reg_number ? `${tDoc('inv_reg_number', lang)}: ${cust.reg_number}` : '');
     const buyerLines = cust ? [
         buyerIdLine,
-        cust.vat_code ? `${tDoc('inv_vat_code', lang)}: ${cust.vat_code}` : '',
+        cust.vat_code ? `${vatCodeLabelDoc(org, lang)}: ${cust.vat_code}` : '',
         cust.address || '',
         cust.contact || '',
     ].filter(Boolean) : [];
@@ -751,7 +766,7 @@ async function buildDocumentPdf(docType, snapshot, lang) {
         const lineSubtotal = docLines[idx].gross;
         totalQty += Number(item.quantity);
         const base = [item.product, String(item.quantity), unitAbbrevDoc(item.unit, lang), item.price == null ? '—' : money(item.price), money(lineNetAfterDiscount)];
-        return noVat ? base : [...base, money(lineVat), item.vatPct || vatPctLabel, money(lineSubtotal)];
+        return noCols ? base : [...base, money(lineVat), item.vatPct || vatPctLabel, money(lineSubtotal)];
     });
 
     const pdf = await createPdfDoc();
@@ -804,7 +819,7 @@ async function buildDocumentPdf(docType, snapshot, lang) {
     pdf.autoTable({
         startY: Math.max(yAfterSeller, yAfterBuyer) + 6,
         margin: { left: marginX, right: marginX },
-        head: [noVat
+        head: [noCols
             ? [tDoc('inv_col_name', lang), tDoc('inv_col_qty', lang), tDoc('inv_col_unit', lang), tDoc('inv_col_price', lang), tDoc('inv_col_sum', lang)]
             : [tDoc('inv_col_name', lang), tDoc('inv_col_qty', lang), tDoc('inv_col_unit', lang), tDoc('inv_col_price_no_vat', lang), tDoc('inv_col_sum_no_vat', lang), tDoc('inv_col_vat', lang), tDoc('inv_col_vat_pct', lang), tDoc('inv_col_total', lang)]],
         body: bodyRows,
@@ -822,8 +837,8 @@ async function buildDocumentPdf(docType, snapshot, lang) {
     const totalsRight = pageW - marginX;
     pdf.text(`${tDoc('inv_total_qty', lang)}: ${totalQty}`, totalsRight, y, { align: 'right' }); y += 5;
     if (!noVat) {
-        pdf.text(`${tDoc('inv_total_no_vat', lang)}: ${money(afterDiscountAll)}`, totalsRight, y, { align: 'right' }); y += 5;
-        pdf.text(`${tDoc('inv_vat_sum', lang)}: ${money(vatAll)}`, totalsRight, y, { align: 'right' }); y += 7;
+        pdf.text(`${taxTotalLabel(org, 'sub', lang, vatPctLabel)}: ${money(afterDiscountAll)}`, totalsRight, y, { align: 'right' }); y += 5;
+        pdf.text(`${taxTotalLabel(org, 'tax', lang, vatPctLabel)}: ${money(vatAll)}`, totalsRight, y, { align: 'right' }); y += 7;
     } else { y += 2; }
     pdf.setFontSize(13); pdf.setFont('Roboto', 'bold'); pdf.setTextColor(...PDF_COLORS.textDark);
     pdf.text(`${tDoc('inv_total_due', lang)}: ${money(grandAll)}`, totalsRight, y, { align: 'right' });

@@ -2271,4 +2271,11 @@ I18N.uk = {
         vat_rate_protected_ok: 'Змінити',
         vat_rate_protected_owner_only: 'Ставку цієї пекарні може змінити лише власник.',
         vat_rate_protected_log: 'Ставка ПДВ основної пекарні: {old}% → {new}%',
+
+        // v1021: названия налога для США и Канады (t() подставляет при country US/CA; {tax} — название)
+        inv_subtotal: 'Проміжна сума',
+        inv_tax_line_us: 'Податок з продажів',
+        inv_tax_line_ca: 'GST/HST',
+        customers_tax_exempt_label: 'Номер звільнення від податку',
+        company_gst_number_label: 'Номер GST/HST',
 };

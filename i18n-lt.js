@@ -2271,4 +2271,11 @@ I18N.lt = {
         vat_rate_protected_ok: 'Pakeisti',
         vat_rate_protected_owner_only: 'Šios kepyklos tarifą gali pakeisti tik savininkas.',
         vat_rate_protected_log: 'Pagrindinės kepyklos PVM tarifas: {old}% → {new}%',
+
+        // v1021: названия налога для США и Канады (t() подставляет при country US/CA; {tax} — название)
+        inv_subtotal: 'Tarpinė suma',
+        inv_tax_line_us: 'Pardavimo mokestis',
+        inv_tax_line_ca: 'GST/HST',
+        customers_tax_exempt_label: 'Atleidimo nuo mokesčio numeris',
+        company_gst_number_label: 'GST/HST numeris',
 };

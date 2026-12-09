@@ -68,7 +68,10 @@ const COUNTRY_OPTIONS = [
     { code: 'UA', label: 'Украина', labelEn: 'Ukraine', currency: 'UAH', vatRate: 0.20 },
     { code: 'GB', label: 'Великобритания', labelEn: 'United Kingdom', currency: 'GBP', vatRate: 0.20 },
     { code: 'AE', label: 'ОАЭ', labelEn: 'United Arab Emirates', currency: 'AED', vatRate: 0.05 },
-    // США и Канада сознательно пока не добавлены: там не НДС, а другой по механике
+    // США и Канада (v1021): налог с продаж / GST/HST, по умолчанию выключен; ставку вводит пекарь (vatRate 0)
+    { code: 'US', label: 'США', labelEn: 'United States', currency: 'USD', vatRate: 0 },
+    { code: 'CA', label: 'Канада', labelEn: 'Canada', currency: 'CAD', vatRate: 0 },
+    // (прежняя заметка) США и Канада сознательно пока не добавлены: там не НДС, а другой по механике
     // налог (sales tax в США — без единой ставки, по штатам; GST/HST в Канаде —
     // федеральный + провинциальный). Слово "НДС"/"VAT" сейчас зашито ~в 20 местах
     // интерфейса, включая сам счёт-фактуру ("VAT INVOICE" и т.п.) — добавлять эти
@@ -92,12 +95,14 @@ const COUNTRY_OPTIONS = [
 // Возвращает ключи i18n и признак «поле Код НДС скрыто». Значения в БД не затрагиваются.
 function countryReqRules(code, own) {
     const isBY = code === 'BY', isLT = code === 'LT', isRU = code === 'RU', isUA = code === 'UA';
+    const isUS = code === 'US', isCA = code === 'CA';
     return {
         personalKey: isBY ? 'company_unp_label' : isRU ? 'company_inn_label' : isUA ? 'company_ipn_label' : (isLT && own) ? 'company_personal_code_label_lt' : 'company_personal_code_label',
         regKey: isBY ? 'company_unp_label' : isRU ? 'company_ogrn_label' : isUA ? 'company_edrpou_label' : 'company_reg_number_label',
-        vatCompanyKey: isRU ? 'company_inn_kpp_label' : 'company_vat_code_label',
-        vatIndividualKey: isRU ? 'company_ogrnip_label' : 'company_vat_code_label',
-        hideVat: isBY || isUA
+        // США: у пекарни нет номера налога; у клиента — номер освобождения от налога (resale certificate). Канада: GST/HST number.
+        vatCompanyKey: isRU ? 'company_inn_kpp_label' : isUS ? 'customers_tax_exempt_label' : isCA ? 'company_gst_number_label' : 'company_vat_code_label',
+        vatIndividualKey: isRU ? 'company_ogrnip_label' : isUS ? 'customers_tax_exempt_label' : isCA ? 'company_gst_number_label' : 'company_vat_code_label',
+        hideVat: isBY || isUA || (isUS && own)
     };
 }
 
@@ -182,7 +187,8 @@ const COUNTRY_DEFAULT_TIMEZONE = {
     PL: 'Europe/Warsaw', RU: 'Europe/Moscow', BY: 'Europe/Minsk', KZ: 'Asia/Almaty',
     KG: 'Asia/Bishkek', UZ: 'Asia/Tashkent', TJ: 'Asia/Dushanbe', TM: 'Asia/Ashgabat',
     AZ: 'Asia/Baku', AM: 'Asia/Yerevan', GE: 'Asia/Tbilisi', MD: 'Europe/Chisinau',
-    UA: 'Europe/Kyiv', GB: 'Europe/London', AE: 'Asia/Dubai'
+    UA: 'Europe/Kyiv', GB: 'Europe/London', AE: 'Asia/Dubai',
+    US: 'America/Los_Angeles', CA: 'America/Toronto'
 };
 
 function _tzOffsetLabel(tz) {
@@ -253,6 +259,7 @@ async function selectCountry(code) {
     const found = COUNTRY_OPTIONS.find(c => c.code === code);
     _cmpCurrentCountryCode = code;
     currentOrgCountry = code;
+    if (typeof applyI18n === 'function') applyI18n();   // v1021: названия налога по стране
     document.getElementById('cmpCountryLabel').textContent = countryLabel(code);
     document.getElementById('cmpCountryDropdown').classList.add('hidden');
     updateCountrySpecificLabels();

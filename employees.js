@@ -240,6 +240,7 @@ async function loadCurrentOrg() {
         currentOrgOrdersUsed = (data.organizations && data.organizations.orders_created_total) || 0;
         currentOrgCurrency = (data.organizations && data.organizations.currency_code) || 'EUR';
         currentOrgCountry = (data.organizations && data.organizations.country) || null;
+        if (typeof applyI18n === 'function') applyI18n();   // v1021: названия налога по стране (США/Канада)
         currentOrgVatPayer = !!(data.organizations && data.organizations.vat_payer);
         currentOrgVatPayerFrom = (data.organizations && data.organizations.vat_payer_from) || null;
         currentOrgVatRate = (data.organizations && data.organizations.vat_rate != null) ? Number(data.organizations.vat_rate) : 0;

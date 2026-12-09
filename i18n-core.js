@@ -60,7 +60,7 @@ function _loadLangScript(lang) {
     if (_langLoadPromises[lang]) return _langLoadPromises[lang];
     _langLoadPromises[lang] = new Promise((resolve) => {
         const script = document.createElement('script');
-        script.src = `i18n-${lang}.js?v=268`;
+        script.src = `i18n-${lang}.js?v=269`;
         script.onload = () => resolve();
         script.onerror = () => {
             console.error(`Не удалось загрузить язык: ${lang}`);
@@ -84,8 +84,24 @@ if (!currentLang) {
 }
 if (!SUPPORTED_LANGS.includes(currentLang)) currentLang = BASE_LANG;
 
+// v1021: названия налога для США и Канады. В словарях варианты лежат под ключом 'ключ@tax'
+// с подстановками {tax} / {Tax} / {taxG} (род.) / {taxI} (твор.); остальные страны их не видят.
+const TAX_TERMS = {
+    US: { en: { tax: 'sales tax', Tax: 'Sales tax', taxG: 'sales tax', taxI: 'sales tax' },
+          ru: { tax: 'налог с продаж', Tax: 'Налог с продаж', taxG: 'налога с продаж', taxI: 'налогом с продаж' } },
+    CA: { any: { tax: 'GST/HST', Tax: 'GST/HST', taxG: 'GST/HST', taxI: 'GST/HST' } }
+};
+function _taxCountry() {
+    try { return (typeof currentOrgCountry !== 'undefined' && (currentOrgCountry === 'US' || currentOrgCountry === 'CA')) ? currentOrgCountry : null; }
+    catch (e) { return null; }
+}
 function t(key) {
     const dict = I18N[currentLang] || I18N[BASE_LANG] || {};
+    const taxC = _taxCountry();
+    if (taxC && dict[key + '@tax'] !== undefined) {
+        const terms = TAX_TERMS[taxC][currentLang] || TAX_TERMS[taxC].any;
+        if (terms) return dict[key + '@tax'].replace(/\{(tax|Tax|taxG|taxI)\}/g, (m, k) => terms[k]);
+    }
     if (dict[key] !== undefined) return dict[key];
     const base = I18N[BASE_LANG];
     if (base && base[key] !== undefined) return base[key];
@@ -195,9 +211,9 @@ document.addEventListener('DOMContentLoaded', () => {
 // разбора этого <script>, и гарантированно приостанавливает разбор
 // документа до полной загрузки дописанных тегов.
 (function bootLoadLanguages() {
-    let tags = `<script src="i18n-${BASE_LANG}.js?v=268"><\/script>`;
+    let tags = `<script src="i18n-${BASE_LANG}.js?v=269"><\/script>`;
     if (currentLang !== BASE_LANG) {
-        tags += `<script src="i18n-${currentLang}.js?v=268"><\/script>`;
+        tags += `<script src="i18n-${currentLang}.js?v=269"><\/script>`;
     }
     document.write(tags);
 })();

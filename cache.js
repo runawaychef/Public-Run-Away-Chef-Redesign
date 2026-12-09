@@ -127,6 +127,7 @@ function restoreAppFromSnapshot(snapshot) {
     currentOrgOrdersUsed = snapshot.currentOrgOrdersUsed || 0;
     currentOrgCurrency = snapshot.currentOrgCurrency || 'EUR';
     currentOrgCountry = snapshot.currentOrgCountry || null;
+    if (typeof applyI18n === 'function') applyI18n();   // v1021: названия налога по стране
     currentOrgVatPayer = !!snapshot.currentOrgVatPayer;
     currentOrgVatPayerFrom = snapshot.currentOrgVatPayerFrom || null;
     currentOrgVatRate = snapshot.currentOrgVatRate != null ? snapshot.currentOrgVatRate : 0.21;
