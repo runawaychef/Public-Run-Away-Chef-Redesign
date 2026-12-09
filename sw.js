@@ -1,4 +1,4 @@
-const CACHE_NAME = 'runwaychef-public-cache-v1022';
+const CACHE_NAME = 'runwaychef-public-cache-v1023';
 const ASSETS = [
   './index.html',
   './i18n-core.js',
@@ -45,6 +45,7 @@ const ASSETS = [
   './products.js',
   './semifinished.js',
   './ingredients.js',
+  './cups.js',
   './batches.js',
   './inventory.js',
   './billing.js',

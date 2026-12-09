@@ -485,6 +485,7 @@ function fillNewSfRecipeIngredientSelect() {
 }
 
 function renderSemiFinishedRecipe(sf) {
+    if (typeof refreshCupSelects === 'function') refreshCupSelects();   // v1023
     const tbody = document.getElementById('sfRecipeItemsBody');
     tbody.innerHTML = '';
     const list = sf.ingredients || [];
@@ -507,7 +508,7 @@ function renderSemiFinishedRecipe(sf) {
             }
             row.innerHTML = `
                 <td class="p-0.5 table-text">${starBtn} ${escapeHtml(ing ? ing.name : t('sf_ingredient_deleted'))}</td>
-                <td class="p-0.5 table-text text-center">${ri.quantity} ${ing ? unitAbbrev(ing.unit) : ''}</td>
+                <td class="p-0.5 table-text text-center">${recipeQtyHtml(ri, ing)}</td>
                 <td class="p-0.5 table-text text-center font-medium perm-view-costs-base${hasPermission('can_view_costs') ? '' : ' hidden'}">${formatMoney(lineCost)}</td>
                 <td class="p-0.5 text-center menu-lock">
                     ${hasPermission('can_delete') ? svgDelete(`event.stopPropagation();deleteSfRecipeItem(${i})`) : ''}
@@ -534,28 +535,38 @@ async function addIngredientToSfRecipe() {
     const sf = semiFinished.find(s => s.id === currentSemiFinishedId);
     if (!sf) return;
     const inputEl = document.getElementById('newSfRecipeIngredient');
-    const quantity = parseFloat(document.getElementById('newSfRecipeQty').value);
+    let quantity = parseFloat(document.getElementById('newSfRecipeQty').value);
     const ing = ingredientsOnly().find(i => i.name === inputEl.value.trim());
     if (!ing || isNaN(quantity) || quantity <= 0) {
         showInfo(t('sf_choose_ingredient_and_qty')); return;
     }
     const ingredientId = ing.id;
+    // v1023: чашки и ложки (США и Канада)
+    const entryUnit = readCupUnit('newSfRecipeUnit');
+    let entry = {};
+    if (entryUnit) {
+        const conv = convertEntryToQty(ing, quantity, entryUnit);
+        if (conv === null) { showInfo(t('cup_need_amount')); return; }
+        entry = { entry_qty: quantity, entry_unit: entryUnit };
+        quantity = conv;
+    }
 
     showLoading();
     try {
         suppressRealtimeFor3s();
         const { data, error } = await db.from('semi_finished_ingredients').insert({
             org_id: currentOrgId,
-            semi_finished_id: sf.id, ingredient_id: ingredientId, quantity
+            semi_finished_id: sf.id, ingredient_id: ingredientId, quantity, ...entry
         }).select().single();
         if (error) throw error;
         if (!sf.ingredients) sf.ingredients = [];
-        sf.ingredients.push({ id: data.id, ingredient_id: ingredientId, quantity: Number(data.quantity) });
+        sf.ingredients.push({ id: data.id, ingredient_id: ingredientId, quantity: Number(data.quantity), entry_qty: data.entry_qty == null ? null : Number(data.entry_qty), entry_unit: data.entry_unit || null });
         renderSemiFinishedRecipe(sf);
         await resetSfRecipeConfirmed(sf);
         logActivity('semiFinished', `${t('log_added_to_recipe')} «${sf.name}»: «${ing.name}» (${quantity})`);
         inputEl.value = '';
         document.getElementById('newSfRecipeQty').value = '';
+        const nsu = document.getElementById('newSfRecipeUnit'); if (nsu) nsu.value = '';
     } catch (e) { console.error(e); showInfo(t('error_save_check_connection')); }
     finally { hideLoading(); }
 }
@@ -577,7 +588,9 @@ function openEditSfRecipeItemModal(i) {
         if (ing.id === ri.ingredient_id) opt.selected = true;
         sel.appendChild(opt);
     });
-    document.getElementById('editSfRecipeQty').value = ri.quantity;
+    refreshCupSelects();
+    const esu = document.getElementById('editSfRecipeUnit'); if (esu) esu.value = ri.entry_unit || '';
+    document.getElementById('editSfRecipeQty').value = (ri.entry_unit && ri.entry_qty) ? ri.entry_qty : ri.quantity;
     document.getElementById('editSfRecipeItemModal').style.display = 'flex';
 }
 
@@ -586,23 +599,33 @@ async function saveSfRecipeItemEdit() {
     const sf = semiFinished.find(s => s.id === currentSemiFinishedId);
     if (!sf || editSfRecipeItemIdx === null) return;
     const ingredientIdRaw = document.getElementById('editSfRecipeIngredient').value;
-    const quantity = parseFloat(document.getElementById('editSfRecipeQty').value);
+    let quantity = parseFloat(document.getElementById('editSfRecipeQty').value);
     if (!ingredientIdRaw || isNaN(quantity) || quantity <= 0) {
         showInfo(t('common_fill_correctly')); return;
     }
     const ingredientId = Number(ingredientIdRaw);
     const ri = sf.ingredients[editSfRecipeItemIdx];
+    // v1023: чашки и ложки
+    const entryUnit = readCupUnit('editSfRecipeUnit');
+    let entryQty = null;
+    if (entryUnit) {
+        const conv = convertEntryToQty(ingredients.find(i => i.id === ingredientId), quantity, entryUnit);
+        if (conv === null) { showInfo(t('cup_need_amount')); return; }
+        entryQty = quantity;
+        quantity = conv;
+    }
+    const entryFields = entryUnit ? { entry_qty: entryQty, entry_unit: entryUnit } : { entry_qty: null, entry_unit: null };
 
     showLoading();
     try {
         suppressRealtimeFor3s();
         const { error } = await db.from('semi_finished_ingredients').update({
-            ingredient_id: ingredientId, quantity
+            ingredient_id: ingredientId, quantity, ...entryFields
         }).eq('id', ri.id);
         if (error) throw error;
         // v1002: «Сохранить» без изменений подтверждение рецепта не снимает
         const itemChanged = Number(ri.quantity) !== quantity || ri.ingredient_id !== ingredientId;
-        sf.ingredients[editSfRecipeItemIdx] = { id: ri.id, ingredient_id: ingredientId, quantity };
+        sf.ingredients[editSfRecipeItemIdx] = { id: ri.id, ingredient_id: ingredientId, quantity, is_primary: ri.is_primary, ...entryFields };
         renderSemiFinishedRecipe(sf);
         closeModal();
         if (itemChanged) await resetSfRecipeConfirmed(sf);

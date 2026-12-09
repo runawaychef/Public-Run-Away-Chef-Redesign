@@ -119,6 +119,7 @@ function applyCountryUnitUi() {
         order.forEach(v => { const o = opts.find(x => x.value === v); if (o) s.appendChild(o); });
         s.value = cur;
     });
+    _cupUiHook();   // v1023: выбор единицы в рецептах и «1 чашка = …» в сырье
     const pd = document.getElementById('pdUnit');
     if (pd) {
         const has = Array.from(pd.options).find(o => o.value === 'lb');
@@ -130,6 +131,7 @@ function applyCountryUnitUi() {
     }
 }
 // Единица по умолчанию для нового сырья: США — фунт, остальные — грамм
+function _cupUiHook() { if (typeof refreshCupSelects === 'function') refreshCupSelects(); }
 function defaultIngredientUnit() { return (typeof currentOrgCountry !== 'undefined' && currentOrgCountry === 'US') ? 'lb' : 'g'; }
 
 function updateCountrySpecificLabels() {

@@ -405,6 +405,7 @@ async function createDraftIngredientAndOpen() {
     _isNewIngredient = true;
     _ingCopyFrom = null;
     { const sb = document.getElementById('idSaleBox'); if (sb) sb.classList.add('hidden'); }
+    { const cb = document.getElementById('idCupBox'); if (cb) cb.classList.add('hidden'); }
 
     document.getElementById('ingredientsList').classList.add('hidden');
     document.getElementById('ingredientDetail').classList.add('active');
@@ -523,6 +524,7 @@ async function openIngredientDetail(ingId) {
     stockMode = isMaterial(ing) ? 'mat' : 'ing';
     refreshIngredientDelBtn(ing);
     _fillMaterialSaleBox(ing);
+    if (typeof refreshIngCupBox === 'function') refreshIngCupBox();   // v1023: «1 чашка = …» (США и Канада)
 
     document.getElementById('ingredientsList').classList.add('hidden');
     document.getElementById('ingredientDetail').classList.add('active');
@@ -697,10 +699,14 @@ async function saveIngredientHeader() {
     if (!name) return; // Пустое название — не сохраняем (пользователь ещё печатает)
     if (name === ing.name && unit === ing.unit) return; // Ничего не изменилось
     try {
-        const { error } = await db.from('ingredients').update({ name, unit }).eq('id', ing.id);
+        // v1023: «1 чашка = N» хранится в единице сырья; при смене единицы значение теряет смысл — очищаем
+        const clearCup = unit !== ing.unit && ing.cup_amount != null;
+        const { error } = await db.from('ingredients').update(clearCup ? { name, unit, cup_amount: null } : { name, unit }).eq('id', ing.id);
         if (error) throw error;
         ing.name = name;
         ing.unit = unit;
+        if (clearCup) ing.cup_amount = null;
+        if (typeof refreshIngCupBox === 'function') refreshIngCupBox();
         displayIngredients();
         logActivity('ingredient', `${t('log_ingredient_updated')}: «${name}»`);
     } catch(e) { console.error(e); showInfo(t('error_save_generic')); }

@@ -722,6 +722,7 @@ function resolveRecipeIngredientInput(text) {
 }
 
 function renderProductRecipe(prod) {
+    if (typeof refreshCupSelects === 'function') refreshCupSelects();   // v1023
     const tbody = document.getElementById('recipeItemsBody');
     tbody.innerHTML = '';
     const list = prod.ingredients || [];
@@ -752,7 +753,7 @@ function renderProductRecipe(prod) {
             }
             row.innerHTML = `
                 <td class="p-0.5 table-text">${escapeHtml(displayName)}</td>
-                <td class="p-0.5 table-text text-center">${ri.quantity} ${unitLabel}</td>
+                <td class="p-0.5 table-text text-center">${ri.semi_finished_id ? (ri.quantity + ' ' + unitLabel) : recipeQtyHtml(ri, ingredients.find(x => x.id === ri.ingredient_id))}</td>
                 <td class="p-0.5 table-text text-center font-medium perm-view-costs-base${hasPermission('can_view_costs') ? '' : ' hidden'}">${formatMoney(lineCost)}</td>
                 <td class="p-0.5 text-center menu-lock">
                     ${hasPermission('can_delete') ? svgDelete(`event.stopPropagation();deleteRecipeItem(${i})`) : ''}
@@ -777,15 +778,25 @@ async function addIngredientToRecipe() {
     const prod = products.find(p => p.id === currentProductId);
     if (!prod) return;
     const inputEl = document.getElementById('newRecipeIngredient');
-    const quantity = parseFloat(document.getElementById('newRecipeQty').value);
+    let quantity = parseFloat(document.getElementById('newRecipeQty').value);
     const resolved = resolveRecipeIngredientInput(inputEl.value);
     if (!resolved || isNaN(quantity) || quantity <= 0) {
         showInfo(t('prod_choose_ing_sf_and_qty')); return;
     }
     const type = resolved.type, selectedId = resolved.id;
+    // v1023: чашки и ложки (США и Канада): пересчёт в единицу сырья, рядом хранится введённое
+    const entryUnit = readCupUnit('newRecipeUnit');
+    let entry = {};
+    if (entryUnit) {
+        if (type === 'sf') { showInfo(t('cup_only_ingredients')); return; }
+        const conv = convertEntryToQty(ingredients.find(i => i.id === selectedId), quantity, entryUnit);
+        if (conv === null) { showInfo(t('cup_need_amount')); return; }
+        entry = { entry_qty: quantity, entry_unit: entryUnit };
+        quantity = conv;
+    }
     const insertRow = type === 'sf'
         ? { product_id: prod.id, semi_finished_id: selectedId, ingredient_id: null, quantity }
-        : { product_id: prod.id, ingredient_id: selectedId, semi_finished_id: null, quantity };
+        : { product_id: prod.id, ingredient_id: selectedId, semi_finished_id: null, quantity, ...entry };
 
     showLoading();
     try {
@@ -793,7 +804,7 @@ async function addIngredientToRecipe() {
         const { data, error } = await db.from('product_ingredients').insert({ org_id: currentOrgId, ...insertRow }).select().single();
         if (error) throw error;
         if (!prod.ingredients) prod.ingredients = [];
-        prod.ingredients.push({ id: data.id, ingredient_id: data.ingredient_id, semi_finished_id: data.semi_finished_id, quantity: Number(data.quantity) });
+        prod.ingredients.push({ id: data.id, ingredient_id: data.ingredient_id, semi_finished_id: data.semi_finished_id, quantity: Number(data.quantity), entry_qty: data.entry_qty == null ? null : Number(data.entry_qty), entry_unit: data.entry_unit || null });
         renderProductRecipe(prod);
         await resetProductRecipeConfirmed(prod);
         let itemName = '';
@@ -807,6 +818,7 @@ async function addIngredientToRecipe() {
         logActivity('product', `${t('log_added_to_recipe')} «${prod.name}»: «${itemName}» (${quantity})`);
         inputEl.value = '';
         document.getElementById('newRecipeQty').value = '';
+        const nru = document.getElementById('newRecipeUnit'); if (nru) nru.value = '';
     } catch (e) { console.error(e); showInfo(t('error_save_check_connection')); }
     finally { hideLoading(); }
 }
@@ -843,7 +855,9 @@ function openEditRecipeItemModal(i) {
         });
         sel.appendChild(grpSf);
     }
-    document.getElementById('editRecipeQty').value = ri.quantity;
+    refreshCupSelects();
+    const eru = document.getElementById('editRecipeUnit'); if (eru) eru.value = ri.entry_unit || '';
+    document.getElementById('editRecipeQty').value = (ri.entry_unit && ri.entry_qty) ? ri.entry_qty : ri.quantity;
     document.getElementById('editRecipeItemModal').style.display = 'flex';
 }
 
@@ -852,16 +866,27 @@ async function saveRecipeItemEdit() {
     const prod = products.find(p => p.id === currentProductId);
     if (!prod || editRecipeItemIdx === null) return;
     const selectedRaw = document.getElementById('editRecipeIngredient').value;
-    const quantity = parseFloat(document.getElementById('editRecipeQty').value);
+    let quantity = parseFloat(document.getElementById('editRecipeQty').value);
     if (!selectedRaw || isNaN(quantity) || quantity <= 0) {
         showInfo(t('common_fill_correctly')); return;
     }
     const [type, idStr] = selectedRaw.split('-');
     const selectedId = Number(idStr);
     const ri = prod.ingredients[editRecipeItemIdx];
+    // v1023: чашки и ложки
+    const entryUnit = readCupUnit('editRecipeUnit');
+    let entryQty = null;
+    if (entryUnit) {
+        if (type === 'sf') { showInfo(t('cup_only_ingredients')); return; }
+        const conv = convertEntryToQty(ingredients.find(i => i.id === selectedId), quantity, entryUnit);
+        if (conv === null) { showInfo(t('cup_need_amount')); return; }
+        entryQty = quantity;
+        quantity = conv;
+    }
+    const entryFields = entryUnit ? { entry_qty: entryQty, entry_unit: entryUnit } : { entry_qty: null, entry_unit: null };
     const updateRow = type === 'sf'
-        ? { ingredient_id: null, semi_finished_id: selectedId, quantity }
-        : { ingredient_id: selectedId, semi_finished_id: null, quantity };
+        ? { ingredient_id: null, semi_finished_id: selectedId, quantity, ...entryFields }
+        : { ingredient_id: selectedId, semi_finished_id: null, quantity, ...entryFields };
 
     showLoading();
     try {
@@ -876,7 +901,7 @@ async function saveRecipeItemEdit() {
             id: ri.id,
             ingredient_id: type === 'sf' ? null : selectedId,
             semi_finished_id: type === 'sf' ? selectedId : null,
-            quantity
+            quantity, ...entryFields
         };
         renderProductRecipe(prod);
         closeModal();
