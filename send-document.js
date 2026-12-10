@@ -363,7 +363,8 @@ async function openDocFromOrderSummary(kind) {
             snapshot = data && data[field];
         }
         if (!snapshot) throw new Error(t('inv_unknown_error'));
-        _docPreview = { docType, snapshot, lang: docLangFixed() || currentLang, readOnly: true, persisted: true,
+        const viewLang = await snapshotViewLangLoaded(snapshot);   // v1034: на языке выставления
+        _docPreview = { docType, snapshot, lang: viewLang, readOnly: true, persisted: true,
             orderId: order.id, consolidatedId, fromOrderSummary: true };
         _setPreviewReadOnlyUi(true, false);
         renderDocumentPreviewThumbnail();
@@ -1050,7 +1051,10 @@ function _renderSendSheet() {
 
     let howBlock = '';
     if (isNone) {
-        howBlock = `<div style="font-size:12px; color:#888; margin:0 0 14px;">${escapeHtml(t('send_none_hint'))}</div>`;
+        // v1034: и при «только выставить» — выбор языка документа
+        const noneLang = _renderSendEmailLangSwitch();
+        howBlock = `<div style="font-size:12px; color:#888; margin:0 0 ${noneLang ? '10px' : '14px'};">${escapeHtml(t('send_none_hint'))}</div>`
+            + (noneLang ? `<p style="font-size:11px; color:#9a9488; margin:0 0 6px;">${t('send_doc_lang_label')}</p><div style="margin-bottom:4px;">${noneLang}</div>` : '');
     } else if (isEmail) {
         const recipient = hasEmail
             ? `<div class="send-recipient-row" style="margin-bottom:12px;">
@@ -1417,7 +1421,7 @@ async function _sendPrepareDocs(order, types, lang, noPdf) {
         if (cons) {
             if (!st.consExisting) {
                 // Выставляем сводный счёт один раз; при повторной попытке (ошибка отправки) берём уже созданный
-                const r = await freezeConsolidatedInvoice(st.consSel, st.custId, st.dates.invoice);
+                const r = await freezeConsolidatedInvoice(st.consSel, st.custId, Object.assign({}, st.dates.invoice || {}, { lang }));   // v1034: + язык
                 st.consExisting = { id: r.id, number: _formatDocNumber('invoice', r.snapshot.number), snapshot: r.snapshot,
                     issueDate: r.snapshot.issueDate, dueDate: r.snapshot.dueDate, memberIds: [...st.consSel], changed: false,
                     oldTotal: r.snapshot.consolidated.totals.grand, curTotal: r.snapshot.consolidated.totals.grand };
@@ -1426,7 +1430,7 @@ async function _sendPrepareDocs(order, types, lang, noPdf) {
                 if (!st.consExisting.curMemberIds.length) throw new Error(t('send_cons_empty'));
                 const c = st.consExisting;
                 const r = await freezeConsolidatedInvoice(c.curMemberIds, st.custId, {
-                    existing: { id: c.id, number: c.rawNumber || c.snapshot.number, issueDate: c.issueDate, dueDate: c.dueDate } });
+                    existing: { id: c.id, number: c.rawNumber || c.snapshot.number, issueDate: c.issueDate, dueDate: c.dueDate }, lang });
                 c.snapshot = r.snapshot; c.memberIds = [...c.curMemberIds];
                 c.oldTotal = r.snapshot.consolidated.totals.grand; c.curTotal = c.oldTotal;
                 c.changed = false;
@@ -1438,7 +1442,7 @@ async function _sendPrepareDocs(order, types, lang, noPdf) {
         } else if (info && info.issued && !info.changed) {
             snap = await _loadStoredSnapshot(order, dt);   // v943: заказ не менялся — отправляем сохранённый документ без пересборки
         } else {
-            snap = await _reserveDocSnapshot(order, dt, st.dates[dt]);
+            snap = await _reserveDocSnapshot(order, dt, Object.assign({}, st.dates[dt] || {}, { lang }));   // v1034: + язык
         }
         const num = _formatDocNumber(dt, snap.number);
         const pdf = noPdf ? null : await buildDocumentPdf(dt, snap, lang);

@@ -3971,7 +3971,8 @@ async function openCancelledDoc(orderId, docType) {
         const snapshot = data && data[field];
         if (!snapshot) throw new Error(t('inv_unknown_error'));
         // fromOrderSummary: «Закрыть» просто убирает просмотр, страница заказа остаётся
-        _docPreview = { docType, snapshot, lang: currentLang, readOnly: true, persisted: true, orderId, consolidatedId: null, fromOrderSummary: true };
+        const viewLang = await snapshotViewLangLoaded(snapshot);   // v1034
+        _docPreview = { docType, snapshot, lang: viewLang, readOnly: true, persisted: true, orderId, consolidatedId: null, fromOrderSummary: true };
         _setPreviewReadOnlyUi(true, false);
         renderDocumentPreviewThumbnail();
         document.getElementById('orderDocumentModal').style.display = 'flex';

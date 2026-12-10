@@ -506,7 +506,8 @@ async function openRegistryDoc(key, fromDocs2) {
         }
         if (!snapshot) throw new Error(t('inv_unknown_error'));
         _docsOpenEntry = d;
-        _docPreview = { docType: d.docType, snapshot, lang: currentLang, readOnly: true, persisted: true,
+        const viewLang = await snapshotViewLangLoaded(snapshot);   // v1034: на языке выставления
+        _docPreview = { docType: d.docType, snapshot, lang: viewLang, readOnly: true, persisted: true,
             orderId: d.orderId || d.liveMemberId || null, consolidatedId, fromRegistry: true };
         if (typeof _setPreviewReadOnlyUi === 'function') _setPreviewReadOnlyUi(true, false);
         renderDocumentPreviewThumbnail();

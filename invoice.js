@@ -63,6 +63,18 @@ function snapshotField(docType) {
 // v1022: США и Канада — документы и письма клиенту только на английском (интерфейс может быть на русском).
 // Возвращает язык, заданный страной ('en'), иначе null (язык выбирается как раньше).
 // v1028: язык — из карточки страны (countries.js, поле docLang).
+// v1034: язык просмотра выставленного документа — записанный при выставлении; у старых — как раньше
+function snapshotViewLang(snapshot) {
+    const l = snapshot && snapshot.docLang;
+    if (docLangFixed()) return docLangFixed();
+    if (l && (typeof AVAILABLE_LANGS === 'undefined' || AVAILABLE_LANGS.includes(l))) return l;
+    return currentLang;
+}
+async function snapshotViewLangLoaded(snapshot) {
+    const l = snapshotViewLang(snapshot);
+    if (l !== currentLang && typeof ensureLangLoaded === 'function') { try { await ensureLangLoaded(l); } catch (e) { return currentLang; } }
+    return l;
+}
 function docLangFixed() { return (orgCountryCard() || {}).docLang || null; }
 
 // Переключает язык ТЕКУЩЕГО открытого документа независимо от языка
@@ -358,6 +370,7 @@ async function freezeDocumentSnapshot(order, docType, existing, opts) {
         issueDate,
         dueDate,
         customerNameFallback: order.customer || '—',
+        ...(opts && opts.lang ? { docLang: opts.lang } : {}),   // v1034: язык, на котором документ выставлен
         orderDate: order.date || null,   // v943: дата заказа на момент выставления (для сравнения «заказ изменён»)
         order: {
             // v1033: у строки со своей ставкой (этап 2 налога) в снимок пишется и ставка строки
@@ -866,6 +879,16 @@ async function buildDocumentPdf(docType, snapshot, lang) {
     pdf.setTextColor(...PDF_COLORS.textDark);
 
     // ---- Таблица позиций ----
+    // v1034: числовые колонки не переносятся (раньше «11.76 €» ломалось на «11.76» и «€» при длинных названиях):
+    // минимальная ширина каждой числовой колонки — по самому широкому значению в ней; переносится только название.
+    pdf.setFont('Roboto', 'normal'); pdf.setFontSize(9);
+    const _numColMin = {};
+    bodyRows.forEach(row => row.forEach((cell, ci) => {
+        if (ci === 0) return;
+        const w = pdf.getTextWidth(String(cell == null ? '' : cell)) + 2 * 2.2 + 0.6;
+        if (!_numColMin[ci] || w > _numColMin[ci]) _numColMin[ci] = w;
+    }));
+    const _colStyle = (ci, halign) => Object.assign({ halign }, _numColMin[ci] ? { minCellWidth: _numColMin[ci] } : {});
     pdf.autoTable({
         startY: Math.max(yAfterSeller, yAfterBuyer) + 6,
         margin: { left: marginX, right: marginX },
@@ -875,8 +898,8 @@ async function buildDocumentPdf(docType, snapshot, lang) {
         body: bodyRows,
         headStyles: { ...PDF_TABLE_HEAD_STYLE, fontSize: 9 },
         columnStyles: {
-            1: { halign: 'center' }, 2: { halign: 'center' }, 3: { halign: 'right' }, 4: { halign: 'right' },
-            5: { halign: 'right' }, 6: { halign: 'center' }, 7: { halign: 'right' },
+            1: _colStyle(1, 'center'), 2: _colStyle(2, 'center'), 3: _colStyle(3, 'right'), 4: _colStyle(4, 'right'),
+            5: _colStyle(5, 'right'), 6: _colStyle(6, 'center'), 7: _colStyle(7, 'right'),
         },
         styles: { fontSize: 9, cellPadding: 2.2, font: 'Roboto' },
     });
@@ -1102,6 +1125,7 @@ async function freezeConsolidatedInvoice(orderIds, custId, opts) {
     const snapshot = {
         builtAt: new Date().toISOString(),   // v992
         number, issueDate, dueDate, calc: 2, vat_rate: rate,
+        ...(opts && opts.lang ? { docLang: opts.lang } : {}),   // v1034: язык выставления
         ...(prevSnap && prevSnap.mode ? { vat_mode: prevSnap.mode }
             : (currentOrgProtected ? {} : { vat_mode: list.every(o => consOrderCalc(o, lockedRate).exempt) ? 'none' : 'vat' })),   // v1033: «без налога» — только если без налога все заказы
         customerNameFallback: (list[0] && list[0].customer) || '—',
