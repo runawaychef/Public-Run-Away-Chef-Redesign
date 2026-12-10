@@ -2354,4 +2354,6 @@ I18N.en = {
         vat_kind_expired: 'expired, counted as {p} %',
         // v1031 (Программа-23): ставка строки заказа
         log_line_vat_changed: 'Line tax rate in order {num}: “{name}” {old} → {new}',
+        // v1033 (Программа-23): документы со ставками строк
+        inv_taxable_legend: 'T — taxable item',
 };

@@ -21,7 +21,8 @@ function _payOrderSnap(order) {
     if (!order) return null;
     try {
         return {
-            items: orderBillItems(order).map(it => ({ product: it.product, quantity: it.quantity, price: it.price })),
+            // v1033: строка со своей ставкой (этап 2 налога) — со ставкой строки
+            items: orderBillItems(order).map(it => Object.assign({ product: it.product, quantity: it.quantity, price: it.price }, lineOwnVatRate(it) !== null ? { vat_rate: lineOwnVatRate(it) } : {})),
             discount: order.discount || 0,
             vat_exempt: orderVatExempt(order),
             vat_rate: orderVatRate(order),

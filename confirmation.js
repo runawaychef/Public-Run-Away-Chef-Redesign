@@ -74,13 +74,17 @@ function _confData() {
     // v940: сумма строки = количество × цена (до скидки и НДС) — читатель может проверить умножением;
     // скидка, «Итого без НДС» и НДС показываются отдельными строками ниже (как в карточке заказа).
     // Те же центы, что в calcTotals (money.js): сумма строк ровно равна tot.subtotal.
-    const items = srcItems.map(it => ({
-        product: it.product, quantity: it.quantity, price: it.price,
+    // v1033 (этап 2 налога): у строк могут быть разные ставки — тогда итоги по каждой ставке и ставка у строки
+    const vatApplies = !vatExempt && (vatRate > 0 || (tot.byRate || []).some(g => g.rate > 0));
+    const multi = vatApplies && (tot.byRate || []).length > 1;
+    const salesTax = typeof isSalesTaxCountry === 'function' && isSalesTaxCountry(st.org && st.org.country ? st.org.country : orgCountryCode());
+    const items = srcItems.map((it, i) => ({
+        product: (it.product || '') + (multi ? (salesTax ? ((Number(tot.lines[i] && tot.lines[i].rate) > 0) ? ' T' : '') : ` (${docPctLabel(tot.lines[i] && tot.lines[i].rate)})`) : ''),
+        quantity: it.quantity, price: it.price,
         sum: _roundCents(Math.max(0, (Number(it.quantity) || 0) * (Number(it.price) || 0)) * 100) / 100,
     }));
-    const vatApplies = !vatExempt && vatRate > 0;
     return {
-        vatApplies, vatPct: Math.round(vatRate * 10000) / 100, discountPct, snapUsed: !!snap,
+        vatApplies, multi, salesTax, vatPct: multi ? 0 : Math.round(((tot.byRate && tot.byRate.length === 1 && !vatExempt) ? tot.byRate[0].rate : vatRate) * 10000) / 100, discountPct, snapUsed: !!snap,
         order, cust, items, tot, paid, due,
         num: _confOrderNum(order),
         date: (snap && snap.date) || order.date || order.order_date || '',
@@ -112,7 +116,21 @@ function _confSummaryRows(d, L, money) {
         const pct = d.discountPct || 0;
         rows.push({ label: tDoc('conf_discount', L) + (pct > 0 ? ` (${String(Math.round(pct * 100) / 100)}%)` : ''), value: '−' + money(d.tot.discount) });
     }
-    if (d.vatApplies) {
+    if (d.vatApplies && d.multi) {
+        // v1033: несколько ставок
+        if (d.salesTax) {
+            rows.push({ label: tDoc('inv_subtotal', L), value: money(d.tot.net) });
+            const taxKey = (typeof countryTaxKind === 'function' && countryTaxKind(d.org && d.org.country ? d.org.country : orgCountryCode()) === 'gst') ? 'inv_tax_line_ca' : 'inv_tax_line_us';
+            d.tot.byRate.filter(g => g.rate > 0).forEach(g => rows.push({ label: `${tDoc(taxKey, L)} (${docPctLabel(g.rate)})`, value: money(g.vat) }));
+        } else {
+            d.tot.byRate.forEach(g => {
+                rows.push({ label: `${tDoc('inv_total_no_vat', L)} (${docPctLabel(g.rate)})`, value: money(g.net) });
+                rows.push({ label: `${tDoc('inv_vat_sum', L)} (${docPctLabel(g.rate)})`, value: money(g.vat) });
+            });
+            rows.push({ label: tDoc('inv_total_no_vat', L), value: money(d.tot.net) });
+            rows.push({ label: tDoc('inv_vat_sum', L), value: money(d.tot.vat) });
+        }
+    } else if (d.vatApplies) {
         rows.push({ label: tDoc('inv_total_no_vat', L), value: money(d.tot.net) });
         rows.push({ label: tDoc('inv_vat_sum', L) + (d.vatPct > 0 ? ` (${String(d.vatPct)}%)` : ''), value: money(d.tot.vat) });
     }

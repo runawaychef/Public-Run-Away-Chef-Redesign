@@ -2322,4 +2322,6 @@ I18N.lt = {
         vat_kind_expired: 'galiojimas baigėsi, skaičiuojama {p} %',
         // v1031 (Программа-23): ставка строки заказа
         log_line_vat_changed: 'Eilutės mokesčio tarifas užsakyme {num}: „{name}“ {old} → {new}',
+        // v1033 (Программа-23): документы со ставками строк
+        inv_taxable_legend: 'T – apmokestinama prekė',
 };
