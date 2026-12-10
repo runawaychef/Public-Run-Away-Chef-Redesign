@@ -263,7 +263,7 @@ async function selectCountry(code) {
 
     _cmpCurrentCurrencyCode = found.currency;
     document.getElementById('cmpCurrencyLabel').textContent = currencyLabel(found.currency);
-    document.getElementById('cmpVatRate').value = (found.vatRate * 100).toString();
+    document.getElementById('cmpVatRate').value = String(Math.round(found.vatRate * 10000) / 100);   // v1032: без хвоста 7.000000000000001
 
     showLoading(t('common_saving'));
     try {
@@ -376,7 +376,7 @@ function saveVatRatePercent(percentStr) {
         return;
     }
     if (currentOrgProtected) { setProtectedVatRate(pct); return; }
-    saveCompanyInfo('vat_rate', pct / 100);
+    saveCompanyInfo('vat_rate', Math.round(pct * 100) / 10000);   // v1032: доля с точностью до 4 знаков, как у id1
 }
 
 // ==================== СТАВКА НДС ОСНОВНОЙ ПЕКАРНИ (этап 7, v1012) ====================
@@ -482,7 +482,7 @@ async function openCompanyInfoModal() {
         currentOrgVatPayerFrom = data.vat_payer_from || null;
         currentOrgInvoicingFrom = data.invoicing_from || null;
         calSetFieldValue('cmpVatPayerFrom', 'cmpVatPayerFromLabel', data.vat_payer_from || '');
-        document.getElementById('cmpVatRate').value = data.vat_rate != null ? (Number(data.vat_rate) * 100).toString() : '0';
+        document.getElementById('cmpVatRate').value = data.vat_rate != null ? String(Math.round(Number(data.vat_rate) * 10000) / 100) : '0';   // v1032
         document.getElementById('cmpPhone').value        = data.phone || '';
         document.getElementById('cmpEmail').value        = data.email || '';
         document.getElementById('cmpAddress').value      = data.address || '';
