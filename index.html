@@ -2925,7 +2925,7 @@ function hideSplashScreen() {
                     </div>
                     <!-- v1030: ставка налога изделия — только при галке налога и выборе ставок в стране -->
                     <div id="pdVatKindBox" class="hidden mb-2">
-                        <label class="table-text text-gray-500" data-i18n="vat_kind_field">Ставка</label>
+                        <label class="table-text text-gray-500" data-i18n="vat_kind_field">Ставка налога</label>
                         <select id="pdVatKind" onchange="savePdVatKind()" class="border p-0.5 rounded-xl w-full table-text"></select>
                     </div>
                     <button id="pdSaveNewBtn" onclick="saveNewProduct()" class="hidden pill-btn w-full justify-center mt-2" data-i18n="common_save">Сохранить</button>
@@ -3064,7 +3064,7 @@ function hideSplashScreen() {
                         <input id="idSalePrice" type="number" autocomplete="off" inputmode="decimal" step="0.01" min="0" placeholder="0" onchange="saveMaterialSalePrice()" class="border p-0.5 rounded-xl w-full table-text">
                         <!-- v1030: ставка налога при продаже упаковки -->
                         <div id="idVatKindBox" class="hidden mt-2">
-                            <label class="itm-lbl" data-i18n="vat_kind_field">Ставка</label>
+                            <label class="itm-lbl" data-i18n="vat_kind_field">Ставка налога</label>
                             <select id="idVatKind" onchange="saveMaterialVatKind()" class="border p-0.5 rounded-xl w-full table-text"></select>
                         </div>
                         <div class="text-[11px] text-gray-400 mt-1" data-i18n="mat_sale_hint">Подставляется в заказ при добавлении упаковки; в заказе её можно изменить. 0 — упаковка списывается, но клиенту не выставляется.</div>
@@ -4031,6 +4031,15 @@ function hideSplashScreen() {
 
         <!-- Редактировать клиента -->
         <!-- Редактировать позицию заказа -->
+        <!-- v1031: ставка налога строки заказа -->
+        <div id="lineVatModal" class="modal">
+            <div class="modal-content">
+                <h2 class="text-sm font-semibold mb-1 text-gray-800" data-i18n="vat_kind_field">Ставка налога</h2>
+                <div id="lineVatModalName" class="text-xs text-gray-500 mb-2"></div>
+                <div id="lineVatModalList"></div>
+                <button type="button" onclick="closeModal()" class="pill-btn-secondary w-full justify-center mt-2" data-i18n="common_cancel">Отмена</button>
+            </div>
+        </div>
         <div id="editItemModal" class="modal">
             <div class="modal-content">
                 <h2 class="text-sm font-semibold mb-2 text-gray-800">Редактировать позицию</h2>
@@ -5547,14 +5556,14 @@ function hideSplashScreen() {
 </div><!-- container -->
 
 <script src="dates.js?v=10"></script>
-    <script src="money.js?v=19"></script>
+    <script src="money.js?v=20"></script>
     <script src="countries.js?v=3"></script>
-    <script src="i18n-core.js?v=275"></script>
+    <script src="i18n-core.js?v=276"></script>
     <script src="supabaseClient.js?v=7"></script>
     <script src="cache.js?v=27"></script>
     <script src="auth.js?v=36"></script>
     <script src="employees.js?v=93"></script>
-    <script src="company.js?v=39"></script>
+    <script src="company.js?v=40"></script>
     <script src="inventory.js?v=99"></script>
     <script src="billing.js?v=29"></script>
     <script src="push.js?v=13"></script>
@@ -5565,7 +5574,7 @@ function hideSplashScreen() {
 <script src="products.js?v=79"></script>
 <script src="customers.js?v=97"></script>
 <script src="calendar.js?v=17"></script>
-<script src="orders.js?v=211"></script>
+<script src="orders.js?v=212"></script>
 <script src="dashboard.js?v=32"></script>
 <script src="invoice.js?v=65"></script>
 <script src="send-document.js?v=55"></script>
@@ -5674,14 +5683,14 @@ async function loadAllData(silent) {
             // invoice_snapshot / delivery_note_snapshot сюда НЕ входят: это копии документов с логотипом
             // (у большой пекарни ~15 МБ), в списке они не нужны — документы читают свой снимок из базы сами.
             fetchAllRows(() => db.from('orders').select('id, customer_id, order_date, status, discount, vat_exempt, vat_rate, employee_id, notes, order_number, due_date, inventory_pending, is_confirmed, is_demo, created_by, inv_no, dn_no, invoice_sent_at, invoice_sent_via, delivery_note_sent_at, delivery_note_sent_via, invoice_sent_message_id, delivery_note_sent_message_id, invoice_delivery_status, delivery_note_delivery_status, consolidated_invoice_id, inv_due_date, cons_excluded, cancelled_at, cancelled_by, cancel_retained').eq('org_id', currentOrgId).is('deleted_at', null).order('id')),
-            fetchAllRows(() => db.from('order_items').select('id, order_id, product_id, quantity, price, item_cost').eq('org_id', currentOrgId).order('id')),
+            fetchAllRows(() => db.from('order_items').select('id, order_id, product_id, quantity, price, item_cost, vat_kind, vat_rate').eq('org_id', currentOrgId).order('id')),
             db.from('employees').select('id, name').eq('org_id', currentOrgId).order('name').limit(1000),
             fetchAllRows(() => db.from('ingredients').select('id, name, package_price, package_size, unit, shelf_life_days, kind, sale_price, archived_at, is_rare, cup_amount, vat_kind').eq('org_id', currentOrgId).order('name').order('id')),
             fetchAllRows(() => db.from('product_ingredients').select('id, product_id, ingredient_id, semi_finished_id, quantity, entry_qty, entry_unit').eq('org_id', currentOrgId).order('id')),
             fetchAllRows(() => db.from('semi_finished').select('id, name, batch_size, unit, cost_items, recipe_confirmed, track_stock, shelf_life_days, archived_at, is_rare').eq('org_id', currentOrgId).order('name').order('id')),
             fetchAllRows(() => db.from('semi_finished_ingredients').select('id, semi_finished_id, ingredient_id, quantity, is_primary, entry_qty, entry_unit').eq('org_id', currentOrgId).order('id')),
             fetchAllRows(() => db.from('order_payments').select('order_id, amount, bank_transaction_id, kind').eq('org_id', currentOrgId).order('id')),
-            fetchAllRows(() => db.from('order_materials').select('id, order_id, ingredient_id, quantity, cost, price').eq('org_id', currentOrgId).order('id'))
+            fetchAllRows(() => db.from('order_materials').select('id, order_id, ingredient_id, quantity, cost, price, vat_kind, vat_rate').eq('org_id', currentOrgId).order('id'))
         ]);
         if (pRes.error) throw pRes.error;
         if (cRes.error) throw cRes.error;
@@ -5775,13 +5784,14 @@ async function loadAllData(silent) {
                 product: prod ? prod.name : '(удалённое изделие)',
                 quantity: Number(it.quantity),
                 price: Number(it.price),
-                item_cost: it.item_cost != null ? Number(it.item_cost) : null
+                item_cost: it.item_cost != null ? Number(it.item_cost) : null,
+                vat_kind: it.vat_kind || null, vat_rate: it.vat_rate != null ? Number(it.vat_rate) : null   // v1031: ставка строки
             });
         });
         if (omRes && omRes.error) console.error('order_materials:', omRes.error);
         const matsByOrder = {};
         ((omRes && omRes.data) || []).forEach(m => {
-            (matsByOrder[m.order_id] || (matsByOrder[m.order_id] = [])).push({ id: m.id, ingredient_id: m.ingredient_id, quantity: Number(m.quantity), cost: Number(m.cost || 0), price: m.price != null ? Number(m.price) : null });
+            (matsByOrder[m.order_id] || (matsByOrder[m.order_id] = [])).push({ id: m.id, ingredient_id: m.ingredient_id, quantity: Number(m.quantity), cost: Number(m.cost || 0), price: m.price != null ? Number(m.price) : null, vat_kind: m.vat_kind || null, vat_rate: m.vat_rate != null ? Number(m.vat_rate) : null });
         });
 
         const _ordersBeforeReplace = orders;

@@ -63,9 +63,20 @@ function _allocateCents(total, weights) {
     return parts;
 }
 
-// Главная функция. items: [{quantity, price}], discountPct: число (проценты),
-// vatExempt: bool, vatRate: доля (0.21). Возвращает суммы в валюте (не в центах):
-// { lines: [{net, vat, gross}], subtotal, discount, net, vat, grand }
+// v1031: ставка строки (доля) или null — строка без своей ставки (старая или страна с одной ставкой),
+// считается по ставке заказа
+function lineOwnVatRate(it) {
+    const v = it ? it.vat_rate : null;
+    return (v === null || v === undefined || v === '') ? null : (Number(v) || 0);
+}
+
+// Главная функция. items: [{quantity, price, vat_rate?}], discountPct: число (проценты),
+// vatExempt: bool, vatRate: доля (0.21) — ставка заказа. Возвращает суммы в валюте (не в центах):
+// { lines: [{net, vat, gross, rate}], subtotal, discount, net, vat, grand, byRate: [{rate, net, vat}] }
+// v1031 (этап 2 налога): у строки может быть своя ставка (vat_rate). Если у всех строк одна ставка —
+// расчёт прежний (НДС с суммы после скидки одним округлением). Если ставок несколько — НДС считается
+// по каждой ставке отдельно (сумма строк этой ставки после скидки × ставка, одно округление на ставку).
+// Скидка % делится между строками как раньше — то есть ко всем ставкам одинаково.
 function calcTotals(items, discountPct, vatExempt, vatRate) {
     const list = items || [];
     const lineC = list.map(it => _roundCents(Math.max(0, (Number(it.quantity) || 0) * (Number(it.price) || 0)) * 100));
@@ -76,15 +87,43 @@ function calcTotals(items, discountPct, vatExempt, vatRate) {
     const discShares = _allocateCents(discountC, lineC);
     const lineNetC = lineC.map((v, i) => v - discShares[i]);
     const rate = Number(vatRate) || 0;
-    const vatC = vatExempt ? 0 : _roundCents(netC * rate);
-    const lineVatC = _allocateCents(vatC, lineNetC);
+    const lineRate = list.map(it => { const r = lineOwnVatRate(it); return r === null ? rate : r; });
+    const rKey = r => Math.round((Number(r) || 0) * 1000000);
+    const keys = [...new Set(lineRate.map(rKey))];
+    let vatC, lineVatC, byRate;
+    if (vatExempt) {
+        vatC = 0;
+        lineVatC = lineNetC.map(() => 0);
+        byRate = [{ rate: 0, net: netC / 100, vat: 0 }];
+    } else if (keys.length <= 1) {
+        // Одна ставка (как было до v1031)
+        const r = list.length ? lineRate[0] : rate;
+        vatC = _roundCents(netC * r);
+        lineVatC = _allocateCents(vatC, lineNetC);
+        byRate = [{ rate: r, net: netC / 100, vat: vatC / 100 }];
+    } else {
+        // Несколько ставок: по каждой ставке отдельно
+        lineVatC = lineNetC.map(() => 0);
+        vatC = 0;
+        byRate = keys.sort((a, b) => a - b).map(k => {
+            const idx = lineRate.map((r, i) => rKey(r) === k ? i : -1).filter(i => i >= 0);
+            const r = lineRate[idx[0]];
+            const gNet = idx.reduce((s, i) => s + lineNetC[i], 0);
+            const gVat = _roundCents(gNet * r);
+            const parts = _allocateCents(gVat, idx.map(i => lineNetC[i]));
+            idx.forEach((i, j) => { lineVatC[i] = parts[j]; });
+            vatC += gVat;
+            return { rate: r, net: gNet / 100, vat: gVat / 100 };
+        });
+    }
     return {
-        lines: lineNetC.map((n, i) => ({ net: n / 100, vat: lineVatC[i] / 100, gross: (n + lineVatC[i]) / 100 })),
+        lines: lineNetC.map((n, i) => ({ net: n / 100, vat: lineVatC[i] / 100, gross: (n + lineVatC[i]) / 100, rate: vatExempt ? 0 : lineRate[i] })),
         subtotal: subtotalC / 100,
         discount: discountC / 100,
         net: netC / 100,
         vat: vatC / 100,
-        grand: (netC + vatC) / 100
+        grand: (netC + vatC) / 100,
+        byRate
     };
 }
 
@@ -104,10 +143,21 @@ function orderVatRate(order) {
 
 // «Без НДС» у заказа. Защищённая пекарня (id1) — флаг заказа order.vat_exempt. Остальные: если ставка записана
 // в заказе, решает только она (0% — без НДС); если не записана — по настройкам (плательщик и «с даты»).
+// v1031: у заказа со ставками по строкам налог есть, если хоть одна строка с ненулевой ставкой
+// (Великобритания: основная 0 %, но «Стандартная 20 %»).
+function orderLinesTaxed(order) {
+    return orderBillItems(order).some(it => (lineOwnVatRate(it) || 0) > 0);
+}
+// Все ставки заказа (по строкам; строка без своей ставки — ставка заказа). Без строк — ставка заказа.
+function orderEffectiveRates(order) {
+    const base = orderVatRate(order);
+    const list = orderBillItems(order).map(it => { const r = lineOwnVatRate(it); return r === null ? base : r; });
+    return list.length ? [...new Set(list.map(r => Math.round(r * 1000000) / 1000000))] : [base];
+}
 function orderVatExempt(order) {
     if (typeof currentOrgProtected !== 'undefined' && currentOrgProtected) return !!(order && order.vat_exempt);
     const own = orderOwnVatRate(order);
-    if (own !== null) return !(own > 0);
+    if (own !== null) return !(own > 0) && !orderLinesTaxed(order);
     if (typeof currentOrgVatPayer === 'undefined' || !currentOrgVatPayer) return true;
     const from = typeof currentOrgVatPayerFrom !== 'undefined' ? currentOrgVatPayerFrom : null;
     const d = order && (order.date || order.order_date);
@@ -123,7 +173,7 @@ function vatWordLabel(target) {
     if (target) {
         const list = Array.isArray(target) ? target : [target];
         const taxed = list.filter(o => !orderVatExempt(o));
-        const rates = [...new Set((taxed.length ? taxed : list).map(o => Math.round(orderVatRate(o) * 10000)))];
+        const rates = [...new Set((taxed.length ? taxed : list).flatMap(o => orderEffectiveRates(o)).map(r => Math.round(r * 10000)))];   // v1031: ставки строк
         if (rates.length > 1) return word;
         if (rates.length === 1) rate = rates[0] / 10000;
     }
@@ -134,7 +184,7 @@ function vatWordLabel(target) {
 
 // Показывать ли строку НДС у этого заказа. id1 — по ставке заказа (и при галке «Без НДС» строка с нулём, как раньше).
 function orderShowsVat(order) {
-    if (!(orderVatRate(order) > 0)) return false;
+    if (!(orderVatRate(order) > 0) && !orderLinesTaxed(order)) return false;   // v1031: или строка со ставкой > 0
     if (typeof currentOrgProtected !== 'undefined' && currentOrgProtected) return true;
     return !orderVatExempt(order);
 }
@@ -151,6 +201,31 @@ function vatRateBySettings(order, org) {
     return rate;
 }
 
+// ==================== СТАВКА СТРОКИ ЗАКАЗА (v1031, этап 2 налога) ====================
+// Строка (изделие или упаковка с ценой) хранит вид ставки (vat_kind) и число (vat_rate). Число — по дате заказа:
+// до «Плательщик с даты» и без галки — 0; иначе ставка вида из карточки страны (countries.js), «Основная» —
+// ставка заказа (а если её нет — из настроек). Только в странах с выбором ставок и при галке налога.
+function orderPayerOn(order) {
+    if (typeof currentOrgVatPayer === 'undefined' || !currentOrgVatPayer) return false;
+    const from = (typeof currentOrgVatPayerFrom !== 'undefined' && currentOrgVatPayerFrom) ? String(currentOrgVatPayerFrom).slice(0, 10) : '';
+    const d = String((order && (order.date || order.order_date)) || '').slice(0, 10);
+    return !(from && d && d < from);
+}
+function lineVatRateFor(order, kind) {
+    if (!orderPayerOn(order)) return 0;
+    const own = orderOwnVatRate(order);
+    const main = own !== null ? own : (Number(typeof currentOrgVatRate !== 'undefined' ? currentOrgVatRate : 0) || 0);
+    const d = String((order && (order.date || order.order_date)) || '').slice(0, 10);
+    const r = rateForKind(orgCountryCode(), kind || 'main', main, d);
+    return Math.round(r * 1000000) / 1000000;
+}
+// Поля для новой строки: { vat_kind, vat_rate } или null (страна с одной ставкой / налог выключен — как раньше)
+function lineVatFields(order, kind) {
+    if (typeof vatKindChoiceVisible !== 'function' || !vatKindChoiceVisible()) return null;
+    const k = kind || 'main';
+    return { vat_kind: k, vat_rate: lineVatRateFor(order, k) };
+}
+
 function vatPctText(rate) {
     return String(Math.round((Number(rate) || 0) * 10000) / 100) + '%';
 }
@@ -163,7 +238,8 @@ function orderBillItems(order) {
     const base = (order && order.items) || [];
     const mats = ((order && order.materials) || []).filter(m => Number(m.price) > 0 && Number(m.quantity) > 0).map(m => {
         const ing = (typeof ingredients !== 'undefined') ? ingredients.find(i => i.id === m.ingredient_id) : null;
-        return { id: null, product_id: null, product: ing ? ing.name : '', quantity: Number(m.quantity), price: Number(m.price), unit: ing ? ing.unit : null, _mat: true };
+        return { id: null, product_id: null, product: ing ? ing.name : '', quantity: Number(m.quantity), price: Number(m.price), unit: ing ? ing.unit : null, _mat: true,
+                 vat_kind: m.vat_kind || null, vat_rate: m.vat_rate != null ? Number(m.vat_rate) : null };   // v1031
     });
     return mats.length ? base.concat(mats) : base;
 }

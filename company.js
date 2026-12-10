@@ -930,6 +930,13 @@ async function vatBulkApply() {
             n = Number(data) || ready.length;
         } finally { hideLoading(); }
         ready.forEach(r => { const o = (typeof orders !== 'undefined' ? orders : []).find(x => x.id === r.id); if (o) o.vat_rate = r.newRate; });
+        // v1031: у переведённых заказов — числа ставок строк по новой ставке заказа (вид строки не меняется)
+        for (const r of ready) {
+            const o = (typeof orders !== 'undefined' ? orders : []).find(x => x.id === r.id);
+            if (o && typeof _orderHasLineRates === 'function' && _orderHasLineRates(o)) {
+                try { await recalcOrderLineRates(o); } catch (e) { console.error('ставки строк', o.id, e); }
+            }
+        }
         logActivity('system', t('vat_bulk_log').replace('{n}', String(n)).replace('{date}', formatDateDMY(from)));
         closeVatBulk();
         if (typeof refreshVatLabels === 'function') refreshVatLabels();

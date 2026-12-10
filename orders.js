@@ -1616,13 +1616,16 @@ async function copyOrder(i) {
             const rows = o.items.map(it => {
                 const prod = products.find(p => p.id === it.product_id);
                 const itemCost = prod ? parseFloat((productUnitCost(prod) * it.quantity).toFixed(4)) : null;
-                return { org_id: currentOrgId, order_id: copy.id, product_id: it.product_id, quantity: it.quantity, price: it.price, item_cost: itemCost };
+                // v1031: копия берёт вид ставки строки оригинала (в т.ч. выбранный вручную), число — по дате копии
+                const vf = lineVatFields(copy, it.vat_kind || (prod && prod.vat_kind) || null);
+                return Object.assign({ org_id: currentOrgId, order_id: copy.id, product_id: it.product_id, quantity: it.quantity, price: it.price, item_cost: itemCost }, vf || {});
             });
             const { data: itemsData, error: itemsErr } = await db.from('order_items').insert(rows).select();
             if (itemsErr) throw itemsErr;
             copy.items = (itemsData || []).map(it => {
                 const prod = products.find(p => p.id === it.product_id);
-                return { id: it.id, product_id: it.product_id, product: prod ? prod.name : it.product_id, quantity: Number(it.quantity), price: Number(it.price), item_cost: it.item_cost != null ? Number(it.item_cost) : null };
+                return { id: it.id, product_id: it.product_id, product: prod ? prod.name : it.product_id, quantity: Number(it.quantity), price: Number(it.price), item_cost: it.item_cost != null ? Number(it.item_cost) : null,
+                         vat_kind: it.vat_kind || null, vat_rate: it.vat_rate != null ? Number(it.vat_rate) : null };
             });
 
             // Снимок рецепта + списание склада для каждой скопированной позиции.
@@ -1649,7 +1652,7 @@ async function copyOrder(i) {
             }
             // Материалы, добавленные в исходный заказ вручную, переносятся в копию
             for (const m of (o.materials || [])) {
-                try { await _setOrderMaterialQty(copy, m.ingredient_id, Number(m.quantity), m.price != null ? Number(m.price) : 0); }
+                try { await _setOrderMaterialQty(copy, m.ingredient_id, Number(m.quantity), m.price != null ? Number(m.price) : 0, m.vat_kind || undefined); }
                 catch (e) { console.error('Не удалось скопировать материал заказа:', e); }
             }
         }
@@ -2679,6 +2682,14 @@ async function _afterOrderDateRate(order, oldDate) {
         if (error) throw error;
         order.vat_rate = data && data.vat_rate != null ? Number(data.vat_rate) : null;
         if (order.id === currentOrderId) renderDetailItems(order);
+        // v1031: ставки строк — число по новой дате (вид строки не меняется); не трогаем при оплате, документе, отмене
+        if (_orderHasLineRates(order)) {
+            const st0 = await _orderRateState(order.id);
+            if (!st0.hasPayment && !st0.hasDocument && !st0.closed && await recalcOrderLineRates(order)) {
+                if (order.id === currentOrderId) renderDetailItems(order);
+                if (typeof saveAppSnapshot === 'function') saveAppSnapshot();
+            }
+        }
         if (currentOrgProtected || !currentOrgVatPayer || !currentOrgVatPayerFrom || orderOwnVatRate(order) === null || !oldDate || !order.date) return;
         const from = String(currentOrgVatPayerFrom).slice(0, 10);
         if ((String(oldDate).slice(0, 10) >= from) === (String(order.date).slice(0, 10) >= from)) return;
@@ -2753,7 +2764,7 @@ async function updateOrderVatRate() {
         order.vat_rate = first.own;
         if (first.own === null || !_rateDiffers(first.own, first.next)) { await showInfo(t('vat_upd_nothing')); renderDetailItems(order); return; }
         const oldSum = _orderTotals(order).grand;
-        const newSum = _orderTotals(Object.assign({}, order, { vat_rate: first.next })).grand;
+        const newSum = _orderTotals(_withLineRates(Object.assign({}, order, { vat_rate: first.next }))).grand;   // v1031: и ставки строк
         const text = t('vat_upd_confirm')
             .replace('{old}', vatPctText(first.own)).replace('{new}', vatPctText(first.next))
             .replace('{a}', formatMoney(oldSum)).replace('{b}', formatMoney(newSum));
@@ -2773,6 +2784,7 @@ async function updateOrderVatRate() {
         order = find();
         if (!order) return;
         order.vat_rate = first.next;
+        try { await recalcOrderLineRates(order); } catch (e) { console.error('ставки строк', e); }   // v1031
         logActivity('order', t('vat_upd_log').replace('{num}', orderLogNum(order)).replace('{old}', vatPctText(first.own)).replace('{new}', vatPctText(first.next)), orderId);
         if (typeof refreshVatLabels === 'function') refreshVatLabels();
         if (currentOrderId === orderId) renderDetailItems(order);
@@ -2784,6 +2796,105 @@ async function updateOrderVatRate() {
         console.error(e);
         showInfo(t('error_save_check_connection'));
     }
+}
+
+// ==================== СТАВКА СТРОКИ ЗАКАЗА (v1031, этап 2 налога) ====================
+// Метка ставки у строки (изделие и упаковка с ценой) — только в странах с выбором ставок и при галке налога.
+// Нажатие — выбор ставки из списка страны. Строка помнит вид и число; число — по дате заказа.
+function _orderHasLineRates(order) {
+    return !!order && ((order.items || []).some(it => lineOwnVatRate(it) !== null)
+        || (order.materials || []).some(m => lineOwnVatRate(m) !== null));
+}
+// Копия заказа с пересчитанными числами ставок строк (по дате и ставке заказа). Строки без своей ставки не трогает.
+function _withLineRates(order) {
+    const fix = l => lineOwnVatRate(l) === null ? l : Object.assign({}, l, { vat_rate: lineVatRateFor(order, l.vat_kind) });
+    return Object.assign({}, order, { items: (order.items || []).map(fix), materials: (order.materials || []).map(fix) });
+}
+// Записать новые числа ставок строк. Возвращает количество изменённых строк.
+async function recalcOrderLineRates(order) {
+    const jobs = [];
+    const add = (table, l) => {
+        const own = lineOwnVatRate(l);
+        if (own === null || !l.id) return;
+        const r = lineVatRateFor(order, l.vat_kind);
+        if (Math.abs(r - own) > 1e-9) jobs.push({ table, l, r });
+    };
+    (order.items || []).forEach(it => add('order_items', it));
+    (order.materials || []).forEach(m => add('order_materials', m));
+    if (!jobs.length) return 0;
+    suppressRealtimeFor3s();
+    for (const j of jobs) {
+        await updateChecked(db.from(j.table).update({ vat_rate: j.r }).eq('id', j.l.id));
+        j.l.vat_rate = j.r;
+    }
+    return jobs.length;
+}
+function lineVatChipHtml(order, line, type, key) {
+    if (typeof vatKindChoiceVisible !== 'function' || !vatKindChoiceVisible()) return '';
+    const own = lineOwnVatRate(line);
+    const rate = own !== null ? own : (orderVatExempt(order) ? 0 : orderVatRate(order));
+    const arg = type === 'item' ? Number(key) : Number(key);
+    return ` <button type="button" class="vat-line-chip" onclick="event.stopPropagation(); openLineVatPicker('${type}', ${arg})"`
+        + ` style="font-size:10px;line-height:15px;padding:0 5px;border:1px solid #cfc8b6;border-radius:9px;color:#6b6656;background:#f7f4ec;margin-left:4px;white-space:nowrap;vertical-align:1px;">`
+        + escapeHtml(vatPctText(rate)) + `</button>`;
+}
+let _lineVatPick = null;
+function _lineVatFind(order, type, key) {
+    return type === 'item' ? (order.items || [])[key] : (order.materials || []).find(m => m.ingredient_id === key);
+}
+function openLineVatPicker(type, key) {
+    const order = orders.find(o => o.id === currentOrderId);
+    if (!order) return;
+    const line = _lineVatFind(order, type, key);
+    if (!line) return;
+    const d = String(order.date || '').slice(0, 10);
+    const cur = line.vat_kind || 'main';
+    _lineVatPick = { orderId: order.id, type, key, line };
+    const ing = type === 'mat' ? ingredients.find(i => i.id === key) : null;
+    document.getElementById('lineVatModalName').textContent = type === 'item' ? (line.product || '') : (ing ? ing.name : '');
+    document.getElementById('lineVatModalList').innerHTML = countryRates(orgCountryCode())
+        .filter(r => r.kind === 'main' || rateActiveOn(r, d))
+        .map(r => {
+            const sel = r.kind === cur;
+            const hint = r.hintKey ? `<div class="text-[11px] text-gray-400">${escapeHtml(t(r.hintKey))}</div>` : '';
+            return `<button type="button" onclick="pickLineVat('${r.kind}')" class="w-full text-left table-text rounded-xl mb-1"`
+                + ` style="display:block;padding:7px 10px;border:1px solid ${sel ? '#7c9473' : '#e4dfd2'};background:${sel ? '#eef3ea' : '#fff'};">`
+                + `${escapeHtml(t(r.nameKey))} — <b>${escapeHtml(vatPctText(lineVatRateFor(order, r.kind)))}</b>${hint}</button>`;
+        }).join('');
+    document.getElementById('lineVatModal').style.display = 'flex';
+}
+async function pickLineVat(kind) {
+    const p = _lineVatPick;
+    const order = p ? orders.find(o => o.id === p.orderId) : null;
+    const line = order ? _lineVatFind(order, p.type, p.key) : null;
+    if (!order || !line || line !== p.line || order.id !== currentOrderId) { closeModal(); return; }
+    const fields = { vat_kind: kind, vat_rate: lineVatRateFor(order, kind) };
+    const own = lineOwnVatRate(line);
+    if ((line.vat_kind || 'main') === kind && own !== null && Math.abs(own - fields.vat_rate) < 1e-9) { closeModal(); return; }
+    const patched = p.type === 'item'
+        ? { items: order.items.map(x => x === line ? Object.assign({}, x, fields) : x) }
+        : { materials: order.materials.map(x => x === line ? Object.assign({}, x, fields) : x) };
+    if (!(await confirmOrderTotalChange(order, patched, 'lineVatModal'))) return;
+    closeModal();
+    if (_lineVatFind(order, p.type, p.key) !== line) return;
+    const oldPct = vatPctText(own !== null ? own : orderVatRate(order));
+    suppressRealtimeFor3s();
+    showLoading();
+    try {
+        await updateChecked(db.from(p.type === 'item' ? 'order_items' : 'order_materials').update(fields).eq('id', line.id));
+        Object.assign(line, fields);
+        if (order.id === currentOrderId) renderDetailItems(order);
+        if (typeof refreshDocSummaryAfterEdit === 'function') refreshDocSummaryAfterEdit();
+        displayOrders();
+        if (typeof saveAppSnapshot === 'function') saveAppSnapshot();
+        const nm = document.getElementById('lineVatModalName').textContent || '';
+        logActivity('item', t('log_line_vat_changed').replace('{num}', orderLogNum(order)).replace('{name}', nm)
+            .replace('{old}', oldPct).replace('{new}', vatPctText(fields.vat_rate)), order.id);
+        showAutosaveToast();
+    } catch (e) {
+        console.error(e);
+        showInfo(t('error_save_check_connection'));
+    } finally { hideLoading(); }
 }
 
 function renderDetailItems(order) {
@@ -2805,7 +2916,7 @@ function renderDetailItems(order) {
             row.className = 'border-b cursor-pointer';
             row.onclick = () => openEditItemModal(i);
             row.innerHTML = `
-                <td class="p-0.5 table-text">${escapeHtml(item.product)}</td>
+                <td class="p-0.5 table-text">${escapeHtml(item.product)}${lineVatChipHtml(order, item, 'item', i)}</td>
                 <td class="p-0.5 table-text text-center whitespace-nowrap">${item.quantity}${unitLabel ? ' ' + unitLabel : ''}</td>
                 <td class="p-0.5 table-text text-center whitespace-nowrap">${formatMoney(item.price)}</td>
                 <td class="p-0.5 table-text text-center font-medium whitespace-nowrap">${total}</td>
@@ -2889,13 +3000,15 @@ async function addItemToOrder() {
     _addingItem = true;
     showLoading();
     try {
-        const { data, error } = await db.from('order_items').insert({
+        const vf = lineVatFields(order, prod.vat_kind);   // v1031: ставка строки — из изделия, число по дате заказа
+        const { data, error } = await db.from('order_items').insert(Object.assign({
             org_id: currentOrgId,
             order_id: order.id, product_id: prod.id, quantity, price: parseFloat(price.toFixed(2)),
             item_cost: itemCost
-        }).select().single();
+        }, vf || {})).select().single();
         if (error) throw error;
-        order.items.push({ id: data.id, product_id: prod.id, product: prod.name, quantity: Number(data.quantity), price: Number(data.price), item_cost: itemCost });
+        order.items.push({ id: data.id, product_id: prod.id, product: prod.name, quantity: Number(data.quantity), price: Number(data.price), item_cost: itemCost,
+                           vat_kind: data.vat_kind || null, vat_rate: data.vat_rate != null ? Number(data.vat_rate) : null });
 
         // Фиксируем снимок рецепта с ценами на момент создания позиции —
         // это нужно всегда, независимо от того, спишем ли склад сейчас или позже
@@ -3000,7 +3113,9 @@ async function _saveItemEdit() {
     const item = order.items[idx];
     const oldDesc = `«${item.product}» × ${item.quantity}`;
     // v978: заказ с оплатой или документом — предупреждаем до изменения суммы
-    const patchedItems = order.items.map((x, i) => i === idx ? Object.assign({}, x, { product_id: prod.id, product: prod.name, quantity, price: parseFloat(price.toFixed(2)) }) : x);
+    // v1031: другое изделие — ставка строки из нового изделия; то же изделие — ставка строки не меняется
+    const vfEdit = prod.id !== item.product_id ? (lineVatFields(order, prod.vat_kind) || {}) : {};
+    const patchedItems = order.items.map((x, i) => i === idx ? Object.assign({}, x, { product_id: prod.id, product: prod.name, quantity, price: parseFloat(price.toFixed(2)) }, vfEdit) : x);
     if (!(await confirmOrderTotalChange(order, { items: patchedItems }, 'editItemModal'))) return;
     if (editItemIdx !== idx || order.items[idx] !== item) { closeModal(); return; }
     suppressRealtimeFor3s();
@@ -3019,10 +3134,11 @@ async function _saveItemEdit() {
 
         const effProd = prod;
         const itemCost = parseFloat((productUnitCost(effProd) * quantity).toFixed(4));
-        await updateChecked(db.from('order_items').update({
+        await updateChecked(db.from('order_items').update(Object.assign({
             product_id: prod.id, quantity, price: parseFloat(price.toFixed(2)), item_cost: itemCost
-        }).eq('id', item.id));
-        order.items[editItemIdx] = { id: item.id, product_id: prod.id, product: prod.name, quantity, price: parseFloat(price.toFixed(2)), item_cost: itemCost };
+        }, vfEdit)).eq('id', item.id));
+        order.items[editItemIdx] = Object.assign({ id: item.id, product_id: prod.id, product: prod.name, quantity, price: parseFloat(price.toFixed(2)), item_cost: itemCost,
+                                                   vat_kind: item.vat_kind || null, vat_rate: lineOwnVatRate(item) }, vfEdit);
 
         // Новый снимок рецепта — нужен всегда, независимо от того, спишем ли склад сейчас
         const snapPromise = saveOrderItemIngredients(item.id, effProd, quantity);
@@ -3234,7 +3350,7 @@ function renderOrderMaterials(order) {
         tr.onclick = () => openEditOrderMatModal(m.ingredient_id);
         const gr = Number(m.price) > 0 ? '' : ' style="color:#9a978c;"'; // цена 0 — в счёт не выставляется
         tr.innerHTML = `
-            <td class="p-0.5 table-text"${gr}>${escapeHtml(ing ? ing.name : '')}</td>
+            <td class="p-0.5 table-text"${gr}>${escapeHtml(ing ? ing.name : '')}${Number(m.price) > 0 ? lineVatChipHtml(order, m, 'mat', m.ingredient_id) : ''}</td>
             <td class="p-0.5 table-text text-center whitespace-nowrap"${gr}>${fmt(m.quantity)} ${escapeHtml(ing ? unitAbbrev(ing.unit) : '')}</td>
             <td class="p-0.5 table-text text-center whitespace-nowrap"${gr}>${Number(m.price) > 0 ? formatMoney(m.price) : '0'}</td>
             <td class="p-0.5 table-text text-center font-medium whitespace-nowrap"${gr}>${Number(m.price) > 0 ? formatMoney(Math.round(Number(m.quantity || 0) * Number(m.price) * 100) / 100) : '0'}</td>
@@ -3250,7 +3366,8 @@ function renderOrderMaterials(order) {
 
 // Записать количество и цену материала в заказе: вернуть прежнее списание и списать новое.
 // price: число (0 — в счёт не выставляется); undefined — не менять.
-async function _setOrderMaterialQty(order, ingredientId, newQty, price) {
+// vatKind (v1031): вид ставки новой строки (копия заказа); не указан — из упаковки
+async function _setOrderMaterialQty(order, ingredientId, newQty, price, vatKind) {
     if (!order.materials) order.materials = [];
     const cur = order.materials.find(m => m.ingredient_id === ingredientId);
     if (cur) await reverseOrderMaterialStock(order, ingredientId);
@@ -3270,11 +3387,14 @@ async function _setOrderMaterialQty(order, ingredientId, newQty, price) {
         if (price !== undefined) cur.price = price;
     } else {
         const p0 = price !== undefined ? price : 0;
+        const ingV = ingredients.find(i => i.id === ingredientId);
+        const vf = lineVatFields(order, vatKind !== undefined ? vatKind : (ingV ? ingV.vat_kind : null));   // v1031
         const { data, error } = await db.from('order_materials')
-            .insert({ org_id: currentOrgId, order_id: order.id, ingredient_id: ingredientId, quantity: newQty, cost, price: p0 })
+            .insert(Object.assign({ org_id: currentOrgId, order_id: order.id, ingredient_id: ingredientId, quantity: newQty, cost, price: p0 }, vf || {}))
             .select().single();
         if (error) throw error;
-        order.materials.push({ id: data.id, ingredient_id: ingredientId, quantity: newQty, cost, price: p0 });
+        order.materials.push({ id: data.id, ingredient_id: ingredientId, quantity: newQty, cost, price: p0,
+                               vat_kind: data.vat_kind || null, vat_rate: data.vat_rate != null ? Number(data.vat_rate) : null });
     }
 }
 

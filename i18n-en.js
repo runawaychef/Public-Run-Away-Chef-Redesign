@@ -2352,4 +2352,6 @@ I18N.en = {
         // v1030 (Программа-23): поле «Ставка» у изделия и упаковки
         vat_kind_field: 'Tax rate',
         vat_kind_expired: 'expired, counted as {p} %',
+        // v1031 (Программа-23): ставка строки заказа
+        log_line_vat_changed: 'Line tax rate in order {num}: “{name}” {old} → {new}',
 };
