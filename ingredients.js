@@ -460,11 +460,12 @@ async function saveNewIngredient() {
     try {
         const { data, error } = await db.from('ingredients').insert({
             org_id: currentOrgId, name, package_price: _ingCopyFrom ? _ingCopyFrom.package_price : 0, package_size: _ingCopyFrom ? _ingCopyFrom.package_size : 1, unit, kind: _newIngKind,
-            sale_price: (_ingCopyFrom && _newIngKind === 'material') ? (_ingCopyFrom.sale_price || 0) : 0
+            sale_price: (_ingCopyFrom && _newIngKind === 'material') ? (_ingCopyFrom.sale_price || 0) : 0,
+            vat_kind: (_ingCopyFrom && _newIngKind === 'material') ? (_ingCopyFrom.vat_kind || null) : null   // v1030: копия упаковки — ставка оригинала
         }).select().single();
         if (error) throw error;
 
-        const newIng = { id: data.id, kind: _newIngKind, sale_price: Number(data.sale_price || 0), name, package_price: Number(data.package_price || 0), package_size: Number(data.package_size || 1), unit, priceHistory: [] };
+        const newIng = { id: data.id, kind: _newIngKind, sale_price: Number(data.sale_price || 0), vat_kind: data.vat_kind || null, name, package_price: Number(data.package_price || 0), package_size: Number(data.package_size || 1), unit, priceHistory: [] };
         ingredients.push(newIng);
         refreshIngredientDelBtn(newIng);
         _isNewIngredient = false;
@@ -494,7 +495,7 @@ async function copyIngredient(i) {
     // Новая несохранённая карточка с данными исходной позиции: в БД ничего не пишется до «Сохранить»
     await createDraftIngredientAndOpen();
     _newIngKind = isMaterial(src) ? 'material' : 'ingredient';
-    _ingCopyFrom = { package_price: src.package_price || 0, package_size: src.package_size || 1, sale_price: src.sale_price || 0 };
+    _ingCopyFrom = { package_price: src.package_price || 0, package_size: src.package_size || 1, sale_price: src.sale_price || 0, vat_kind: src.vat_kind || null };
     const nameInput = document.getElementById('idNameInput');
     const unitInput = document.getElementById('idUnitInput');
     if (nameInput) nameInput.value = src.name + t('common_copy_suffix');
@@ -671,6 +672,32 @@ function _fillMaterialSaleBox(ing) {
     box.classList.toggle('hidden', !isMaterial(ing));
     if (!isMaterial(ing)) return;
     document.getElementById('idSalePrice').value = Number(ing.sale_price) > 0 ? ing.sale_price : '';
+    // v1030: ставка налога упаковки (ingredients.vat_kind; пусто — «Основная»). Только при галке налога и выборе ставок в стране.
+    const vBox = document.getElementById('idVatKindBox');
+    const vSel = document.getElementById('idVatKind');
+    if (vBox && vSel) {
+        const show = vatKindChoiceVisible() && !_isNewIngredient;
+        vBox.classList.toggle('hidden', !show);
+        vSel.innerHTML = show ? vatKindOptionsHtml(ing.vat_kind || 'main') : '';
+    }
+}
+async function saveMaterialVatKind() {
+    const ing = ingredients.find(i => i.id === currentIngredientId);
+    if (!ing || !isMaterial(ing) || _isNewIngredient) return;
+    const val = vatKindForDb(document.getElementById('idVatKind')?.value);
+    if ((ing.vat_kind || null) === val) return;
+    suppressRealtimeFor3s();
+    try {
+        const { error } = await db.from('ingredients').update({ vat_kind: val }).eq('id', ing.id);
+        if (error) throw error;
+        ing.vat_kind = val;
+        if (typeof saveAppSnapshot === 'function') saveAppSnapshot();
+        showAutosaveToast();
+    } catch (e) {
+        console.error(e);
+        _fillMaterialSaleBox(ing);
+        showInfo(t('error_save_generic'));
+    }
 }
 async function saveMaterialSalePrice() {
     const ing = ingredients.find(i => i.id === currentIngredientId);

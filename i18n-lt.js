@@ -2317,4 +2317,7 @@ I18N.lt = {
         vat_kind_hint_gb_standard: 'Sausainiai su šokoladu, karštas maistas, valgymas vietoje',
         vat_kind_hint_us_exempt: 'Šaltas maistas išsinešti (taisyklės priklauso nuo valstijos)',
         vat_kind_hint_ca_basic: 'Duona ir pagrindiniai produktai; saldūs kepiniai – nuo 6 vnt. vienam pardavimui',
+        // v1030 (Программа-23): поле «Ставка» у изделия и упаковки
+        vat_kind_field: 'Tarifas',
+        vat_kind_expired: 'galiojimas baigėsi, skaičiuojama {p} %',
 };

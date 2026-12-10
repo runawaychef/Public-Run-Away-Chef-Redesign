@@ -141,6 +141,38 @@ function rateForKind(code, kind, mainRate, dateIso) {
     return Number(r.rate) || 0;
 }
 
+// ---- Поле «Ставка» у изделия и упаковки (v1030) ----
+// Видно только при галке налога и если в стране пекарни ставок больше одной.
+function vatKindChoiceVisible() {
+    let payer = false;
+    try { payer = typeof currentOrgVatPayer !== 'undefined' && !!currentOrgVatPayer; } catch (e) { payer = false; }
+    return payer && countryHasRateChoice(orgCountryCode());
+}
+// Значение для базы: 'main' и пусто хранятся как null («Основная»)
+function vatKindForDb(v) { return (!v || v === 'main') ? null : String(v); }
+// Пункты списка «Ставка». Истёкшая временная ставка показывается только если она уже выбрана —
+// с пометкой «срок истёк, считается N %» (считается как основная). Сохранённый вид, которого нет в стране, — «Основная».
+function vatKindOptionsHtml(selectedKind) {
+    const code = orgCountryCode();
+    const rates = countryRates(code);
+    const today = getLocalDateStr(0);
+    const pctOf = x => Math.round((Number(x) || 0) * 10000) / 100;
+    const mainPct = pctOf(typeof currentOrgVatRate !== 'undefined' ? currentOrgVatRate : 0);
+    const sel = rates.some(r => r.kind === selectedKind) ? selectedKind : 'main';
+    return rates.filter(r => !(r.to && today > r.to) || r.kind === sel).map(r => {
+        let label = t(r.nameKey) + ' — ';
+        if (r.to && today > r.to) label += t('vat_kind_expired').replace('{p}', String(mainPct));
+        else {
+            label += (r.kind === 'main' ? mainPct : pctOf(r.rate)) + ' %';
+            const when = [];
+            if (r.from && r.from > today) when.push(t('vat_kind_from').replace('{d}', formatDateDMY(r.from)));
+            if (r.to) when.push(t('vat_kind_to').replace('{d}', formatDateDMY(r.to)));
+            if (when.length) label += ' (' + when.join(' ') + ')';
+        }
+        return `<option value="${escapeHtml(r.kind)}"${r.kind === sel ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+    }).join('');
+}
+
 // Прежние имена — для совместимости с остальным кодом (значения теперь берутся из карточек)
 const COUNTRY_OPTIONS = COUNTRIES.map(c => ({ code: c.code, label: c.label, labelEn: c.labelEn, currency: c.currency, vatRate: c.vatRate }));
 const COUNTRY_DEFAULT_TIMEZONE = Object.fromEntries(COUNTRIES.map(c => [c.code, c.tz]));

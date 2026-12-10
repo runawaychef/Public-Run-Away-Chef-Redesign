@@ -176,6 +176,7 @@ async function createDraftProductAndOpen() {
     document.getElementById('pdTrackStock').checked = false;
     _pdNewPhotoBlob = null;
     renderPdPhotoUI(null); // в новой карточке не должно быть фото предыдущего изделия
+    fillPdVatKind(null);   // v1030: новое изделие — основная ставка
 
     // Показываем кнопку Сохранить, скрываем удаление и рецепт
     const saveBtn = document.getElementById('pdSaveNewBtn');
@@ -204,12 +205,14 @@ async function saveNewProduct() {
     showLoading();
     try {
         const cp = _pdCopyFrom; // копия изделия: размер партии и доп. расходы берём у исходного
+        // v1030: ставка — из поля (если видно), иначе у копии — ставка исходного изделия
+        const vatKind = vatKindChoiceVisible() ? vatKindForDb(document.getElementById('pdVatKind')?.value) : (cp ? cp.vat_kind || null : null);
         const { data, error } = await db.from('products').insert({
-            org_id: currentOrgId, name, price, unit, batch_size: cp ? cp.batch_size : 1, cost_items: cp ? cp.cost_items : []
+            org_id: currentOrgId, name, price, unit, batch_size: cp ? cp.batch_size : 1, cost_items: cp ? cp.cost_items : [], vat_kind: vatKind
         }).select().single();
         if (error) throw error;
 
-        const newProd = { id: data.id, name, price, batch_size: cp ? cp.batch_size : 1, cost_items: cp ? cp.cost_items : [], unit, recipe_confirmed: false, track_stock: false, ingredients: [] };
+        const newProd = { id: data.id, name, price, batch_size: cp ? cp.batch_size : 1, cost_items: cp ? cp.cost_items : [], unit, recipe_confirmed: false, track_stock: false, vat_kind: vatKind, ingredients: [] };
         products.push(newProd);
         _isNewProduct = false;
         _pdCopyFrom = null;
@@ -264,7 +267,8 @@ async function copyProduct(i) {
     if (!src) return;
     // Новая несохранённая карточка с данными исходного изделия: в БД ничего не пишется до «Сохранить»
     await createDraftProductAndOpen();
-    _pdCopyFrom = { batch_size: src.batch_size || 1, cost_items: costItemsOf(src) };
+    _pdCopyFrom = { batch_size: src.batch_size || 1, cost_items: costItemsOf(src), vat_kind: src.vat_kind || null };
+    fillPdVatKind(src.vat_kind);   // v1030: копия получает ставку оригинала
     document.getElementById('pdName').value = src.name + t('common_copy_suffix');
     document.getElementById('pdUnit').value = src.unit || 'pcs';
     document.getElementById('pdPrice').value = Number(src.price || 0).toFixed(2);
@@ -468,6 +472,7 @@ function openProductDetail(productId) {
     document.getElementById('pdRecipeConfirmed').checked = !!prod.recipe_confirmed;
     document.getElementById('pdTrackStock').checked = !!prod.track_stock;
     renderPdPhotoUI(prod.photo_url);
+    fillPdVatKind(prod.vat_kind);   // v1030
 
     updatePdUnitUI(prod.unit);
     renderProductRecipe(prod);
@@ -659,6 +664,40 @@ function deleteCurrentProduct() {
     const prod = products[idx];
     if (productUsage(prod).hasTraces) { archiveProduct(); return; } // v966: уже в заказах — только архив
     openDeleteModal(idx, 'product', `${t('delete_label_product')} «${prod.name}»`);
+}
+
+// ==================== СТАВКА НАЛОГА ИЗДЕЛИЯ (v1030, этап 2 налога) ====================
+// Изделие хранит вид ставки (products.vat_kind; пусто — «Основная»), а не число: смена основной ставки
+// и окончание временной ставки подхватываются сами. Поле видно только при галке налога и выборе ставок в стране.
+function fillPdVatKind(kind) {
+    const box = document.getElementById('pdVatKindBox');
+    const sel = document.getElementById('pdVatKind');
+    if (!box || !sel) return;
+    const show = vatKindChoiceVisible();
+    box.classList.toggle('hidden', !show);
+    if (!show) { sel.innerHTML = ''; return; }
+    sel.innerHTML = vatKindOptionsHtml(kind || 'main');
+    sel.disabled = typeof canEditMenu === 'function' ? !canEditMenu() : false;
+}
+async function savePdVatKind() {
+    if (_isNewProduct) return;   // новое изделие — ставка сохраняется кнопкой «Сохранить»
+    const prod = products.find(p => p.id === currentProductId);
+    if (!prod) return;
+    if (!requireMenuEdit()) { fillPdVatKind(prod.vat_kind); return; }
+    const val = vatKindForDb(document.getElementById('pdVatKind')?.value);
+    if ((prod.vat_kind || null) === val) return;
+    suppressRealtimeFor3s();
+    try {
+        const { error } = await db.from('products').update({ vat_kind: val }).eq('id', prod.id);
+        if (error) throw error;
+        prod.vat_kind = val;
+        if (typeof saveAppSnapshot === 'function') saveAppSnapshot();
+        showAutosaveToast();
+    } catch (e) {
+        console.error(e);
+        fillPdVatKind(prod.vat_kind);
+        showInfo(t('error_save_generic'));
+    }
 }
 
 async function savePdHeader() {

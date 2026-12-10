@@ -2349,4 +2349,7 @@ I18N.en = {
         vat_kind_hint_gb_standard: 'Chocolate biscuits, hot food, eating in',
         vat_kind_hint_us_exempt: 'Cold food to go (rules depend on the state)',
         vat_kind_hint_ca_basic: 'Bread and basic groceries; sweet baked goods — 6 or more in one sale',
+        // v1030 (Программа-23): поле «Ставка» у изделия и упаковки
+        vat_kind_field: 'Tax rate',
+        vat_kind_expired: 'expired, counted as {p} %',
 };
