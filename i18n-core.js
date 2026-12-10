@@ -86,20 +86,16 @@ if (!SUPPORTED_LANGS.includes(currentLang)) currentLang = BASE_LANG;
 
 // v1021: названия налога для США и Канады. В словарях варианты лежат под ключом 'ключ@tax'
 // с подстановками {tax} / {Tax} / {taxG} (род.) / {taxI} (твор.); остальные страны их не видят.
-const TAX_TERMS = {
-    US: { en: { tax: 'sales tax', Tax: 'Sales tax', taxG: 'sales tax', taxI: 'sales tax' },
-          ru: { tax: 'налог с продаж', Tax: 'Налог с продаж', taxG: 'налога с продаж', taxI: 'налогом с продаж' } },
-    CA: { any: { tax: 'GST/HST', Tax: 'GST/HST', taxG: 'GST/HST', taxI: 'GST/HST' } }
-};
-function _taxCountry() {
-    try { return (typeof currentOrgCountry !== 'undefined' && (currentOrgCountry === 'US' || currentOrgCountry === 'CA')) ? currentOrgCountry : null; }
+// v1028: сами названия — в карточке страны (countries.js, поле taxTerms).
+function _taxTerms() {
+    try { const c = (typeof orgCountryCard === 'function') ? orgCountryCard() : null; return (c && c.taxTerms) || null; }
     catch (e) { return null; }
 }
 function t(key) {
     const dict = I18N[currentLang] || I18N[BASE_LANG] || {};
-    const taxC = _taxCountry();
-    if (taxC && dict[key + '@tax'] !== undefined) {
-        const terms = TAX_TERMS[taxC][currentLang] || TAX_TERMS[taxC].any;
+    const taxT = _taxTerms();
+    if (taxT && dict[key + '@tax'] !== undefined) {
+        const terms = taxT[currentLang] || taxT.any;
         if (terms) return dict[key + '@tax'].replace(/\{(tax|Tax|taxG|taxI)\}/g, (m, k) => terms[k]);
     }
     if (dict[key] !== undefined) return dict[key];

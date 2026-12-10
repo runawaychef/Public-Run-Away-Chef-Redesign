@@ -44,40 +44,9 @@ function currencyLabel(code) {
 }
 
 // ==================== СТРАНА (определяет валюту и ставку НДС по умолчанию) ====================
-// Стартовый набор: несколько стран ЕС (первый рынок) + весь список русскоязычных
-// стран бывшего СССР (обязательный охват). Ставки НДС актуальны на 2026 год и могут
-// меняться — при выборе страны они лишь подставляются как отправная точка,
-// после чего остаются полностью редактируемыми вручную (см. selectCountry()).
-const COUNTRY_OPTIONS = [
-    { code: 'LT', label: 'Литва', labelEn: 'Lithuania', currency: 'EUR', vatRate: 0.21 },
-    { code: 'LV', label: 'Латвия', labelEn: 'Latvia', currency: 'EUR', vatRate: 0.21 },
-    { code: 'EE', label: 'Эстония', labelEn: 'Estonia', currency: 'EUR', vatRate: 0.24 },
-    { code: 'DE', label: 'Германия', labelEn: 'Germany', currency: 'EUR', vatRate: 0.19 },
-    { code: 'PL', label: 'Польша', labelEn: 'Poland', currency: 'PLN', vatRate: 0.23 },
-    { code: 'RU', label: 'Россия', labelEn: 'Russia', currency: 'RUB', vatRate: 0.22 },
-    { code: 'BY', label: 'Беларусь', labelEn: 'Belarus', currency: 'BYN', vatRate: 0.20 },
-    { code: 'KZ', label: 'Казахстан', labelEn: 'Kazakhstan', currency: 'KZT', vatRate: 0.16 },
-    { code: 'KG', label: 'Киргизия', labelEn: 'Kyrgyzstan', currency: 'KGS', vatRate: 0.12 },
-    { code: 'UZ', label: 'Узбекистан', labelEn: 'Uzbekistan', currency: 'UZS', vatRate: 0.12 },
-    { code: 'TJ', label: 'Таджикистан', labelEn: 'Tajikistan', currency: 'TJS', vatRate: 0.14 },
-    { code: 'TM', label: 'Туркменистан', labelEn: 'Turkmenistan', currency: 'TMT', vatRate: 0.15 },
-    { code: 'AZ', label: 'Азербайджан', labelEn: 'Azerbaijan', currency: 'AZN', vatRate: 0.18 },
-    { code: 'AM', label: 'Армения', labelEn: 'Armenia', currency: 'AMD', vatRate: 0.20 },
-    { code: 'GE', label: 'Грузия', labelEn: 'Georgia', currency: 'GEL', vatRate: 0.18 },
-    { code: 'MD', label: 'Молдова', labelEn: 'Moldova', currency: 'MDL', vatRate: 0.20 },
-    { code: 'UA', label: 'Украина', labelEn: 'Ukraine', currency: 'UAH', vatRate: 0.20 },
-    { code: 'GB', label: 'Великобритания', labelEn: 'United Kingdom', currency: 'GBP', vatRate: 0.20 },
-    { code: 'AE', label: 'ОАЭ', labelEn: 'United Arab Emirates', currency: 'AED', vatRate: 0.05 },
-    // США и Канада (v1021): налог с продаж / GST/HST, по умолчанию выключен; ставку вводит пекарь (vatRate 0)
-    { code: 'US', label: 'США', labelEn: 'United States', currency: 'USD', vatRate: 0 },
-    { code: 'CA', label: 'Канада', labelEn: 'Canada', currency: 'CAD', vatRate: 0 },
-    // (прежняя заметка) США и Канада сознательно пока не добавлены: там не НДС, а другой по механике
-    // налог (sales tax в США — без единой ставки, по штатам; GST/HST в Канаде —
-    // федеральный + провинциальный). Слово "НДС"/"VAT" сейчас зашито ~в 20 местах
-    // интерфейса, включая сам счёт-фактуру ("VAT INVOICE" и т.п.) — добавлять эти
-    // страны нужно вместе с веткой терминологии (Sales Tax/Tax invoice), а не просто
-    // строкой в этом списке. Сделать в течение 14-дневного окна тестирования.
-];
+// v1028: список стран, ставки, пояса и всё, что зависит от страны, — в countries.js (карточки COUNTRIES).
+// COUNTRY_OPTIONS и COUNTRY_DEFAULT_TIMEZONE собираются там из карточек. При выборе страны значения лишь
+// подставляются как отправная точка, после чего остаются редактируемыми вручную (см. selectCountry()).
 
 // Подписи некоторых полей зависят от страны:
 // — Литва: "Личный код" → "Номер свидетельства о деятельности" (individual activity)
@@ -94,23 +63,23 @@ const COUNTRY_OPTIONS = [
 // Единые правила подписей реквизитов по стране — для пекарни (own=true) и для клиента (own=false).
 // Возвращает ключи i18n и признак «поле Код НДС скрыто». Значения в БД не затрагиваются.
 function countryReqRules(code, own) {
-    const isBY = code === 'BY', isLT = code === 'LT', isRU = code === 'RU', isUA = code === 'UA';
-    const isUS = code === 'US', isCA = code === 'CA';
+    // v1028: подписи берутся из карточки страны (countries.js, поле req); не указанное — как у большинства стран
+    const r = (countryCard(code) || {}).req || {};
     return {
-        personalKey: isBY ? 'company_unp_label' : isRU ? 'company_inn_label' : isUA ? 'company_ipn_label' : (isLT && own) ? 'company_personal_code_label_lt' : 'company_personal_code_label',
-        regKey: isBY ? 'company_unp_label' : isRU ? 'company_ogrn_label' : isUA ? 'company_edrpou_label' : 'company_reg_number_label',
-        // США: у пекарни нет номера налога; у клиента — номер освобождения от налога (resale certificate). Канада: GST/HST number.
-        vatCompanyKey: isRU ? 'company_inn_kpp_label' : isUS ? 'customers_tax_exempt_label' : isCA ? 'company_gst_number_label' : 'company_vat_code_label',
-        vatIndividualKey: isRU ? 'company_ogrnip_label' : isUS ? 'customers_tax_exempt_label' : isCA ? 'company_gst_number_label' : 'company_vat_code_label',
-        hideVat: isBY || isUA || (isUS && own)
+        personalKey: (own && r.personalOwn) || r.personal || 'company_personal_code_label',
+        regKey: r.reg || 'company_reg_number_label',
+        vatCompanyKey: r.vatCompany || 'company_vat_code_label',
+        vatIndividualKey: r.vatIndividual || 'company_vat_code_label',
+        hideVat: !!r.hideVat || (!!own && !!r.hideVatOwn),
+        bankRu: !!r.bankRu
     };
 }
 
 // v1022: единицы по стране. США: американские единицы первыми (lb, oz, fl oz, gal), метрические остаются;
 // Канада: порядок прежний (метрические + американские уже есть). Цена изделия «за фунт» — только США и Канада.
 function applyCountryUnitUi() {
-    const c = (typeof currentOrgCountry !== 'undefined') ? currentOrgCountry : null;
-    const us = c === 'US', na = us || c === 'CA';
+    const units = (orgCountryCard() || {}).units || null;   // v1028: из карточки страны
+    const us = units === 'us', na = us || units === 'na';
     const order = ['lb', 'oz', 'fl_oz', 'gal', 'pcs', 'g', 'kg', 'ml', 'l'];
     ['idUnitInput', 'sfdUnit', 'qaiUnit'].forEach(id => {
         const s = document.getElementById(id);
@@ -132,7 +101,7 @@ function applyCountryUnitUi() {
 }
 // Единица по умолчанию для нового сырья: США — фунт, остальные — грамм
 function _cupUiHook() { if (typeof refreshCupSelects === 'function') refreshCupSelects(); }
-function defaultIngredientUnit() { return (typeof currentOrgCountry !== 'undefined' && currentOrgCountry === 'US') ? 'lb' : 'g'; }
+function defaultIngredientUnit() { return ((orgCountryCard() || {}).units === 'us') ? 'lb' : 'g'; }
 
 function updateCountrySpecificLabels() {
     const personalCodeLabelEl = document.getElementById('cmpPersonalCodeLabel');
@@ -145,8 +114,8 @@ function updateCountrySpecificLabels() {
     const bankSwiftLabelEl = document.getElementById('cmpBankSwiftLabel');
     if (!personalCodeLabelEl) return;
 
-    const isRU = _cmpCurrentCountryCode === 'RU';
     const r = countryReqRules(_cmpCurrentCountryCode, true);
+    const isRU = r.bankRu;   // v1028: «Расчётный счёт» / «БИК» — из карточки страны
 
     personalCodeLabelEl.textContent = t(r.personalKey);
     regNumberLabelEl.textContent = t(r.regKey);
@@ -209,15 +178,7 @@ const TIMEZONE_OPTIONS = [
     'America/Toronto', 'America/Winnipeg', 'America/Edmonton', 'America/Vancouver', 'America/Halifax', 'America/St_Johns'
 ];
 
-// Пояс по умолчанию для страны (подставляется при выборе страны, если пояс ещё не задан)
-const COUNTRY_DEFAULT_TIMEZONE = {
-    LT: 'Europe/Vilnius', LV: 'Europe/Riga', EE: 'Europe/Tallinn', DE: 'Europe/Berlin',
-    PL: 'Europe/Warsaw', RU: 'Europe/Moscow', BY: 'Europe/Minsk', KZ: 'Asia/Almaty',
-    KG: 'Asia/Bishkek', UZ: 'Asia/Tashkent', TJ: 'Asia/Dushanbe', TM: 'Asia/Ashgabat',
-    AZ: 'Asia/Baku', AM: 'Asia/Yerevan', GE: 'Asia/Tbilisi', MD: 'Europe/Chisinau',
-    UA: 'Europe/Kyiv', GB: 'Europe/London', AE: 'Asia/Dubai',
-    US: 'America/Los_Angeles', CA: 'America/Toronto'
-};
+// Пояс по умолчанию для страны — COUNTRY_DEFAULT_TIMEZONE в countries.js (v1028, из карточек)
 
 function _tzOffsetLabel(tz) {
     try {

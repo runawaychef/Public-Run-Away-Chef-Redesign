@@ -34,15 +34,16 @@ function tDoc(key, lang) {
 
 // США и Канада (v1021): налог с продаж / GST/HST. В счёте нет колонок налога по строкам:
 // «Subtotal», затем одна строка налога со ставкой, затем итог. Остальные страны — как раньше.
-function isSalesTaxOrg(org) { return !!org && (org.country === 'US' || org.country === 'CA'); }
+// v1028: вид налога — из карточки страны (countries.js, поле tax): 'sales' (США), 'gst' (Канада).
+function isSalesTaxOrg(org) { return !!org && isSalesTaxCountry(org.country); }
 function vatCodeLabelDoc(org, lang) {
     if (!isSalesTaxOrg(org)) return tDoc('inv_vat_code', lang);
-    return tDoc(org.country === 'CA' ? 'company_gst_number_label' : 'customers_tax_exempt_label', lang);
+    return tDoc(countryTaxKind(org.country) === 'gst' ? 'company_gst_number_label' : 'customers_tax_exempt_label', lang);
 }
 function taxTotalLabel(org, kind, lang, pct) {
     if (!isSalesTaxOrg(org)) return tDoc(kind === 'sub' ? 'inv_total_no_vat' : 'inv_vat_sum', lang);
     if (kind === 'sub') return tDoc('inv_subtotal', lang);
-    return tDoc(org.country === 'CA' ? 'inv_tax_line_ca' : 'inv_tax_line_us', lang) + (pct ? ` (${pct})` : '');
+    return tDoc(countryTaxKind(org.country) === 'gst' ? 'inv_tax_line_ca' : 'inv_tax_line_us', lang) + (pct ? ` (${pct})` : '');
 }
 
 // Единица измерения на нужном языке документа (независимо от языка интерфейса).
@@ -60,11 +61,9 @@ function snapshotField(docType) {
 // (форма «Документ», send-document.js).
 
 // v1022: США и Канада — документы и письма клиенту только на английском (интерфейс может быть на русском).
-// Возвращает 'en' для этих стран, иначе null (язык выбирается как раньше).
-function docLangFixed() {
-    try { return (typeof currentOrgCountry !== 'undefined' && (currentOrgCountry === 'US' || currentOrgCountry === 'CA')) ? 'en' : null; }
-    catch (e) { return null; }
-}
+// Возвращает язык, заданный страной ('en'), иначе null (язык выбирается как раньше).
+// v1028: язык — из карточки страны (countries.js, поле docLang).
+function docLangFixed() { return (orgCountryCard() || {}).docLang || null; }
 
 // Переключает язык ТЕКУЩЕГО открытого документа независимо от языка
 // интерфейса приложения — просто перерисовывает превью на новом языке,
@@ -498,8 +497,12 @@ async function applyEditDueDate(newDate) {
 
 function renderDocumentPreviewThumbnail() {
     const { org } = _docPreview.snapshot;
-    document.getElementById('orderDocumentRuNote').classList.toggle('hidden', !(org.country === 'RU' && org.entity_type === 'individual'));
-    document.getElementById('orderDocumentUaNote').classList.toggle('hidden', !(org.country === 'UA'));
+    // v1028: пометки под документом — из карточки страны (doc.noteIndividual — только у ИП, doc.note — всегда)
+    const cDoc = (countryCard(org.country) || {}).doc || {};
+    ['orderDocumentRuNote', 'orderDocumentUaNote'].forEach(id => {
+        const show = cDoc.note === id || (cDoc.noteIndividual === id && org.entity_type === 'individual');
+        document.getElementById(id).classList.toggle('hidden', !show);
+    });
 
     const container = document.getElementById('orderDocumentContent');
     container.innerHTML = `<div id="orderDocumentPreviewWrap" style="overflow:hidden;margin:0 auto;background:#f4f1ea;">
@@ -529,7 +532,7 @@ function renderDocumentPreviewThumbnail() {
 // оставляем как было (просто ФИО, без отдельной строки подписи).
 function issuedByLineText(org, sellerName, lang) {
     const name = org.director_name || sellerName;
-    if (org.country === 'BY' && org.director_position) {
+    if (((countryCard(org.country) || {}).doc || {}).directorPosition && org.director_position) {   // v1028: Беларусь
         return `${name}, ${org.director_position}`;
     }
     return name;
@@ -589,7 +592,7 @@ function buildDocumentHtml(docType, snapshot, lang) {
     const numberPrefix = isInvoice ? 'INV-' : 'DN-';
     const sym = CURRENCY_SYMBOLS[org.currency_code] || org.currency_code || '€';
     const money = n => moneyWithSym(Number(n).toFixed(2), org.currency_code || 'EUR');
-    const personalCodeLabel = org.country === 'LT' ? tDoc('company_personal_code_label_lt', lang) : tDoc('inv_personal_code', lang);
+    const personalCodeLabel = tDoc(((countryCard(org.country) || {}).doc || {}).personalCodeKey || 'inv_personal_code', lang);   // v1028: Литва
 
     // ---- Продавец ----
     const sellerName = org.legal_name || org.name || '';
@@ -715,7 +718,7 @@ function buildDocumentHtml(docType, snapshot, lang) {
         <div style="margin-top:56px;display:flex;justify-content:space-between;font-size:15px;">
             <div>
                 <div>${tDoc('inv_issued_by', lang)}: ${escapeHtml(issuedByLineText(org, sellerName, lang))}</div>
-                ${org.country === 'BY' ? `<div style="margin-top:8px;">${tDoc('inv_signature', lang)}: _______________________</div>` : ''}
+                ${((countryCard(org.country) || {}).doc || {}).signatureLine ? `<div style="margin-top:8px;">${tDoc('inv_signature', lang)}: _______________________</div>` : ''}
             </div>
             <div>${tDoc('inv_accepted', lang)}: _______________________</div>
         </div>
@@ -736,7 +739,7 @@ async function buildDocumentPdf(docType, snapshot, lang) {
     const numberPrefix = isInvoice ? 'INV-' : 'DN-';
     const sym = CURRENCY_SYMBOLS[org.currency_code] || org.currency_code || '€';
     const money = n => moneyWithSym(Number(n).toFixed(2), org.currency_code || 'EUR');
-    const personalCodeLabel = org.country === 'LT' ? tDoc('company_personal_code_label_lt', lang) : tDoc('inv_personal_code', lang);
+    const personalCodeLabel = tDoc(((countryCard(org.country) || {}).doc || {}).personalCodeKey || 'inv_personal_code', lang);   // v1028: Литва
 
     const sellerName = org.legal_name || org.name || '';
     const sellerIdLine = org.entity_type === 'individual'
@@ -876,7 +879,7 @@ async function buildDocumentPdf(docType, snapshot, lang) {
     pdf.setFontSize(9.5); pdf.setFont('Roboto', 'normal'); pdf.setTextColor(...PDF_COLORS.textGray);
     pdf.text(`${tDoc('inv_issued_by', lang)}: ${issuedByLineText(org, sellerName, lang)}`, marginX, y);
     pdf.text(`${tDoc('inv_accepted', lang)}: _______________________`, pageW - marginX, y, { align: 'right' });
-    if (org.country === 'BY') {
+    if (((countryCard(org.country) || {}).doc || {}).signatureLine) {   // v1028: Беларусь
         y += 8;
         pdf.text(`${tDoc('inv_signature', lang)}: _______________________`, marginX, y);
     }

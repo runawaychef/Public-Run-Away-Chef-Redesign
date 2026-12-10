@@ -1,19 +1,17 @@
-// cups.js — чашки и ложки в рецептах (v1023, только США и Канада).
+// cups.js — чашки и ложки в рецептах (v1023, только США и Канада; с v1028 — страны, у которых в карточке есть cupMl).
 // Идея: склад, списание и себестоимость по-прежнему работают в единице сырья (quantity).
 // Пекарь вводит «2 чашки» — программа пересчитывает в единицу сырья по полю ingredients.cup_amount
 // («1 чашка = N единиц сырья») и хранит рядом то, что ввёл (entry_qty + entry_unit: cup / tbsp / tsp).
 // Поменялось «1 чашка = N» позже — уже сохранённые строки рецептов НЕ пересчитываются (себестоимость не меняется
 // без ведома пекаря); чтобы обновить, строку открывают и сохраняют заново.
-// Зависит от: ingredients (ingredients.js), unitAbbrev (inventory.js), currentOrgCountry, t().
+// Зависит от: ingredients (ingredients.js), unitAbbrev (inventory.js), orgCountryCard (countries.js), t().
 
 const CUP_FRACTION = { cup: 1, tbsp: 1 / 16, tsp: 1 / 48 };
 
-function cupsEnabled() {
-    try { return typeof currentOrgCountry !== 'undefined' && (currentOrgCountry === 'US' || currentOrgCountry === 'CA'); }
-    catch (e) { return false; }
-}
+// v1028: есть ли чашки и их размер — из карточки страны (countries.js, поле cupMl)
+function cupsEnabled() { return !!((orgCountryCard() || {}).cupMl); }
 // Размер чашки в мл: США 236.588, Канада 250 (канадская метрическая чашка)
-function cupMl() { return (typeof currentOrgCountry !== 'undefined' && currentOrgCountry === 'CA') ? 250 : 236.588; }
+function cupMl() { return (orgCountryCard() || {}).cupMl || 236.588; }
 
 function ingCupAmount(ing) { const v = Number(ing && ing.cup_amount); return v > 0 ? v : null; }
 function cupFmt(n) { return String(+Number(n).toFixed(4)); }
