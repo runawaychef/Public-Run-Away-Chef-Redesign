@@ -254,6 +254,7 @@ async function selectCountry(code) {
     document.getElementById('cmpCountryDropdown').classList.add('hidden');
     updateCountrySpecificLabels();
     updateProgressiveFieldsVisibility(true);
+    renderCountryRates();   // v1029: список ставок новой страны
 
     if (!found) { await saveCompanyInfo('country', code); return; }
 
@@ -271,6 +272,7 @@ async function selectCountry(code) {
             .eq('id', currentOrgId));
         currentOrgCurrency = found.currency;
         currentOrgVatRate = found.vatRate;
+        renderCountryRates();   // v1029
         if (defaultTz) { currentOrgTimezone = defaultTz; renderTimezoneDropdown(); updateTimezoneUI(); }
         logActivity('system', `${t('log_country_changed')}: ${found.label}`);
         showAutosaveToast();
@@ -304,6 +306,31 @@ function updateVatPayerUI() {
     if (hint) hint.textContent = t(locked ? (rateOpen ? 'company_vat_payer_hint_locked_owner' : 'company_vat_payer_hint_locked') : (_cmpVatPayer ? 'company_vat_payer_hint_on' : 'company_vat_payer_hint_off'));
     updateCountrySpecificLabels();
     refreshVatBulkButton();
+    renderCountryRates();
+}
+
+// v1029 (этап 2 налога): блок «Ставки вашей страны» — только показ, при галке налога и если ставок в стране больше одной.
+// «Основная» показывает ставку из поля «Ставка, %» (organizations.vat_rate); остальные — из карточки страны (countries.js).
+// Истёкшие временные ставки не показываются. Пекарь список не меняет.
+function renderCountryRates() {
+    const box = document.getElementById('cmpCountryRates');
+    const list = document.getElementById('cmpCountryRatesList');
+    if (!box || !list) return;
+    const code = _cmpCurrentCountryCode || currentOrgCountry;
+    const show = _cmpVatPayer && countryHasRateChoice(code);
+    box.classList.toggle('hidden', !show);
+    if (!show) { list.innerHTML = ''; return; }
+    const today = getLocalDateStr(0);
+    const mainPct = Math.round((Number(currentOrgVatRate) || 0) * 10000) / 100;
+    list.innerHTML = countryRatesCurrent(code, today).map(r => {
+        const pct = r.kind === 'main' ? mainPct : Math.round((Number(r.rate) || 0) * 10000) / 100;
+        const when = [];
+        if (r.from && r.from > today) when.push(t('vat_kind_from').replace('{d}', formatDateDMY(r.from)));
+        if (r.to) when.push(t('vat_kind_to').replace('{d}', formatDateDMY(r.to)));
+        const hint = r.hintKey ? `<div class="text-[11px] text-gray-400">${escapeHtml(t(r.hintKey))}</div>` : '';
+        return `<div class="table-text text-gray-700" style="padding:2px 0;"><span>${escapeHtml(t(r.nameKey))}</span> — <b>${pct} %</b>`
+            + (when.length ? ` <span class="text-[11px] text-gray-400">(${escapeHtml(when.join(' '))})</span>` : '') + hint + `</div>`;
+    }).join('');
 }
 
 async function _saveVatPayerField(patch, onOk, onFail) {
@@ -380,6 +407,7 @@ async function setProtectedVatRate(pct) {
         if (error) throw error;
         currentOrgVatRate = Number(data != null ? data : rate);
         _restoreVatRateField();
+        renderCountryRates();   // v1029
         if (typeof refreshVatLabels === 'function') refreshVatLabels();
         if (typeof saveAppSnapshot === 'function') saveAppSnapshot();
         logActivity('system', t('vat_rate_protected_log').replace('{old}', String(oldPct)).replace('{new}', String(newPct)));
@@ -532,6 +560,7 @@ async function saveCompanyInfo(field, value) {
         }
         if (field === 'vat_rate') {
             currentOrgVatRate = Number(value);
+            renderCountryRates();   // v1029: «Основная» в блоке ставок страны
         }
         if (field === 'vat_payer') currentOrgVatPayer = !!value;
         if (field === 'vat_payer_from') currentOrgVatPayerFrom = value || null;
@@ -566,6 +595,7 @@ function refreshCompanyLangDependentUI() {
     renderCurrencyDropdown();
     renderTimezoneDropdown();
     updateTimezoneUI();
+    renderCountryRates();   // v1029: названия ставок на новом языке
     updateCountrySpecificLabels();
 }
 

@@ -5312,6 +5312,12 @@ function hideSplashScreen() {
                         </div>
 
                     </div>
+                    <!-- v1029 (этап 2 налога): ставки страны — только показ; список ведёт программа (countries.js) -->
+                    <div class="mt-2 hidden" id="cmpCountryRates">
+                        <div class="table-text text-gray-500" data-i18n="company_country_rates_title">Ставки вашей страны</div>
+                        <div id="cmpCountryRatesList" class="mt-1"></div>
+                        <p class="text-[11px] text-gray-400 mt-0.5" data-i18n="company_country_rates_hint">Список ведёт программа. «Основная» — ставка из поля выше.</p>
+                    </div>
                 </div>
             </div>
 
@@ -5532,13 +5538,13 @@ function hideSplashScreen() {
 
 <script src="dates.js?v=10"></script>
     <script src="money.js?v=19"></script>
-    <script src="countries.js?v=1"></script>
-    <script src="i18n-core.js?v=273"></script>
+    <script src="countries.js?v=2"></script>
+    <script src="i18n-core.js?v=274"></script>
     <script src="supabaseClient.js?v=7"></script>
     <script src="cache.js?v=27"></script>
     <script src="auth.js?v=36"></script>
     <script src="employees.js?v=93"></script>
-    <script src="company.js?v=38"></script>
+    <script src="company.js?v=39"></script>
     <script src="inventory.js?v=99"></script>
     <script src="billing.js?v=29"></script>
     <script src="push.js?v=13"></script>

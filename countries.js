@@ -14,9 +14,15 @@
 //   cupMl — размер чашки в мл (чашки и ложки в рецептах), null — чашек нет;
 //   req — подписи реквизитов (ключи словаря) и скрытие «Код НДС»; не указанное = как у большинства стран;
 //   doc — особенности документов; src — источник и дата проверки (только для разработчика, пекарь не видит).
-// Этап 2 налога (ставки по позициям) добавит сюда «другие ставки» с полем «действует до».
+//   rates — (v1029, этап 2 налога) ставки страны для выбора у изделия и в строке заказа; только там, где их больше одной.
+//           { kind, nameKey, rate?, from?, to?, hintKey? }: kind — ключ, который запоминают изделие и строка заказа;
+//           у kind 'main' числа нет — это «Основная», ставка из настроек пекарни (organizations.vat_rate);
+//           from/to — временная ставка (даты включительно, по дате заказа); вне срока вид считается как 'main'.
+//           Нет rates — у страны одна ставка, выбора нигде нет (Литва и др.).
 //
-// Значения перенесены из сборки 1027 без изменений (company.js COUNTRY_OPTIONS, COUNTRY_DEFAULT_TIMEZONE,
+// vatRate у карточек DE, PL, GB, MD — ставка для выпечки (v1029, решение Сержа 10.12): подставляется при выборе страны.
+//
+// Остальные значения перенесены из сборки 1027 без изменений (company.js COUNTRY_OPTIONS, COUNTRY_DEFAULT_TIMEZONE,
 // countryReqRules, applyCountryUnitUi, defaultIngredientUnit; cups.js; i18n-core.js TAX_TERMS; invoice.js).
 
 const COUNTRIES = [
@@ -25,17 +31,26 @@ const COUNTRIES = [
       doc: { personalCodeKey: 'company_personal_code_label_lt' },
       src: { checked: '2026-12-10', note: 'bns.lt (Сейм): 21 %, пониженные 12 % и 5 % — не еда' } },
     { code: 'LV', label: 'Латвия', labelEn: 'Latvia', currency: 'EUR', vatRate: 0.21, tz: 'Europe/Riga', tax: 'vat',
-      src: { checked: '2026-12-10', note: 'saeima.lv, fm.gov.lv: 12 % хлеб 01.07.2026–30.06.2027 (этап 2)' } },
+      rates: [ { kind: 'main', nameKey: 'vat_kind_main' },
+               { kind: 'bread', nameKey: 'vat_kind_bread', rate: 0.12, from: '2026-07-01', to: '2027-06-30' } ],
+      src: { checked: '2026-12-10', note: 'saeima.lv, fm.gov.lv: 12 % хлеб 01.07.2026–30.06.2027' } },
     { code: 'EE', label: 'Эстония', labelEn: 'Estonia', currency: 'EUR', vatRate: 0.24, tz: 'Europe/Tallinn', tax: 'vat',
       src: { checked: '2026-12-10', note: 'KPMG Tax Card 2026: 24 %, еда по основной' } },
-    { code: 'DE', label: 'Германия', labelEn: 'Germany', currency: 'EUR', vatRate: 0.19, tz: 'Europe/Berlin', tax: 'vat',
-      src: { checked: '2026-12-10', note: 'IHK, ZDH: еда 7 %, напитки 19 % (этап 2)' } },
-    { code: 'PL', label: 'Польша', labelEn: 'Poland', currency: 'PLN', vatRate: 0.23, tz: 'Europe/Warsaw', tax: 'vat',
-      src: { checked: '2026-12-10', note: 'podatki.gov.pl: хлеб и хлебобулочные 5 % (этап 2)' } },
+    { code: 'DE', label: 'Германия', labelEn: 'Germany', currency: 'EUR', vatRate: 0.07, tz: 'Europe/Berlin', tax: 'vat',
+      rates: [ { kind: 'main', nameKey: 'vat_kind_food' },
+               { kind: 'drinks', nameKey: 'vat_kind_drinks', rate: 0.19 } ],
+      src: { checked: '2026-12-10', note: 'IHK, ZDH: еда 7 %, напитки 19 %' } },
+    { code: 'PL', label: 'Польша', labelEn: 'Poland', currency: 'PLN', vatRate: 0.05, tz: 'Europe/Warsaw', tax: 'vat',
+      rates: [ { kind: 'main', nameKey: 'vat_kind_bakery' },
+               { kind: 'catering', nameKey: 'vat_kind_catering', rate: 0.08 },
+               { kind: 'other', nameKey: 'vat_kind_other', rate: 0.23 } ],
+      src: { checked: '2026-12-10', note: 'podatki.gov.pl: хлеб и хлебобулочные 5 %' } },
     { code: 'RU', label: 'Россия', labelEn: 'Russia', currency: 'RUB', vatRate: 0.22, tz: 'Europe/Moscow', tax: 'vat',
       req: { personal: 'company_inn_label', reg: 'company_ogrn_label', vatCompany: 'company_inn_kpp_label', vatIndividual: 'company_ogrnip_label', bankRu: true },
       doc: { noteIndividual: 'orderDocumentRuNote' },
-      src: { checked: '2026-12-10', note: '22 % с 2026; 10 % хлеб — уточнить по перечню № 908' } },
+      rates: [ { kind: 'main', nameKey: 'vat_kind_main' },
+               { kind: 'bread', nameKey: 'vat_kind_bread_bakery', rate: 0.10 } ],
+      src: { checked: '2026-12-10', note: '22 % с 2026; 10 % хлеб и хлебобулочные (ст. 164 НК, перечень № 908; вторичные источники; утверждено Сержем 10.12)' } },
     { code: 'BY', label: 'Беларусь', labelEn: 'Belarus', currency: 'BYN', vatRate: 0.20, tz: 'Europe/Minsk', tax: 'vat',
       req: { personal: 'company_unp_label', reg: 'company_unp_label', hideVat: true },
       doc: { directorPosition: true, signatureLine: true },
@@ -56,14 +71,18 @@ const COUNTRIES = [
       src: { checked: '2026-12-10', note: '20 %, пониженных нет' } },
     { code: 'GE', label: 'Грузия', labelEn: 'Georgia', currency: 'GEL', vatRate: 0.18, tz: 'Asia/Tbilisi', tax: 'vat',
       src: { checked: '2026-12-10', note: '18 % — не проверено по официальным источникам' } },
-    { code: 'MD', label: 'Молдова', labelEn: 'Moldova', currency: 'MDL', vatRate: 0.20, tz: 'Europe/Chisinau', tax: 'vat',
-      src: { checked: '2026-12-10', note: 'gov.md: хлеб и хлебобулочные 8 % (этап 2)' } },
+    { code: 'MD', label: 'Молдова', labelEn: 'Moldova', currency: 'MDL', vatRate: 0.08, tz: 'Europe/Chisinau', tax: 'vat',
+      rates: [ { kind: 'main', nameKey: 'vat_kind_bakery' },
+               { kind: 'other', nameKey: 'vat_kind_other', rate: 0.20 } ],
+      src: { checked: '2026-12-10', note: 'gov.md: хлеб и хлебобулочные 8 %' } },
     { code: 'UA', label: 'Украина', labelEn: 'Ukraine', currency: 'UAH', vatRate: 0.20, tz: 'Europe/Kyiv', tax: 'vat',
       req: { personal: 'company_ipn_label', reg: 'company_edrpou_label', hideVat: true },
       doc: { note: 'orderDocumentUaNote' },
       src: { checked: '2026-12-10', note: '20 %; 5 % на хлеб с 2027 — законопроект, не принят' } },
-    { code: 'GB', label: 'Великобритания', labelEn: 'United Kingdom', currency: 'GBP', vatRate: 0.20, tz: 'Europe/London', tax: 'vat',
-      src: { checked: '2026-12-10', note: 'HMRC 701/14: хлеб, торты 0 %; горячее, печенье в шоколаде 20 % (этап 2)' } },
+    { code: 'GB', label: 'Великобритания', labelEn: 'United Kingdom', currency: 'GBP', vatRate: 0, tz: 'Europe/London', tax: 'vat',
+      rates: [ { kind: 'main', nameKey: 'vat_kind_bakery', hintKey: 'vat_kind_hint_gb_zero' },
+               { kind: 'standard', nameKey: 'vat_kind_standard', rate: 0.20, hintKey: 'vat_kind_hint_gb_standard' } ],
+      src: { checked: '2026-12-10', note: 'HMRC 701/14: хлеб, торты 0 %; горячее, печенье в шоколаде 20 %' } },
     { code: 'AE', label: 'ОАЭ', labelEn: 'United Arab Emirates', currency: 'AED', vatRate: 0.05, tz: 'Asia/Dubai', tax: 'vat',
       src: { checked: '2026-12-10', note: '5 % — не проверено по официальным источникам' } },
     // США и Канада (v1021): налог с продаж / GST/HST, по умолчанию выключен; ставку вводит пекарь (vatRate 0)
@@ -73,11 +92,15 @@ const COUNTRIES = [
       docLang: 'en', units: 'us', cupMl: 236.588,
       // у пекарни нет номера налога; у клиента — номер освобождения от налога (resale certificate)
       req: { vatCompany: 'customers_tax_exempt_label', vatIndividual: 'customers_tax_exempt_label', hideVatOwn: true },
+      rates: [ { kind: 'main', nameKey: 'vat_kind_taxable' },
+               { kind: 'exempt', nameKey: 'vat_kind_exempt', rate: 0, hintKey: 'vat_kind_hint_us_exempt' } ],
       src: { checked: '2026-12-10', note: 'по штатам; Невада NAC 372.605' } },
     { code: 'CA', label: 'Канада', labelEn: 'Canada', currency: 'CAD', vatRate: 0, tz: 'America/Toronto', tax: 'gst',
       taxTerms: { any: { tax: 'GST/HST', Tax: 'GST/HST', taxG: 'GST/HST', taxI: 'GST/HST' } },
       docLang: 'en', units: 'na', cupMl: 250,
       req: { vatCompany: 'company_gst_number_label', vatIndividual: 'company_gst_number_label' },
+      rates: [ { kind: 'main', nameKey: 'vat_kind_taxable' },
+               { kind: 'zero', nameKey: 'vat_kind_basic', rate: 0, hintKey: 'vat_kind_hint_ca_basic' } ],
       src: { checked: '2026-12-10', note: 'CRA мемо 4.3, Revenu Québec' } }
 ];
 
@@ -93,6 +116,30 @@ function orgCountryCard() { return countryCard(orgCountryCode()); }
 function countryTaxKind(code) { const c = countryCard(code); return (c && c.tax) || 'vat'; }
 // США и Канада: налог с продаж / GST/HST (счёт INVOICE без колонок налога по строкам)
 function isSalesTaxCountry(code) { return countryTaxKind(code) !== 'vat'; }
+
+// ---- Ставки страны (v1029, этап 2 налога) ----
+// Список ставок страны (пустой — одна ставка, выбора нет)
+function countryRates(code) { const c = countryCard(code); return (c && c.rates) || []; }
+// Есть ли выбор ставки (больше одной ставки)
+function countryHasRateChoice(code) { return countryRates(code).length > 1; }
+// Действует ли ставка на дату (ISO 'YYYY-MM-DD'); без даты — действует
+function rateActiveOn(r, dateIso) {
+    if (!r || !dateIso) return true;
+    return (!r.from || dateIso >= r.from) && (!r.to || dateIso <= r.to);
+}
+// Ставки, которые ещё не закончились к дате (для показа и выбора): истёкшие временные не показываем
+function countryRatesCurrent(code, dateIso) {
+    return countryRates(code).filter(r => !r.to || !dateIso || dateIso <= r.to);
+}
+// Число ставки по виду на дату заказа. mainRate — ставка из настроек пекарни (доля).
+// 'main', пустой, неизвестный вид или вид вне срока → mainRate («Основная»).
+function rateForKind(code, kind, mainRate, dateIso) {
+    const main = Number(mainRate) || 0;
+    if (!kind || kind === 'main') return main;
+    const r = countryRates(code).find(x => x.kind === kind);
+    if (!r || r.rate == null || !rateActiveOn(r, dateIso)) return main;
+    return Number(r.rate) || 0;
+}
 
 // Прежние имена — для совместимости с остальным кодом (значения теперь берутся из карточек)
 const COUNTRY_OPTIONS = COUNTRIES.map(c => ({ code: c.code, label: c.label, labelEn: c.labelEn, currency: c.currency, vatRate: c.vatRate }));
