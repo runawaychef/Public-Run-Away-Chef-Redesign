@@ -2047,6 +2047,7 @@ I18N.ru = {
         dash_acc_s: 'Принятые',
         dash_later: 'Позже',
         dash_more: 'ещё {n}',
+        dash_others: 'Остальные ({n})',
         dash_today_s: 'Сегодня',
         dash_tom_s: 'Завтра',
         dash_rev_s: 'Выручка',

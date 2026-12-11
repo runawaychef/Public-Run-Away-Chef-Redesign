@@ -363,21 +363,48 @@ function _dashBars(saved) {
         + `<span class="later${later ? '' : ' z'}">${escapeHtml(t('dash_later'))}</span>`;
     return { bars, lbl };
 }
-// Главный должник: у кого больше всего неоплаченного остатка (по всем неоплаченным заказам)
-function _dashTopDebtor(saved) {
+// Должники (v1035): все клиенты с неоплаченным остатком, от большего долга к меньшему.
+// key — как _d2GroupKey в documents2.js (customer_id или 'n:' + имя), чтобы открыть окно «Не оплачено» с фильтром по клиенту.
+function _dashDebtors(saved) {
     const map = {};
     saved.forEach(o => {
         const st = getOrderPaymentStatus(o);
         if (st.status === 'paid') return;
         const rem = Math.max(0, Math.round(st.grandAmt * 100) - Math.round(st.paidAmt * 100));
         if (!rem) return;
-        const key = o.customer_id != null ? 'id' + o.customer_id : 'n' + (o.customer || '');
-        if (!map[key]) map[key] = { name: o.customer || '—', rem: 0 };
-        map[key].rem += rem;
+        const key = String(o.customer_id || ('n:' + (o.customer || '')));
+        if (!map[key]) map[key] = { key, name: o.customer || '—', remC: 0 };
+        map[key].remC += rem;
     });
-    let best = null;
-    Object.values(map).forEach(x => { if (!best || x.rem > best.rem) best = x; });
-    return best ? { name: best.name, rem: best.rem / 100 } : null;
+    return Object.values(map).sort((a, b) => b.remC - a.remC);
+}
+// Строки плитки «Не оплачено»: до 3 должников + «Остальные (N)». Обычный вид — 3 строки, компактный — 2, самый компактный — 1
+// (строки «Остальные» для каждого вида свои, лишние прячет CSS: .dbt-n2/.dbt-n3, .dbt-o1/.dbt-o2/.dbt-o3).
+// Если после K строк остаётся один должник — он показывается по имени, а не «Остальные (1)».
+let _dashDebtKeys = [];
+function _dashDebtRows(list) {
+    _dashDebtKeys = list.slice(0, 4).map(d => d.key);
+    const row = (d, i, cls) => `<div class="dc-row dc-debt ${cls}" role="button" tabindex="0" onclick="event.stopPropagation();dashOpenDebtor(${i})"><span>${escapeHtml(d.name)}</span><span class="dashboard-bad">${_dashMoney(d.remC / 100)}</span></div>`;
+    let html = '';
+    list.slice(0, 3).forEach((d, i) => { html += row(d, i, i ? 'dbt-n' + (i + 1) : ''); });
+    [1, 2, 3].forEach(k => {
+        const rest = list.slice(k);
+        if (!rest.length) return;
+        if (rest.length === 1) {
+            // Ровно один после K строк: в виде на K строк — по имени; в обычном виде (K=3) это 4-й должник
+            html += row(rest[0], k, 'dbt-o' + k);
+            return;
+        }
+        const sumC = rest.reduce((s, d) => s + d.remC, 0);
+        html += `<div class="dc-row dc-debt dc-debt--rest dbt-o${k}"><span>${escapeHtml(t('dash_others').replace('{n}', rest.length))}</span><span>${_dashMoney(sumC / 100)}</span></div>`;
+    });
+    return html;
+}
+// Нажатие на должника: окно «Не оплачено» сразу с фильтром по этому клиенту
+async function dashOpenDebtor(i) {
+    const key = _dashDebtKeys[i];
+    await dashOpenUnpaid();
+    if (key && typeof docs2WaitSet === 'function' && typeof isAppPageOpen === 'function' && isAppPageOpen('docs2WaitPage')) docs2WaitSet('cust', key);
 }
 // Выручка: этот месяц (по сегодня), тот же период прошлого месяца, прибыль, число заказов
 // и накопительные суммы по дням (для графика: прошлый месяц целиком + этот до сегодня)
@@ -405,31 +432,26 @@ function _dashRevenue(saved) {
         }
     });
     const cum = arr => { let s = 0; return arr.map(v => (s += v)); };
-    return { revenue, profit, count, prevRev, revToDate, cumCur: cum(dayCur), cumPrev: cum(dayPrev), dimMax: Math.max(dimPrev, dimCur), curMonth: m, prevMonth: pm, y, py };
+    return { revenue, profit, count, prevRev, revToDate, cumCur: cum(dayCur), cumPrev: cum(dayPrev), dimMax: Math.max(dimPrev, dimCur), curMonth: m, prevMonth: pm, y, py, dayN };
 }
-// График «Выручка»: две накопительные линии (прошлый месяц — бледная, этот — яркая с заливкой и точкой «мы здесь»)
+// Короткое название месяца по языку интерфейса («Дек»)
 function _dashMonthShort(year, month) {
     try {
         const w = new Date(year, month - 1, 15).toLocaleDateString(typeof currentLang !== 'undefined' ? currentLang : undefined, { month: 'short' }).replace('.', '');
         return w.charAt(0).toUpperCase() + w.slice(1);
     } catch (e) { return ''; }
 }
-function _dashSpark(r) {
-    const cc = r.cumCur;
-    if (!cc || cc.length < 2) return '';
-    const total = cc[cc.length - 1], prevTotal = r.cumPrev.length ? r.cumPrev[r.cumPrev.length - 1] : 0;
-    const maxV = Math.max(total, prevTotal, 1), W = 100, H = 50, pad = 3, n = r.dimMax;
-    const X = i => (1 + (W - 6) * i / (n - 1));
-    const Y = v => (H - pad - (H - 2 * pad) * v / maxV);
-    const pts = (arr) => arr.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
-    let svg = `<line x1="1" x2="${W - 5}" y1="${H - pad}" y2="${H - pad}" stroke="#e6e1d3" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
-    if (prevTotal > 0) svg += `<polyline fill="none" stroke="#d3cdbb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${pts(r.cumPrev)}"/>`;
-    const lastI = cc.length - 1;
-    svg += `<polygon fill="#7c9473" opacity=".14" points="${X(0).toFixed(1)},${H - pad} ${pts(cc)} ${X(lastI).toFixed(1)},${H - pad}"/>`;
-    svg += `<polyline fill="none" stroke="#7c9473" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${pts(cc)}"/>`;
-    const dx = X(lastI) / W * 100, dy = Y(total) / H * 100;
-    const legend = `<div class="dc-lg"><u style="color:#7c9473">${escapeHtml(_dashMonthShort(r.y, r.curMonth))}</u>` + (prevTotal > 0 ? `<u style="color:#d3cdbb">${escapeHtml(_dashMonthShort(r.py, r.prevMonth))}</u>` : '') + '</div>';
-    return `<div class="dc-chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${svg}</svg><i class="dc-dot" style="left:${dx.toFixed(1)}%;top:${dy.toFixed(1)}%"></i></div>${legend}`;
+// График «Выручка» (v1035): две полоски — этот месяц и прошлый за одинаковые дни (1…сегодня), как процент рядом.
+// Большая сумма — на всю ширину, меньшая — своей долей. Нет заказов в прошлом месяце — только полоска этого.
+function _dashBarsRev(r) {
+    const days = r.dayN > 1 ? `1–${r.dayN}` : '1';
+    const cur = Math.max(0, r.revToDate), prev = Math.max(0, r.prevRev);
+    const mx = Math.max(cur, prev);
+    const line = (cls, month, year, v) => {
+        const w = mx > 0 ? Math.max(2, Math.round(v / mx * 100)) : 0;
+        return `<div class="dc-rb-l"><span>${escapeHtml(_dashMonthShort(year, month))} ${days}</span><span>${_dashMoney(v)}</span></div><div class="dc-rb-t"><i class="${cls}" style="width:${w}%"></i></div>`;
+    };
+    return `<div class="dc-rbars">${line('c', r.curMonth, r.y, cur)}${prev > 0 ? line('p', r.prevMonth, r.py, prev) : ''}</div>`;
 }
 
 // Безопасна при любом состоянии данных: при ошибке в блоке — «—», страница не ломается.
@@ -503,7 +525,7 @@ function renderDashboard() {
             delta = `<b class="${pct < 0 ? 'neg' : ''}">${pct < 0 ? '▼' : '▲'} ${pct > 0 ? '+' : ''}${pct}%</b> ${escapeHtml(t('dash_vs_prev'))}`;
         }
         _dashSet('dashRevDelta', delta || '&nbsp;');
-        _dashSet('dashRevSpark', revAnalytics ? _dashSpark(r) : '');
+        _dashSet('dashRevSpark', revAnalytics ? _dashBarsRev(r) : '');
         const showProfit = hasPermission('can_view_costs') && hasPlanFeature('cost_analytics');
         _dashSet('dashRevenueSub', showProfit
             ? `${escapeHtml(t('dash_profit_s'))}<span> · ${_dashMoney(r.profit)}</span>`
@@ -515,10 +537,7 @@ function renderDashboard() {
         let overSum = 0;
         saved.forEach(o => { const st = getOrderPaymentStatus(o); if (st.overdue) overSum += Math.max(0, st.grandAmt - st.paidAmt); });
         _dashSet('dashOverLine', u.overdue ? `${escapeHtml(t('docs_tile_over'))} · ${_dashMoney(overSum)} · ${u.overdue}` : '');
-        const debtor = u.n ? _dashTopDebtor(saved) : null;
-        _dashSet('dashDebtLbl', debtor ? escapeHtml(t('dash_biggest')) : '&nbsp;');
-        _dashSet('dashDebtName', debtor ? escapeHtml(debtor.name) : '&nbsp;');
-        _dashSet('dashDebtSum', debtor ? _dashMoney(debtor.rem) : '');
+        _dashSet('dashDebtList', u.n ? _dashDebtRows(_dashDebtors(saved)) : '');
     } catch (e) {
         console.error('dashboard: orders', e);
         ['dashAccepted', 'dashToday', 'dashTomorrow', 'dashRevenue', 'dashUnpaid'].forEach(id => _dashSet(id, '—'));
@@ -560,6 +579,9 @@ function renderDashboard() {
     }
     dashFit();
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(dashFit);
+    // v1035: перемерить после загрузки шрифтов и дорисовки (раньше замер в момент старта включал самый компактный вид без нужды)
+    try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(dashFit); } catch (e) { }
+    setTimeout(dashFit, 400); setTimeout(dashFit, 1500);
 }
 
 // Обновить, только если Dashboard сейчас на экране (вызывается при изменении данных)
