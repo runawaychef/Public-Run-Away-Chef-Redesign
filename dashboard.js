@@ -251,56 +251,9 @@ function _dashRenderStrip() {
     }
 }
 
-// ВРЕМЕННО (v1036, убрать после разбора): 5 нажатий на приветствие за 3 с — показать цифры замера Дашборда
-// (почему на телефоне Сержа включается самый компактный вид). Ничего не сохраняет; нажатие на табличку — закрыть.
-let _dashDiagN = 0, _dashDiagT = 0;
-function _dashDiagTap() {
-    const now = Date.now();
-    _dashDiagN = (now - _dashDiagT < 3000) ? _dashDiagN + 1 : 1;
-    _dashDiagT = now;
-    if (_dashDiagN < 5) return false;
-    _dashDiagN = 0;
-    try {
-        const root = _dashEl('dashboardRoot');
-        const cs = getComputedStyle(document.body);
-        const top = root.getBoundingClientRect().top + window.scrollY;
-        const bodyPad = parseFloat(cs.paddingBottom) || 80;
-        const avail = Math.floor(window.innerHeight - top - bodyPad - 20);
-        const was = root.className, wasMin = root.style.minHeight;
-        const h = {};
-        [['N', ''], ['C1', 'dash-compact'], ['C2', 'dash-compact dash-compact2']].forEach(([k, c]) => {
-            root.className = 'dashboard ' + c; root.style.minHeight = '0';
-            const cards = [...root.querySelectorAll('.dashboard-card')].map(e => e.offsetHeight);
-            const strip = _dashEl('dashStrip');
-            h[k] = root.offsetHeight + ' (strip ' + (strip ? strip.offsetHeight : '-') + ', max card ' + Math.max(0, ...cards) + ')';
-        });
-        root.className = was; root.style.minHeight = wasMin;
-        const big = [...root.querySelectorAll('.dashboard-card')].map(e => e.scrollHeight + '/' + e.offsetHeight).join(' ');
-        const lines = [
-            'mode: ' + (was.replace('dashboard', '').trim() || 'normal'),
-            'innerH ' + window.innerHeight + ' · vv ' + (window.visualViewport ? Math.round(window.visualViewport.height) : '-') + ' · screen ' + screen.height + ' · dpr ' + window.devicePixelRatio,
-            'top ' + Math.round(top) + ' · scrollY ' + Math.round(window.scrollY) + ' · bodyPad ' + bodyPad + ' · avail ' + avail,
-            'N ' + h.N, 'C1 ' + h.C1, 'C2 ' + h.C2,
-            'font ' + getComputedStyle(document.documentElement).fontSize + ' · width ' + root.offsetWidth,
-            'cards ' + big
-        ];
-        let box = document.getElementById('dashDiagBox');
-        if (!box) {
-            box = document.createElement('div');
-            box.id = 'dashDiagBox';
-            box.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:99999;background:#322f28;color:#fff;font:12px/1.5 monospace;padding:10px 12px;border-radius:12px;white-space:pre-wrap;word-break:break-all';
-            box.onclick = () => box.remove();
-            document.body.appendChild(box);
-        }
-        box.textContent = lines.join('\n');
-    } catch (e) { console.error('dashboard: diag', e); }
-    return true;
-}
-
 // Нажатие на полоску: одно событие — сразу действие; несколько — список (события банка, затем памятные даты)
 function dashStripTap() {
     const total = _dashBankEv.length + _dashMemoList.length;
-    if (!total && _dashDiagTap()) return;
     if (!total) return;
     if (total === 1) {
         if (_dashBankEv.length) _dashBankEv[0].run();
@@ -334,7 +287,7 @@ function dashFit() {
     root.classList.remove('dash-compact', 'dash-compact2');
     const top = root.getBoundingClientRect().top + window.scrollY;
     const bodyPad = parseFloat(getComputedStyle(document.body).paddingBottom) || 80;
-    const avail = Math.floor(window.innerHeight - top - bodyPad - 20);
+    const avail = Math.floor(window.innerHeight - top - bodyPad - 6);
     // Прокрутки на Dashboard быть не должно: не помещается — сначала компактнее, потом ещё компактнее
     if (root.offsetHeight > avail) root.classList.add('dash-compact');
     if (root.offsetHeight > avail) root.classList.add('dash-compact2');
