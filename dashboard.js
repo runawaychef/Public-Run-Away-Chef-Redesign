@@ -473,6 +473,112 @@ function _dashSpark(r) {
     return `<div class="dc-chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${svg}</svg><i class="dc-dot" style="left:${dx.toFixed(1)}%;top:${dy.toFixed(1)}%"></i></div>${legend}`;
 }
 
+// ---- v1041: нажатие на плитку «Выручка» — окно «этот месяц» ----
+// Права: без «Просмотр отчётов и статистики» плитка не нажимается. Full — сравнение, прибыль, график по неделям,
+// топ-3 клиентов и изделий, «Вся статистика»; Free и Light — выручка, заказы, оплачено и ждёт оплаты.
+function dashRevenueTap() {
+    if (!hasPermission('can_view_reports')) return;
+    openAppPage('dashRevPage');
+    dashRevRender();
+}
+(window._appPageOnShow = window._appPageOnShow || {}).dashRevPage = () => dashRevRender();
+
+// Недели месяца с понедельника по воскресенье. Прошлый месяц — по тем же числам (в последнем отрезке — все оставшиеся дни).
+function _dashRevWeeks(saved, r) {
+    const dim = new Date(r.y, r.curMonth, 0).getDate();
+    const firstWd = (new Date(r.y, r.curMonth - 1, 1).getDay() + 6) % 7;
+    const weeks = [];
+    for (let a = 1, b = 7 - firstWd; a <= dim; a = b + 1, b += 7) weeks.push({ a, b: Math.min(b, dim), done: 0, ahead: 0, prev: 0 });
+    const cur = `${r.y}-${String(r.curMonth).padStart(2, '0')}`, prev = `${r.py}-${String(r.prevMonth).padStart(2, '0')}`;
+    saved.forEach(o => {
+        if (!o.date) return;
+        const p = o.date.slice(0, 7), d = +o.date.slice(8, 10);
+        if (p !== cur && p !== prev) return;
+        const w = weeks.find(x => d >= x.a && d <= x.b) || weeks[weeks.length - 1];
+        if (p === prev) w.prev += orderGrandTotal(o);
+        else if (d <= r.dayN) w.done += orderGrandTotal(o);
+        else w.ahead += orderGrandTotal(o);
+    });
+    return weeks;
+}
+function _dashRevChart(weeks, r) {
+    const max = Math.max(...weeks.map(w => Math.max(w.done + w.ahead, w.prev)), 1);
+    const W = 326, base = 126, slot = W / weeks.length, k = 108 / max;
+    const hasPrev = weeks.some(w => w.prev > 0);
+    const rect = (x, v, width, color) => v > 0 ? `<rect x="${x.toFixed(1)}" y="${(base - v * k).toFixed(1)}" width="${width.toFixed(1)}" height="${(v * k).toFixed(1)}" rx="2" fill="${color}"/>` : '';
+    let svg = `<line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="#e6e1d3"/>`;
+    weeks.forEach((w, i) => {
+        const mid = i * slot + slot / 2, sum = w.done + w.ahead, bw = Math.min(slot * 0.34, 22);
+        const x = hasPrev ? mid + 1 : mid - bw / 2;
+        if (hasPrev) svg += rect(mid - bw - 1, w.prev, bw, '#d3cdbb');
+        svg += rect(x, sum, bw, '#bfd0b8') + rect(x, w.done, bw, '#7c9473');
+        if (sum > 0) svg += `<text x="${(x + bw / 2).toFixed(1)}" y="${(base - sum * k - 4).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#322f28">${escapeHtml(Math.round(sum).toLocaleString(typeof currentLang !== 'undefined' ? currentLang : undefined))}</text>`;
+        svg += `<text x="${mid.toFixed(1)}" y="143" text-anchor="middle" font-size="11" font-weight="600" fill="#8a8473">${w.a === w.b ? w.a : w.a + '–' + w.b}</text>`;
+    });
+    const leg = (color, text) => `<span><i style="background:${color}"></i>${escapeHtml(text)}</span>`;
+    return `<svg viewBox="0 0 ${W} 150" width="100%">${svg}</svg><div class="srv-leg" style="flex-wrap:wrap">${leg('#7c9473', t('dash_rev_to_today'))}${leg('#bfd0b8', t('dash_rev_ahead'))}${hasPrev ? leg('#d3cdbb', _dashMonthShort(r.py, r.prevMonth)) : ''}</div>`;
+}
+function _dashRevTop(capKey, totals) {
+    const list = Object.entries(totals).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    if (!list.length) return '';
+    return `<div class="stcl-card"><div class="drev-cap">${escapeHtml(t(capKey))}</div>`
+        + list.map(([n, v]) => `<div class="drev-row"><span>${escapeHtml(n || t('stats_noname'))}</span><b>${_dashMoney(v)}</b></div>`).join('') + '</div>';
+}
+function dashRevRender() {
+    const body = _dashEl('dashRevBody');
+    if (!body) return;
+    const saved = _dashSavedOrders(), r = _dashRevenue(saved);
+    const month = `${r.y}-${String(r.curMonth).padStart(2, '0')}`;
+    const list = saved.filter(o => o.date && o.date.slice(0, 7) === month);
+    let title = '';
+    try { title = new Date(r.y, r.curMonth - 1, 15).toLocaleDateString(typeof currentLang !== 'undefined' ? currentLang : undefined, { month: 'long' }); } catch (e) { title = _dashMonthShort(r.y, r.curMonth); }
+    const titleEl = _dashEl('dashRevPageTitle');
+    if (titleEl) titleEl.textContent = title.charAt(0).toUpperCase() + title.slice(1);
+
+    const full = _dashStockFull();
+    const row = (key, value, color) => `<div class="drev-row"><span>${escapeHtml(t(key))}</span><b${color ? ` style="color:${color}"` : ''}>${value}</b></div>`;
+    let delta = '';
+    if (full && r.prevRev > 0) {
+        const pct = Math.round((r.revToDate / r.prevRev - 1) * 100);
+        delta = `<div class="stcl-delta ${pct < 0 ? 'dn' : 'up'}">${pct < 0 ? '▼' : '▲'} ${pct > 0 ? '+' : ''}${pct}%<span>${escapeHtml(t('dash_vs_prev'))}</span></div>`;
+    }
+    let rows = '';
+    if (full && hasPermission('can_view_costs')) {
+        const base = list.reduce((s, o) => s + orderAfterDiscount(o), 0);
+        rows += row('dash_profit_s', _dashMoney(r.profit) + (base > 0 ? ` · ${Math.round(r.profit / base * 100)}%` : ''), '#8a6410');
+    }
+    rows += row('dash_rev_orders', r.count);
+    if (!full) {
+        let paidC = 0, waitC = 0;
+        list.forEach(o => {
+            const st = getOrderPaymentStatus(o);
+            const grand = Math.round(st.grandAmt * 100);
+            const paid = st.status === 'paid' ? grand : Math.min(Math.round(st.paidAmt * 100), grand);
+            paidC += paid; waitC += Math.max(0, grand - paid);
+        });
+        rows += row('dash_rev_paid', _dashMoney(paidC / 100), '#4f6349') + row('dash_rev_wait', _dashMoney(waitC / 100), waitC > 0 ? '#a3493d' : '');
+    }
+    let html = `<div class="stcl-card"><div class="stcl-sum" style="margin-bottom:8px"><div><div class="stcl-big">${_dashMoney(r.revenue)}</div><div class="stcl-lbl">${escapeHtml(t('dash_rev_month'))}</div></div>${delta}</div>${rows}</div>`;
+
+    if (!full) {
+        html += `<div class="stcl-lbl" style="margin:0 4px 12px">${escapeHtml(t('dash_rev_locked'))}</div>`
+            + `<button type="button" class="drev-btn" onclick="openPlanModal()">${escapeHtml(t('lock_btn_plans'))}</button>`;
+    } else {
+        const weeks = _dashRevWeeks(saved, r);
+        if (weeks.some(w => w.done + w.ahead + w.prev > 0))
+            html += `<div class="stcl-card"><div class="drev-cap">${escapeHtml(t('dash_rev_weeks'))}</div>${_dashRevChart(weeks, r)}</div>`;
+        const cust = {}, prod = {};
+        list.forEach(o => {
+            const k = o.customer || '';
+            cust[k] = (cust[k] || 0) + orderGrandTotal(o);
+            _stItemSums(o, (it, sum) => { const p = it.product || ''; prod[p] = (prod[p] || 0) + sum; });
+        });
+        html += _dashRevTop('dash_rev_top_cust', cust) + _dashRevTop('dash_rev_top_prod', prod);
+        if (hasPlanFeature('stats')) html += `<button type="button" class="drev-btn" onclick="statsOpenRevenue()">${escapeHtml(t('dash_rev_all'))}</button>`;
+    }
+    body.innerHTML = html;
+}
+
 // Безопасна при любом состоянии данных: при ошибке в блоке — «—», страница не ломается.
 function renderDashboard() {
     if (!_dashEl('dashboard')) return;
@@ -543,6 +649,7 @@ function renderDashboard() {
             const pct = Math.round((r.revToDate / r.prevRev - 1) * 100);
             delta = `<b class="${pct < 0 ? 'neg' : ''}">${pct < 0 ? '▼' : '▲'} ${pct > 0 ? '+' : ''}${pct}%</b> ${escapeHtml(t('dash_vs_prev'))}`;
         }
+        { const c = _dashEl('dashCardRevenue'); if (c) c.classList.toggle('dashboard-card--static', !hasPermission('can_view_reports')); }
         _dashSet('dashRevDelta', delta || '&nbsp;');
         _dashSet('dashRevSpark', revAnalytics ? _dashSpark(r) : '');
         const showProfit = hasPermission('can_view_costs') && hasPlanFeature('cost_analytics');
