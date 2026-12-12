@@ -11,6 +11,7 @@
 //   docLang — язык документов и писем клиенту, если он задан страной ('en'), иначе null (выбирает пекарь);
 //   units — 'us' (американские единицы первыми, новое сырьё в фунтах, цена «за фунт»),
 //           'na' (метрические первыми, цена «за фунт»), null (как обычно);
+//   dateFmt — запись даты (v1038): 'mdy' = ММ/ДД/ГГГГ (США), 'iso' = ГГГГ-ММ-ДД (Канада), нет = ДД.ММ.ГГГГ (как раньше);
 //   cupMl — размер чашки в мл (чашки и ложки в рецептах), null — чашек нет;
 //   req — подписи реквизитов (ключи словаря) и скрытие «Код НДС»; не указанное = как у большинства стран;
 //   doc — особенности документов; src — источник и дата проверки (только для разработчика, пекарь не видит).
@@ -89,7 +90,7 @@ const COUNTRIES = [
     { code: 'US', label: 'США', labelEn: 'United States', currency: 'USD', vatRate: 0, tz: 'America/Los_Angeles', tax: 'sales',
       taxTerms: { en: { tax: 'sales tax', Tax: 'Sales tax', taxG: 'sales tax', taxI: 'sales tax' },
                   ru: { tax: 'налог с продаж', Tax: 'Налог с продаж', taxG: 'налога с продаж', taxI: 'налогом с продаж' } },
-      docLang: 'en', units: 'us', cupMl: 236.588,
+      docLang: 'en', units: 'us', cupMl: 236.588, dateFmt: 'mdy',
       // у пекарни нет номера налога; у клиента — номер освобождения от налога (resale certificate)
       req: { vatCompany: 'customers_tax_exempt_label', vatIndividual: 'customers_tax_exempt_label', hideVatOwn: true },
       rates: [ { kind: 'main', nameKey: 'vat_kind_taxable' },
@@ -97,7 +98,7 @@ const COUNTRIES = [
       src: { checked: '2026-12-10', note: 'по штатам; Невада NAC 372.605' } },
     { code: 'CA', label: 'Канада', labelEn: 'Canada', currency: 'CAD', vatRate: 0, tz: 'America/Toronto', tax: 'gst',
       taxTerms: { any: { tax: 'GST/HST', Tax: 'GST/HST', taxG: 'GST/HST', taxI: 'GST/HST' } },
-      docLang: 'en', units: 'na', cupMl: 250,
+      docLang: 'en', units: 'na', cupMl: 250, dateFmt: 'iso',
       req: { vatCompany: 'company_gst_number_label', vatIndividual: 'company_gst_number_label' },
       rates: [ { kind: 'main', nameKey: 'vat_kind_taxable' },
                { kind: 'zero', nameKey: 'vat_kind_basic', rate: 0, hintKey: 'vat_kind_hint_ca_basic' } ],
