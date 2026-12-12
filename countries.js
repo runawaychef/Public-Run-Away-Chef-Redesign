@@ -93,6 +93,8 @@ const COUNTRIES = [
     // США и Канада (v1021): налог с продаж / GST/HST, по умолчанию выключен; ставку вводит пекарь (vatRate 0)
     { code: 'US', label: 'США', labelEn: 'United States', currency: 'USD', vatRate: 0, tz: 'America/Los_Angeles', tax: 'sales',
       taxTerms: { en: { tax: 'sales tax', Tax: 'Sales tax', taxG: 'sales tax', taxI: 'sales tax' },
+                  lt: { tax: 'pardavimo mokestis', Tax: 'Pardavimo mokestis', taxG: 'pardavimo mokesčio', taxI: 'pardavimo mokesčiu', taxA: 'pardavimo mokestį' },
+                  uk: { tax: 'податок з продажу', Tax: 'Податок з продажу', taxG: 'податку з продажу', taxI: 'податком з продажу' },
                   ru: { tax: 'налог с продаж', Tax: 'Налог с продаж', taxG: 'налога с продаж', taxI: 'налогом с продаж' } },
       docLang: 'en', units: 'us', cupMl: 236.588, dateFmt: 'mdy', weekStart: 0, paper: 'letter',
       // у пекарни нет номера налога; у клиента — номер освобождения от налога (resale certificate)
@@ -101,7 +103,7 @@ const COUNTRIES = [
                { kind: 'exempt', nameKey: 'vat_kind_exempt', rate: 0, hintKey: 'vat_kind_hint_us_exempt' } ],
       src: { checked: '2026-12-10', note: 'по штатам; Невада NAC 372.605' } },
     { code: 'CA', label: 'Канада', labelEn: 'Canada', currency: 'CAD', vatRate: 0, tz: 'America/Toronto', tax: 'gst',
-      taxTerms: { any: { tax: 'GST/HST', Tax: 'GST/HST', taxG: 'GST/HST', taxI: 'GST/HST' } },
+      taxTerms: { any: { tax: 'GST/HST', Tax: 'GST/HST', taxG: 'GST/HST', taxI: 'GST/HST', taxA: 'GST/HST' } },
       docLang: 'en', units: 'na', cupMl: 250, dateFmt: 'iso', weekStart: 0, paper: 'letter',
       req: { vatCompany: 'company_gst_number_label', vatIndividual: 'company_gst_number_label' },
       rates: [ { kind: 'main', nameKey: 'vat_kind_taxable' },

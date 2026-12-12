@@ -60,7 +60,7 @@ function _loadLangScript(lang) {
     if (_langLoadPromises[lang]) return _langLoadPromises[lang];
     _langLoadPromises[lang] = new Promise((resolve) => {
         const script = document.createElement('script');
-        script.src = `i18n-${lang}.js?v=278`;
+        script.src = `i18n-${lang}.js?v=279`;
         script.onload = () => resolve();
         script.onerror = () => {
             console.error(`Не удалось загрузить язык: ${lang}`);
@@ -96,7 +96,7 @@ function t(key) {
     const taxT = _taxTerms();
     if (taxT && dict[key + '@tax'] !== undefined) {
         const terms = taxT[currentLang] || taxT.any;
-        if (terms) return dict[key + '@tax'].replace(/\{(tax|Tax|taxG|taxI)\}/g, (m, k) => terms[k]);
+        if (terms) return dict[key + '@tax'].replace(/\{(tax|Tax|taxG|taxI|taxA)\}/g, (m, k) => terms[k]);
     }
     if (dict[key] !== undefined) return dict[key];
     const base = I18N[BASE_LANG];
@@ -207,9 +207,9 @@ document.addEventListener('DOMContentLoaded', () => {
 // разбора этого <script>, и гарантированно приостанавливает разбор
 // документа до полной загрузки дописанных тегов.
 (function bootLoadLanguages() {
-    let tags = `<script src="i18n-${BASE_LANG}.js?v=278"><\/script>`;
+    let tags = `<script src="i18n-${BASE_LANG}.js?v=279"><\/script>`;
     if (currentLang !== BASE_LANG) {
-        tags += `<script src="i18n-${currentLang}.js?v=278"><\/script>`;
+        tags += `<script src="i18n-${currentLang}.js?v=279"><\/script>`;
     }
     document.write(tags);
 })();
