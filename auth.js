@@ -72,8 +72,11 @@ try {
 // (Simple Hub показывает это владельцу и позволяет фильтровать). Только учёт, на права не влияет.
 function detectSignupChannel() {
     try {
-        if ((document.referrer || '').startsWith('android-app://')) return 'google_play';
         if (_inviteLink) return 'invite';
+        // v1042: Play определяем той же проверкой, что и в оплате (billing.js): она запоминается
+        // надолго и работает без referrer. Переход по ссылке из других приложений (почта,
+        // мессенджер) тоже даёт referrer android-app://, но это не Google Play.
+        if (typeof isPlayApp === 'function' && isPlayApp()) return 'google_play';
         const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
             || window.navigator.standalone === true;
         return standalone ? 'pwa' : 'web';
