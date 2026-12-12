@@ -398,6 +398,8 @@
             content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: 149;
             height: calc(72px + env(safe-area-inset-bottom)); background: #f4f1ea; pointer-events: none;
         }
+        /* v1043: Dashboard не прокручивается — подложка здесь не нужна, а её край обрезал тени нижних плашек */
+        body:not(.app-page-open):has(#dashboard:not(.hidden))::after { display: none; }
         .bottom-nav-item {
             flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
             gap: 3px; padding: 9px 2px 8px; background: none; border: none;
