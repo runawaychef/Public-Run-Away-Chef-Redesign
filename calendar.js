@@ -23,15 +23,39 @@
 
 const _calInstances = {}; // popupId -> {hiddenInputId, labelId, onPick, badge, viewYear, viewMonth}
 
-const CAL_MONTH_NAMES_RU = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
-const CAL_MONTH_NAMES_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const CAL_WEEKDAYS_RU = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-const CAL_WEEKDAYS_EN = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
-function calMonthName(idx0) {
-    return (typeof currentLang !== 'undefined' && currentLang === 'en') ? CAL_MONTH_NAMES_EN[idx0] : CAL_MONTH_NAMES_RU[idx0];
+// v1044: ru, lt, uk — свои названия; для любого другого языка — английские.
+const CAL_MONTH_NAMES = {
+    en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+    ru: ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'],
+    lt: ['Sausis', 'Vasaris', 'Kovas', 'Balandis', 'Gegužė', 'Birželis', 'Liepa', 'Rugpjūtis', 'Rugsėjis', 'Spalis', 'Lapkritis', 'Gruodis'],
+    uk: ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень', 'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень']
+};
+// Дни недели, всегда с понедельника (на этот порядок опираются и другие файлы)
+const CAL_WEEKDAYS = {
+    en: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
+    ru: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
+    lt: ['Pr', 'An', 'Tr', 'Kt', 'Pn', 'Št', 'Sk'],
+    uk: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд']
+};
+function _calByLang(table) {
+    return (typeof currentLang !== 'undefined' && table[currentLang]) || table.en;
 }
-function calWeekdays() {
-    return (typeof currentLang !== 'undefined' && currentLang === 'en') ? CAL_WEEKDAYS_EN : CAL_WEEKDAYS_RU;
+function calMonthName(idx0) { return _calByLang(CAL_MONTH_NAMES)[idx0]; }
+function calWeekdays() { return _calByLang(CAL_WEEKDAYS); }
+
+// v1044: первый день недели в сетке календаря по стране (countries.js, weekStart: 0 = воскресенье).
+// Только вид календаря: недели в заказах и отчётах по-прежнему с понедельника.
+function calWeekStart() {
+    try { return (typeof orgCountryCard === 'function' && (orgCountryCard() || {}).weekStart === 0) ? 0 : 1; } catch (e) { return 1; }
+}
+// Шапка сетки в нужном порядке
+function calGridWeekdays() {
+    const w = calWeekdays();
+    return calWeekStart() === 0 ? [w[6], ...w.slice(0, 6)] : w;
+}
+// Сколько клеток прошлого месяца перед 1-м числом (m — месяц 0-11)
+function calLeadDays(y, m) {
+    return (new Date(y, m, 1).getDay() - calWeekStart() + 7) % 7;
 }
 
 function toggleCustomCalendar(popupId, hiddenInputId, labelId, opts) {
@@ -186,9 +210,7 @@ function renderCalendarPopup(popupId) {
     const now = orgNowDate();
     const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
-    const firstOfMonth = new Date(st.viewYear, st.viewMonth, 1);
-    let startDay = firstOfMonth.getDay(); // 0=Вс..6=Сб
-    startDay = startDay === 0 ? 6 : startDay - 1; // сдвиг недели на понедельник
+    const startDay = calLeadDays(st.viewYear, st.viewMonth);
     const daysInMonth = new Date(st.viewYear, st.viewMonth + 1, 0).getDate();
     const daysInPrevMonth = new Date(st.viewYear, st.viewMonth, 0).getDate();
 
@@ -260,7 +282,7 @@ function renderCalendarPopup(popupId) {
         </div>
         ${statusHtml}
         ${typeof st.extraHtml === 'function' ? st.extraHtml() : ''}
-        <div class="cal-weekdays">${calWeekdays().map(w => `<div class="cal-weekday">${w}</div>`).join('')}</div>
+        <div class="cal-weekdays">${calGridWeekdays().map(w => `<div class="cal-weekday">${w}</div>`).join('')}</div>
         <div class="cal-days">${cellsHtml}</div>
         ${footerHtml}
     `;

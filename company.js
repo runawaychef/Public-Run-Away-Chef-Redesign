@@ -35,7 +35,8 @@ const CURRENCY_OPTIONS = [
 // Выбирает подпись на текущем языке приложения (i18n.js задаёт currentLang
 // глобально) — используется и для валют, и для стран ниже.
 function _localizedLabel(option) {
-    return (typeof currentLang !== 'undefined' && currentLang === 'en' && option.labelEn) ? option.labelEn : option.label;
+    // v1044: русская подпись только для русского интерфейса, для остальных — английская
+    return (typeof currentLang !== 'undefined' && currentLang !== 'ru' && option.labelEn) ? option.labelEn : option.label;
 }
 
 function currencyLabel(code) {

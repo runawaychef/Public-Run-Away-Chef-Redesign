@@ -242,10 +242,15 @@ function getPaymentStripeColor(payInfo) {
     return '#c0685c';
 }
 
-const RU_MONTH_ABBR = ['ЯНВ', 'ФЕВ', 'МАР', 'АПР', 'МАЙ', 'ИЮН', 'ИЮЛ', 'АВГ', 'СЕН', 'ОКТ', 'НОЯ', 'ДЕК'];
-const EN_MONTH_ABBR = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+// v1044: ru, lt, uk — свои сокращения; для любого другого языка — английские.
+const MONTH_ABBR = {
+    en: ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'],
+    ru: ['ЯНВ', 'ФЕВ', 'МАР', 'АПР', 'МАЙ', 'ИЮН', 'ИЮЛ', 'АВГ', 'СЕН', 'ОКТ', 'НОЯ', 'ДЕК'],
+    lt: ['SAU', 'VAS', 'KOV', 'BAL', 'GEG', 'BIR', 'LIE', 'RGP', 'RGS', 'SPA', 'LAP', 'GRD'],
+    uk: ['СІЧ', 'ЛЮТ', 'БЕР', 'КВІ', 'ТРА', 'ЧЕР', 'ЛИП', 'СЕР', 'ВЕР', 'ЖОВ', 'ЛИС', 'ГРУ']
+};
 function monthAbbr(monthIdx0) {
-    return (typeof currentLang !== 'undefined' && currentLang === 'en') ? EN_MONTH_ABBR[monthIdx0] : RU_MONTH_ABBR[monthIdx0];
+    return ((typeof currentLang !== 'undefined' && MONTH_ABBR[currentLang]) || MONTH_ABBR.en)[monthIdx0];
 }
 function orderDateBadgeParts(iso) {
     const d = new Date(iso + 'T00:00:00');

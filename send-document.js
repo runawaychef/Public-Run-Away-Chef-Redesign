@@ -719,7 +719,7 @@ function _consCalHtml() {
     const now = typeof orgNowDate === 'function' ? orgNowDate() : new Date();
     const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const C_CAN = '#7c9473', C_OWN = '#d9a441', C_OTHER = '#b9b3a5', C_OLD = '#ddd7c8';
-    let lead = new Date(y, m - 1, 1).getDay(); lead = lead === 0 ? 6 : lead - 1;
+    const lead = calLeadDays(y, m - 1);
     const days = new Date(y, m, 0).getDate();
     const prevDays = new Date(y, m - 1, 0).getDate();
     let cells = '';
@@ -764,7 +764,7 @@ function _consCalHtml() {
             <div class="cal-title">${calMonthName(m - 1)} ${y}</div>
             <div class="cal-nav-btn" onclick="consCalShift(1)">${chev(1)}</div>
         </div>
-        <div class="cal-weekdays">${calWeekdays().map(w => `<div class="cal-weekday">${w}</div>`).join('')}</div>
+        <div class="cal-weekdays">${calGridWeekdays().map(w => `<div class="cal-weekday">${w}</div>`).join('')}</div>
         <div class="cal-days">${cells}</div>${hint}${leg}
     </div><div style="border-top:1px solid #e5e0d0; margin:12px 0 6px;"></div>`;
 }

@@ -66,7 +66,7 @@ const MONTH_NAMES_EN = [
 // родительном падеже ("за июля" уже само по себе устоявшийся у Сержа вариант
 // в этом проекте, сохраняем как есть), для английского падежей нет.
 function monthName(monthIdx0) {
-    return (typeof currentLang !== 'undefined' && currentLang === 'en') ? MONTH_NAMES_EN[monthIdx0] : MONTH_NAMES_RU[monthIdx0];
+    return (typeof currentLang !== 'undefined' && currentLang === 'ru') ? MONTH_NAMES_RU[monthIdx0] : MONTH_NAMES_EN[monthIdx0];
 }
 
 // Локаль для дат по языку интерфейса
