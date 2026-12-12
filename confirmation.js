@@ -204,7 +204,7 @@ function confRefresh() {
 
 async function _buildConfPdf(d) {
     const L = d.lang, org = d.org;
-    const pdf = await createPdfDoc();
+    const pdf = await createPdfDoc(org && org.country);   // v1039: бумага по стране
     const pageW = pdf.internal.pageSize.getWidth();
     const mx = 14;
     const money = n => moneyWithSym(Number(n).toFixed(2), d.cur);

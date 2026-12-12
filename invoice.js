@@ -424,7 +424,7 @@ async function freezeDocumentSnapshot(order, docType, existing, opts) {
     return snapshot;
 }
 
-// Показывает документ в предпросмотре как уменьшенную копию целой страницы A4
+// Показывает документ в предпросмотре как уменьшенную копию целой страницы (A4 или Letter по стране)
 // (настоящий размер 794px используется только "под капотом" — на экране
 // телефона он умещается целиком за счёт CSS-трансформации масштаба).
 // Точечная правка даты выставления документа для ОДНОГО конкретного счёта/накладной —
@@ -701,6 +701,7 @@ function buildDocumentHtml(docType, snapshot, lang) {
         ? `<div>${tDoc('inv_due_date', lang)}: ${formatDateDMY(dueDate)}</div>`
         : '';
 
+    const paperLetter = typeof paperForCountry === 'function' && paperForCountry(org.country) === 'letter';   // v1039: Letter 816×1056 px, A4 794×1123 px
     const amountWords = amountInWords(grandAll, org.currency_code || 'EUR', lang);
 
     // Макет рассчитан на реальную ширину A4 при 96dpi (794px) — не под экран
@@ -709,7 +710,7 @@ function buildDocumentHtml(docType, snapshot, lang) {
     // нетронутого, полноразмерного варианта — поэтому шрифты и отступы
     // подобраны как для печатной страницы, а не для мобильного экрана.
     return `
-    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#111827;width:794px;min-height:1123px;box-sizing:border-box;padding:56px;font-size:16px;background:white;">
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#111827;width:${paperLetter ? 816 : 794}px;min-height:${paperLetter ? 1056 : 1123}px;box-sizing:border-box;padding:56px;font-size:16px;background:white;">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:28px;">
             <div style="display:flex;align-items:center;gap:12px;">
                 ${org.logo_on_documents && org.logo_data_url ? `<img src="${org.logo_data_url}" style="width:96px;height:96px;border-radius:6px;object-fit:cover;flex-shrink:0;">` : ''}
@@ -832,7 +833,7 @@ async function buildDocumentPdf(docType, snapshot, lang) {
         return noCols ? base : [...base, money(lineVat), item.vatPct || (multi ? docPctLabel(docLines[idx].rate) : vatPctLabel), money(lineSubtotal)];
     });
 
-    const pdf = await createPdfDoc();
+    const pdf = await createPdfDoc(org.country);   // v1039: бумага по стране документа
     const pageW = pdf.internal.pageSize.getWidth();
     const marginX = 14;
 
