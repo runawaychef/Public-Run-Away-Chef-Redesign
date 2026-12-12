@@ -171,7 +171,7 @@ function _renderOrderConf() {
             ${_confSummaryRows(d, L, money).map((r, i) => `<div style="text-align:right;margin-top:${i === 0 ? 8 : 2}px;color:#666;">${esc(r.label)}: ${esc(r.value)}</div>`).join('')}
             <div style="text-align:right;margin-top:8px;font-size:14px;font-weight:700;">${esc(tDoc('conf_total', L))}: ${money(d.tot.grand)}</div>
             ${status ? `<div style="text-align:right;margin-top:2px;color:${unpaid ? '#a3493d' : '#4f6349'};">${esc(status)}</div>` : ''}
-            <div style="margin-top:18px;font-size:10.5px;color:#999;border-top:1px solid #eee;padding-top:8px;">${esc(tDoc('conf_note', L))}</div>
+            <div style="margin-top:18px;font-size:10.5px;color:#999;border-top:1px solid #eee;padding-top:8px;">${esc(tDoc(d.salesTax ? 'conf_note_salestax' : 'conf_note', L))}</div>
         </div>
         <button id="orderConfShareBtn" class="pill-btn w-full justify-center" style="margin-top:12px;" onclick="shareOrderConfirmation()"><span>${esc(t('conf_share_btn'))}</span></button>
         ${canMail ? `<button id="orderConfMailBtn" class="pill-btn-secondary w-full justify-center" style="margin-top:8px;" onclick="emailOrderConfirmation()"><span>${esc(t('send_email_btn'))}</span></button>
@@ -258,7 +258,7 @@ async function _buildConfPdf(d) {
     }
     y += 12;
     pdf.setFontSize(8.5); pdf.setFont('Roboto', 'normal'); pdf.setTextColor(150, 150, 150);
-    pdf.text(pdf.splitTextToSize(tDoc('conf_note', L), pageW - mx * 2), mx, y);
+    pdf.text(pdf.splitTextToSize(tDoc(d.salesTax ? 'conf_note_salestax' : 'conf_note', L), pageW - mx * 2), mx, y);
     return pdf;
 }
 
