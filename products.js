@@ -675,9 +675,20 @@ function fillPdVatKind(kind) {
     if (!box || !sel) return;
     const show = vatKindChoiceVisible();
     box.classList.toggle('hidden', !show);
-    if (!show) { sel.innerHTML = ''; return; }
+    if (!show) { sel.innerHTML = ''; updatePdVatHint(); return; }
     sel.innerHTML = vatKindOptionsHtml(kind || 'main');
+    updatePdVatHint();
     sel.disabled = typeof canEditMenu === 'function' ? !canEditMenu() : false;
+}
+// v1047: пример под полем «Ставка налога» — для выбранного вида, если он есть в карточке страны
+function updatePdVatHint() {
+    const sel = document.getElementById('pdVatKind');
+    const hint = document.getElementById('pdVatKindHint');
+    if (!sel || !hint) return;
+    const r = sel.value ? countryRates(orgCountryCode()).find(x => x.kind === sel.value) : null;
+    const text = r && r.hintKey ? t(r.hintKey) : '';
+    hint.textContent = text;
+    hint.classList.toggle('hidden', !text);
 }
 async function savePdVatKind() {
     if (_isNewProduct) return;   // новое изделие — ставка сохраняется кнопкой «Сохранить»

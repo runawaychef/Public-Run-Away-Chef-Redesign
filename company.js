@@ -318,10 +318,25 @@ function renderCountryRates() {
     const list = document.getElementById('cmpCountryRatesList');
     if (!box || !list) return;
     const code = _cmpCurrentCountryCode || currentOrgCountry;
-    const show = _cmpVatPayer && countryHasRateChoice(code);
+    const today = getLocalDateStr(0);
+    // v1047: по стране. Список — только если у видов есть свои ненулевые ставки; если другой вид лишь
+    // «0 %» (США, Канада), показывать нечего — вместо списка подсказка, где это отметить у изделия.
+    const others = countryHasRateChoice(code) ? countryRatesCurrent(code, today).filter(r => r.kind !== 'main') : [];
+    const show = _cmpVatPayer && others.some(r => Number(r.rate) > 0);
+    const zeroOnly = _cmpVatPayer && !show && others.length > 0;
+    const howto = document.getElementById('cmpRateHowto');
+    if (howto) {
+        howto.classList.toggle('hidden', !zeroOnly);
+        howto.textContent = zeroOnly ? t('company_rate_howto').replace('{menu}', t('nav_products')).replace('{field}', t('vat_kind_field')) : '';
+    }
+    const warn = document.getElementById('cmpRateZero');
+    if (warn) {
+        const warnKey = zeroOnly && !(Number(currentOrgVatRate) > 0) ? { US: 'company_rate_zero_us', CA: 'company_rate_zero_ca' }[code] : null;
+        warn.classList.toggle('hidden', !warnKey);
+        warn.textContent = warnKey ? t(warnKey) : '';
+    }
     box.classList.toggle('hidden', !show);
     if (!show) { list.innerHTML = ''; return; }
-    const today = getLocalDateStr(0);
     const mainPct = Math.round((Number(currentOrgVatRate) || 0) * 10000) / 100;
     list.innerHTML = countryRatesCurrent(code, today).map(r => {
         const pct = r.kind === 'main' ? mainPct : Math.round((Number(r.rate) || 0) * 10000) / 100;

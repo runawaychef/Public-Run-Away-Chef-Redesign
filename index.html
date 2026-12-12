@@ -2946,7 +2946,8 @@ function hideSplashScreen() {
                     <!-- v1030: ставка налога изделия — только при галке налога и выборе ставок в стране -->
                     <div id="pdVatKindBox" class="hidden mb-2">
                         <label class="table-text text-gray-500" data-i18n="vat_kind_field">Ставка налога</label>
-                        <select id="pdVatKind" onchange="savePdVatKind()" class="border p-0.5 rounded-xl w-full table-text"></select>
+                        <select id="pdVatKind" onchange="updatePdVatHint(); savePdVatKind()" class="border p-0.5 rounded-xl w-full table-text"></select>
+                        <p class="text-[11px] text-gray-400 mt-0.5 hidden" id="pdVatKindHint"></p>
                     </div>
                     <button id="pdSaveNewBtn" onclick="saveNewProduct()" class="hidden pill-btn w-full justify-center mt-2" data-i18n="common_save">Сохранить</button>
                 </div>
@@ -5365,8 +5366,11 @@ function hideSplashScreen() {
 
                     </div>
                     <!-- v1029 (этап 2 налога): ставки страны — только показ; список ведёт программа (countries.js) -->
+                    <!-- v1047: ставка 0 в США/Канаде и где отметить необлагаемое изделие -->
+                    <p class="text-[11px] mt-1 hidden" id="cmpRateZero" style="color:#a3493d;"></p>
+                    <p class="text-[11px] text-gray-400 mt-1 hidden" id="cmpRateHowto"></p>
                     <div class="mt-2 hidden" id="cmpCountryRates">
-                        <div class="table-text text-gray-500" data-i18n="company_country_rates_title">Ставки вашей страны</div>
+                        <div class="table-text text-gray-500" data-i18n="company_country_rates_title">Какой налог у изделий</div>
                         <div id="cmpCountryRatesList" class="mt-1"></div>
                         <p class="text-[11px] text-gray-400 mt-0.5" data-i18n="company_country_rates_hint">Список ведёт программа. «Основная» — ставка из поля выше.</p>
                     </div>
@@ -5591,12 +5595,12 @@ function hideSplashScreen() {
 <script src="dates.js?v=13"></script>
     <script src="money.js?v=20"></script>
     <script src="countries.js?v=8"></script>
-    <script src="i18n-core.js?v=281"></script>
+    <script src="i18n-core.js?v=282"></script>
     <script src="supabaseClient.js?v=7"></script>
     <script src="cache.js?v=27"></script>
     <script src="auth.js?v=37"></script>
     <script src="employees.js?v=93"></script>
-    <script src="company.js?v=42"></script>
+    <script src="company.js?v=43"></script>
     <script src="inventory.js?v=100"></script>
     <script src="billing.js?v=30"></script>
     <script src="push.js?v=13"></script>
@@ -5604,7 +5608,7 @@ function hideSplashScreen() {
 <script src="cups.js?v=4"></script>
 <script src="batches.js?v=20"></script>
 <script src="semifinished.js?v=89"></script>
-<script src="products.js?v=79"></script>
+<script src="products.js?v=80"></script>
 <script src="customers.js?v=98"></script>
 <script src="calendar.js?v=18"></script>
 <script src="orders.js?v=215"></script>
