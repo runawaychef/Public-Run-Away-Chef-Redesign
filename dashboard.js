@@ -251,9 +251,56 @@ function _dashRenderStrip() {
     }
 }
 
+// ВРЕМЕННО (v1036, убрать после разбора): 5 нажатий на приветствие за 3 с — показать цифры замера Дашборда
+// (почему на телефоне Сержа включается самый компактный вид). Ничего не сохраняет; нажатие на табличку — закрыть.
+let _dashDiagN = 0, _dashDiagT = 0;
+function _dashDiagTap() {
+    const now = Date.now();
+    _dashDiagN = (now - _dashDiagT < 3000) ? _dashDiagN + 1 : 1;
+    _dashDiagT = now;
+    if (_dashDiagN < 5) return false;
+    _dashDiagN = 0;
+    try {
+        const root = _dashEl('dashboardRoot');
+        const cs = getComputedStyle(document.body);
+        const top = root.getBoundingClientRect().top + window.scrollY;
+        const bodyPad = parseFloat(cs.paddingBottom) || 80;
+        const avail = Math.floor(window.innerHeight - top - bodyPad - 20);
+        const was = root.className, wasMin = root.style.minHeight;
+        const h = {};
+        [['N', ''], ['C1', 'dash-compact'], ['C2', 'dash-compact dash-compact2']].forEach(([k, c]) => {
+            root.className = 'dashboard ' + c; root.style.minHeight = '0';
+            const cards = [...root.querySelectorAll('.dashboard-card')].map(e => e.offsetHeight);
+            const strip = _dashEl('dashStrip');
+            h[k] = root.offsetHeight + ' (strip ' + (strip ? strip.offsetHeight : '-') + ', max card ' + Math.max(0, ...cards) + ')';
+        });
+        root.className = was; root.style.minHeight = wasMin;
+        const big = [...root.querySelectorAll('.dashboard-card')].map(e => e.scrollHeight + '/' + e.offsetHeight).join(' ');
+        const lines = [
+            'mode: ' + (was.replace('dashboard', '').trim() || 'normal'),
+            'innerH ' + window.innerHeight + ' · vv ' + (window.visualViewport ? Math.round(window.visualViewport.height) : '-') + ' · screen ' + screen.height + ' · dpr ' + window.devicePixelRatio,
+            'top ' + Math.round(top) + ' · scrollY ' + Math.round(window.scrollY) + ' · bodyPad ' + bodyPad + ' · avail ' + avail,
+            'N ' + h.N, 'C1 ' + h.C1, 'C2 ' + h.C2,
+            'font ' + getComputedStyle(document.documentElement).fontSize + ' · width ' + root.offsetWidth,
+            'cards ' + big
+        ];
+        let box = document.getElementById('dashDiagBox');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'dashDiagBox';
+            box.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:99999;background:#322f28;color:#fff;font:12px/1.5 monospace;padding:10px 12px;border-radius:12px;white-space:pre-wrap;word-break:break-all';
+            box.onclick = () => box.remove();
+            document.body.appendChild(box);
+        }
+        box.textContent = lines.join('\n');
+    } catch (e) { console.error('dashboard: diag', e); }
+    return true;
+}
+
 // Нажатие на полоску: одно событие — сразу действие; несколько — список (события банка, затем памятные даты)
 function dashStripTap() {
     const total = _dashBankEv.length + _dashMemoList.length;
+    if (!total && _dashDiagTap()) return;
     if (!total) return;
     if (total === 1) {
         if (_dashBankEv.length) _dashBankEv[0].run();
@@ -441,17 +488,39 @@ function _dashMonthShort(year, month) {
         return w.charAt(0).toUpperCase() + w.slice(1);
     } catch (e) { return ''; }
 }
-// График «Выручка» (v1035): две полоски — этот месяц и прошлый за одинаковые дни (1…сегодня), как процент рядом.
-// Большая сумма — на всю ширину, меньшая — своей долей. Нет заказов в прошлом месяце — только полоска этого.
-function _dashBarsRev(r) {
-    const days = r.dayN > 1 ? `1–${r.dayN}` : '1';
-    const cur = Math.max(0, r.revToDate), prev = Math.max(0, r.prevRev);
-    const mx = Math.max(cur, prev);
-    const line = (cls, month, year, v) => {
-        const w = mx > 0 ? Math.max(2, Math.round(v / mx * 100)) : 0;
-        return `<div class="dc-rb-l"><span>${escapeHtml(_dashMonthShort(year, month))} ${days}</span><span>${_dashMoney(v)}</span></div><div class="dc-rb-t"><i class="${cls}" style="width:${w}%"></i></div>`;
-    };
-    return `<div class="dc-rbars">${line('c', r.curMonth, r.y, cur)}${prev > 0 ? line('p', r.prevMonth, r.py, prev) : ''}</div>`;
+// График «Выручка» (v1036, вариант «Е»): две линии нарастающей суммы — этот месяц (яркая, точка «сегодня») и прошлый (бледная, весь месяц).
+// Место между ними закрашено: зелёное — впереди прошлого месяца, красноватое — отстаём (в точке пересечения отрезок делится).
+function _dashSpark(r) {
+    const cc = r.cumCur, cp = r.cumPrev || [];
+    if (!cc || cc.length < 1) return '';
+    const total = cc[cc.length - 1], prevTotal = cp.length ? cp[cp.length - 1] : 0;
+    const maxV = Math.max(total, prevTotal, 1), W = 100, H = 50, pad = 3, n = Math.max(r.dimMax, 2);
+    const X = i => (1 + (W - 6) * i / (n - 1));
+    const Y = v => (H - pad - (H - 2 * pad) * v / maxV);
+    const f = v => v.toFixed(2);
+    const pts = (arr) => arr.map((v, i) => `${f(X(i))},${f(Y(v))}`).join(' ');
+    let svg = `<line x1="1" x2="${W - 5}" y1="${H - pad}" y2="${H - pad}" stroke="#e6e1d3" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+    if (prevTotal > 0) {
+        // Заливка между линиями по отрезкам дня i → i+1
+        const pv = i => (i < cp.length ? cp[i] : prevTotal);
+        const poly = (x1, c1, p1, x2, c2, p2, up) => `<polygon fill="${up ? '#a9bd9f' : '#e8b4aa'}" opacity=".75" points="${f(x1)},${f(Y(c1))} ${f(x2)},${f(Y(c2))} ${f(x2)},${f(Y(p2))} ${f(x1)},${f(Y(p1))}"/>`;
+        for (let i = 0; i < cc.length - 1; i++) {
+            const c1 = cc[i], c2 = cc[i + 1], p1 = pv(i), p2 = pv(i + 1);
+            const d1 = c1 - p1, d2 = c2 - p2;
+            if ((d1 >= 0 && d2 >= 0) || (d1 <= 0 && d2 <= 0)) {
+                if (d1 || d2) svg += poly(X(i), c1, p1, X(i + 1), c2, p2, (d1 + d2) >= 0);
+            } else {
+                const tt = d1 / (d1 - d2), xm = X(i) + (X(i + 1) - X(i)) * tt, vm = c1 + (c2 - c1) * tt;
+                svg += poly(X(i), c1, p1, xm, vm, vm, d1 > 0) + poly(xm, vm, vm, X(i + 1), c2, p2, d2 > 0);
+            }
+        }
+        svg += `<polyline fill="none" stroke="#d3cdbb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${pts(cp)}"/>`;
+    }
+    if (cc.length > 1) svg += `<polyline fill="none" stroke="#7c9473" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="${pts(cc)}"/>`;
+    const lastI = cc.length - 1;
+    const dx = X(lastI) / W * 100, dy = Y(total) / H * 100;
+    const legend = `<div class="dc-lg"><u style="color:#7c9473">${escapeHtml(_dashMonthShort(r.y, r.curMonth))}</u>` + (prevTotal > 0 ? `<u style="color:#d3cdbb">${escapeHtml(_dashMonthShort(r.py, r.prevMonth))}</u>` : '') + '</div>';
+    return `<div class="dc-chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${svg}</svg><i class="dc-dot" style="left:${dx.toFixed(1)}%;top:${dy.toFixed(1)}%"></i></div>${legend}`;
 }
 
 // Безопасна при любом состоянии данных: при ошибке в блоке — «—», страница не ломается.
@@ -525,7 +594,7 @@ function renderDashboard() {
             delta = `<b class="${pct < 0 ? 'neg' : ''}">${pct < 0 ? '▼' : '▲'} ${pct > 0 ? '+' : ''}${pct}%</b> ${escapeHtml(t('dash_vs_prev'))}`;
         }
         _dashSet('dashRevDelta', delta || '&nbsp;');
-        _dashSet('dashRevSpark', revAnalytics ? _dashBarsRev(r) : '');
+        _dashSet('dashRevSpark', revAnalytics ? _dashSpark(r) : '');
         const showProfit = hasPermission('can_view_costs') && hasPlanFeature('cost_analytics');
         _dashSet('dashRevenueSub', showProfit
             ? `${escapeHtml(t('dash_profit_s'))}<span> · ${_dashMoney(r.profit)}</span>`

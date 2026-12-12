@@ -1495,7 +1495,7 @@
         .dc-delta { font-size: 11.7px; font-weight: 600; color: #8d887b; white-space: nowrap; }
         .dc-delta b { color: #4f6349; font-weight: 700; } .dc-delta b.neg { color: #a3493d; }
         .dc-chart { position: relative; margin-top: 2px; }
-        .dc-chart svg { width: 100%; height: 28px; display: block; }
+        .dc-chart svg { width: 100%; height: 34px; display: block; }
         .dc-dot { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: #fff; border: 2.5px solid #5f7857; box-sizing: border-box; }
         .dc-lg { display: flex; gap: 9px; font-size: 9.5px; line-height: 1.1; color: #8d887b; margin-top: 1px; }
         .dc-lg u { text-decoration: none; display: flex; align-items: center; gap: 3px; }
@@ -1507,7 +1507,8 @@
         .dashboard.dash-compact .dc-val { margin-top: 3px; min-height: 28px; }
         .dashboard.dash-compact .dc-val .dashboard-card__value { font-size: 26px; }
         .dashboard.dash-compact .dc-bars { height: 22px; }
-        .dashboard.dash-compact .dc-chart svg { height: 26px; }
+        .dashboard.dash-compact .dc-chart svg { height: 28px; }
+        .dashboard.dash-compact2 .dc-chart svg { height: 22px; }
         .dashboard.dash-compact .dc-lg { display: none; }
         .dashboard.dash-compact .dc-foot { font-size: 11.5px; margin-top: 2px; }
         .dashboard.dash-compact2 .dashboard-card.dc2 { padding: 7px 10px 6px; }
@@ -1639,17 +1640,6 @@
         .dashboard.dash-compact .dc-debt.dbt-o2 { display: flex; }
         .dashboard.dash-compact2 .dc-debt.dbt-n2, .dashboard.dash-compact2 .dc-debt.dbt-o2 { display: none; }
         .dashboard.dash-compact2 .dc-debt.dbt-o1 { display: flex; }
-        /* v1035 «Выручка»: две полоски — этот месяц и прошлый за те же дни */
-        .dc-rbars { margin-top: 4px; }
-        .dc-rb-l { display: flex; justify-content: space-between; gap: 6px; font-size: 10.5px; font-weight: 600; color: #6b6759; margin-top: 4px; white-space: nowrap; }
-        .dc-rb-l span:first-child { overflow: hidden; text-overflow: ellipsis; }
-        .dc-rb-t { height: 8px; border-radius: 4px; background: #f1eee6; overflow: hidden; margin-top: 2px; }
-        .dc-rb-t i { display: block; height: 100%; border-radius: 4px; background: #7c9473; }
-        .dc-rb-t i.p { background: #d3cdbb; }
-        .dashboard.dash-compact .dc-rb-l { margin-top: 2px; }
-        .dashboard.dash-compact .dc-rb-t { height: 6px; }
-        .dashboard.dash-compact2 .dc-rb-l { font-size: 10px; margin-top: 1px; }
-        .dashboard.dash-compact2 .dc-rb-t { height: 5px; margin-top: 1px; }
         /* ===== /THEME-UNIFIED-DASH3 ===== */
         /* ===== THEME-UNIFIED-STOCK (28.10.2026): раздел «Склад» (ингредиенты и полуфабрикаты) в стиле плашек Dashboard =====
            Только #ingredientsList / #semiFinishedList и их панели поиска. Карточки как у заказов (парящие, красная полоска у критичных),
@@ -5598,7 +5588,7 @@ function hideSplashScreen() {
 <script src="customers.js?v=97"></script>
 <script src="calendar.js?v=17"></script>
 <script src="orders.js?v=213"></script>
-<script src="dashboard.js?v=33"></script>
+<script src="dashboard.js?v=34"></script>
 <script src="invoice.js?v=67"></script>
 <script src="send-document.js?v=56"></script>
 <script src="confirmation.js?v=12"></script>
