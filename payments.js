@@ -939,7 +939,7 @@ function _renderPaymentLastLine() {
         if (emp) src = ' · ' + escapeHtml(emp.name);
     }
     const d = String(p.paid_at || '').slice(0, 10);
-    const dateShort = d ? d.slice(8, 10) + '.' + d.slice(5, 7) : '';
+    const dateShort = formatDateDM(d);
     el.innerHTML = escapeHtml(t('pay_last_line').replace('{date}', dateShort).replace('{method}', payMethodLabel(p.method))) + src;
     el.classList.remove('hidden');
 }

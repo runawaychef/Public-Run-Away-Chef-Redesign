@@ -343,7 +343,7 @@ function _docsStatusMatch(st, status) {
 function _docsShortDate(iso) {
     const dt = new Date(iso);
     if (isNaN(dt)) return '';
-    return `${String(dt.getDate()).padStart(2, '0')}.${String(dt.getMonth() + 1).padStart(2, '0')}`;
+    return formatDateDM(`${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`);
 }
 function _docsDayDiff(fromIso, toIso) {
     return Math.floor((Date.parse(toIso) - Date.parse(fromIso)) / 86400000);

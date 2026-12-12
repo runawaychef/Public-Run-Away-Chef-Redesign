@@ -11,7 +11,9 @@
 //   docLang — язык документов и писем клиенту, если он задан страной ('en'), иначе null (выбирает пекарь);
 //   units — 'us' (американские единицы первыми, новое сырьё в фунтах, цена «за фунт»),
 //           'na' (метрические первыми, цена «за фунт»), null (как обычно);
-//   dateFmt — запись даты (v1038): 'mdy' = ММ/ДД/ГГГГ (США), 'iso' = ГГГГ-ММ-ДД (Канада), нет = ДД.ММ.ГГГГ (как раньше);
+//   dateFmt — запись даты: 'mdy' = ММ/ДД/ГГГГ (США), 'iso' = ГГГГ-ММ-ДД (Канада, Литва), 'dmy' = ДД/ММ/ГГГГ (Великобритания, ОАЭ),
+//           нет = ДД.ММ.ГГГГ; dateLoc — локаль браузера для дат и времени, если обычная по dateFmt не подходит;
+//           ДОБАВЛЯЯ НОВУЮ СТРАНУ, ОБЯЗАТЕЛЬНО ПРОВЕРИТЬ, как в ней пишут дату в документах (правило Сержа 12.12);
 //   paper — бумага документов (v1039): 'letter' (США, Канада), нет = A4;
 //   cupMl — размер чашки в мл (чашки и ложки в рецептах), null — чашек нет;
 //   req — подписи реквизитов (ключи словаря) и скрытие «Код НДС»; не указанное = как у большинства стран;
@@ -28,7 +30,7 @@
 // countryReqRules, applyCountryUnitUi, defaultIngredientUnit; cups.js; i18n-core.js TAX_TERMS; invoice.js).
 
 const COUNTRIES = [
-    { code: 'LT', label: 'Литва', labelEn: 'Lithuania', currency: 'EUR', vatRate: 0.21, tz: 'Europe/Vilnius', tax: 'vat',
+    { code: 'LT', label: 'Литва', labelEn: 'Lithuania', currency: 'EUR', vatRate: 0.21, tz: 'Europe/Vilnius', tax: 'vat', dateFmt: 'iso', dateLoc: 'lt-LT',
       req: { personalOwn: 'company_personal_code_label_lt' },
       doc: { personalCodeKey: 'company_personal_code_label_lt' },
       src: { checked: '2026-12-10', note: 'bns.lt (Сейм): 21 %, пониженные 12 % и 5 % — не еда' } },
@@ -81,11 +83,11 @@ const COUNTRIES = [
       req: { personal: 'company_ipn_label', reg: 'company_edrpou_label', hideVat: true },
       doc: { note: 'orderDocumentUaNote' },
       src: { checked: '2026-12-10', note: '20 %; 5 % на хлеб с 2027 — законопроект, не принят' } },
-    { code: 'GB', label: 'Великобритания', labelEn: 'United Kingdom', currency: 'GBP', vatRate: 0, tz: 'Europe/London', tax: 'vat',
+    { code: 'GB', label: 'Великобритания', labelEn: 'United Kingdom', currency: 'GBP', vatRate: 0, tz: 'Europe/London', tax: 'vat', dateFmt: 'dmy', dateLoc: 'en-GB',
       rates: [ { kind: 'main', nameKey: 'vat_kind_bakery', hintKey: 'vat_kind_hint_gb_zero' },
                { kind: 'standard', nameKey: 'vat_kind_standard', rate: 0.20, hintKey: 'vat_kind_hint_gb_standard' } ],
       src: { checked: '2026-12-10', note: 'HMRC 701/14: хлеб, торты 0 %; горячее, печенье в шоколаде 20 %' } },
-    { code: 'AE', label: 'ОАЭ', labelEn: 'United Arab Emirates', currency: 'AED', vatRate: 0.05, tz: 'Asia/Dubai', tax: 'vat',
+    { code: 'AE', label: 'ОАЭ', labelEn: 'United Arab Emirates', currency: 'AED', vatRate: 0.05, tz: 'Asia/Dubai', tax: 'vat', dateFmt: 'dmy', dateLoc: 'en-GB',
       src: { checked: '2026-12-10', note: '5 % — не проверено по официальным источникам' } },
     // США и Канада (v1021): налог с продаж / GST/HST, по умолчанию выключен; ставку вводит пекарь (vatRate 0)
     { code: 'US', label: 'США', labelEn: 'United States', currency: 'USD', vatRate: 0, tz: 'America/Los_Angeles', tax: 'sales',

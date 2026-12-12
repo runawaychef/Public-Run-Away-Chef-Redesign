@@ -304,7 +304,7 @@ function stockRunout(kind, id, ctx) {
 }
 
 // 'YYYY-MM-DD' → 'DD.MM'
-function _invDM(d) { return d && d.length >= 10 ? `${d.slice(8, 10)}.${d.slice(5, 7)}` : '—'; }
+function _invDM(d) { return d && d.length >= 10 ? formatDateDM(d) : '—'; }
 
 // Текст «Не хватит с 27.10 · клиент, №заказа · докупить 0,6 л»
 function stockShortLineHtml(r, unit) {

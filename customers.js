@@ -908,7 +908,7 @@ function _memoCap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
 function memoShortWhen(x) {
     if (x.n === 0) return _memoCap(t('memo_today'));
     if (x.n === 1) return _memoCap(t('memo_tomorrow'));
-    return formatDateDMY(_memoIso(x.next)).slice(0, 5);
+    return formatDateDM(_memoIso(x.next));
 }
 // Метка для карточки клиента: «♥ Сегодня», «♥ Завтра», «♥ 22.10 · через 5 дн.», при нескольких — «+1»
 function memoCustomerTagHtml(custId) {

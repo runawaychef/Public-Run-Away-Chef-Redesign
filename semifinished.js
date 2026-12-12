@@ -1315,7 +1315,7 @@ function sfConfirmExpiryInit(sf) {
     calSetFieldValue('sfConfirmExpiryDate', 'sfConfirmExpiryBtnLabel', (full && days > 0) ? expAddDays(today, days) : '');
     const hint = document.getElementById('sfConfirmExpiryHint');
     if (hint) hint.textContent = days > 0
-        ? t('exp_sf_hint').replace('{date}', formatDateDMY(today).slice(0, 5)).replace('{n}', days)
+        ? t('exp_sf_hint').replace('{date}', formatDateDM(today)).replace('{n}', days)
         : t('exp_sf_hint_none');
 }
 

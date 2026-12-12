@@ -484,8 +484,8 @@ async function expiryReload(rerender) {
     } catch (e) { console.error(e); }
 }
 
-function expFmtDM(iso) { const p = String(iso).split('-'); return p[2] + '.' + p[1]; }
-function expFmtDMY(iso) { const p = String(iso).split('-'); return p[2] + '.' + p[1] + '.' + p[0]; }
+function expFmtDM(iso) { return formatDateDM(String(iso)); }
+function expFmtDMY(iso) { return formatDateDMY(String(iso)); }
 
 // cls: exp — просрочено, soon — осталось 0..3 дня, ok — дальше
 function expStatus(iso) {

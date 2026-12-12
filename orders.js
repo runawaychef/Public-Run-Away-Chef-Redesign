@@ -121,7 +121,7 @@ function displayOrders() {
         // Статус заказа (21.10): точка 5 px после даты (цвета — как в карточках), выполненные приглушены
         const stColor = ORDER_STATUS_COLORS[order.status] || ORDER_STATUS_COLORS['принят'];
         return `<div class="ot-row${order.status === 'выполнен' ? ' ot-done' : ''}" onclick="openOrderDetail(${order.id})">
-            <span class="ot-date">${formatDateDMY(order.date).slice(0, 5)}<span class="ot-dot" style="background:${stColor};" title="${escapeHtml(orderStatusLabelCap(order.status || 'принят'))}"></span></span>
+            <span class="ot-date">${formatDateDM(order.date)}<span class="ot-dot" style="background:${stColor};" title="${escapeHtml(orderStatusLabelCap(order.status || 'принят'))}"></span></span>
             <span class="ot-cust">${escapeHtml(order.customer || t('orders_no_customer'))}</span>
             <span class="ot-pos">${itemsCount}</span>
             <span class="ot-sum">${formatMoney(orderGrandTotal(order))}</span>
@@ -2137,7 +2137,7 @@ async function loadOrdersTrash(withCleanup) {
             const cust = customers.find(c => c.id === o.customer_id);
             const custName = cust ? cust.name : t('trash_unknown_customer');
             const d = String(o.order_date || '');
-            const dateShort = d.length >= 10 ? (d.slice(8, 10) + '.' + d.slice(5, 7) + (d.slice(0, 4) !== thisYear ? '.' + d.slice(2, 4) : '')) : '—';
+            const dateShort = d.length >= 10 ? formatDateDM(d, d.slice(0, 4) !== thisYear) : '—';
             const orderDate = formatDateDMY(o.order_date || o.date);
             const orderNum = o.order_number || `#${o.id}`;
             const left = Math.max(0, Math.ceil((new Date(o.deleted_at).getTime() + TRASH_KEEP_DAYS * dayMs - Date.now()) / dayMs));

@@ -2,16 +2,34 @@
 // Чистые функции для работы с датами. Ни от чего не зависят.
 // Обычный скрипт (без модулей) — функции доступны глобально, как раньше.
 
-// Форматирование даты ГГГГ-ММ-ДД: по умолчанию ДД.ММ.ГГГГ; по карточке страны пекарни (countries.js, dateFmt) —
-// США ММ/ДД/ГГГГ, Канада ГГГГ-ММ-ДД (v1038)
+// Формат даты страны пекарни (countries.js, dateFmt): 'mdy' | 'iso' | 'dmy' | null (ДД.ММ.ГГГГ)
+function orgDateFmt() {
+    try { return (typeof orgCountryCard === 'function' && (orgCountryCard() || {}).dateFmt) || null; } catch (e) { return null; }
+}
+
+// Полная дата из ГГГГ-ММ-ДД в записи страны: США ММ/ДД/ГГГГ, Канада и Литва ГГГГ-ММ-ДД,
+// Великобритания и ОАЭ ДД/ММ/ГГГГ, остальные ДД.ММ.ГГГГ
 function formatDateDMY(isoDate) {
     if (!isoDate) return '';
     const [y, m, d] = isoDate.split('-');
-    let fmt = null;
-    try { fmt = (typeof orgCountryCard === 'function' && (orgCountryCard() || {}).dateFmt) || null; } catch (e) { fmt = null; }
+    const fmt = orgDateFmt();
     if (fmt === 'mdy') return `${m}/${d}/${y}`;
     if (fmt === 'iso') return `${y}-${m}-${d}`;
+    if (fmt === 'dmy') return `${d}/${m}/${y}`;
     return `${d}.${m}.${y}`;
+}
+
+// Короткая дата без года (v1040): ДД.ММ, ММ/ДД, ММ-ДД или ДД/ММ; withYear — с двумя цифрами года
+function formatDateDM(isoDate, withYear) {
+    if (!isoDate) return '';
+    const [y, m, d] = String(isoDate).slice(0, 10).split('-');
+    if (!d) return '';
+    const yy = withYear ? y.slice(2) : '';
+    const fmt = orgDateFmt();
+    if (fmt === 'mdy') return `${m}/${d}` + (yy ? `/${yy}` : '');
+    if (fmt === 'iso') return (yy ? `${yy}-` : '') + `${m}-${d}`;
+    if (fmt === 'dmy') return `${d}/${m}` + (yy ? `/${yy}` : '');
+    return `${d}.${m}` + (yy ? `.${yy}` : '');
 }
 
 // Понедельник недели, содержащей дату d
@@ -53,6 +71,6 @@ function monthName(monthIdx0) {
 
 // Локаль для дат по языку интерфейса
 function dateLocale() {
-    try { const f = (typeof orgCountryCard === 'function' && (orgCountryCard() || {}).dateFmt) || null; if (f === 'mdy') return 'en-US'; if (f === 'iso') return 'en-CA'; } catch (e) { }   // v1038: числовые даты по стране (США ММ/ДД/ГГГГ, Канада ГГГГ-ММ-ДД)
+    try { const c = (typeof orgCountryCard === 'function' && orgCountryCard()) || {}; if (c.dateLoc) return c.dateLoc; if (c.dateFmt === 'mdy') return 'en-US'; if (c.dateFmt === 'iso') return 'en-CA'; } catch (e) { }   // числовые даты по стране
     return ({ ru: 'ru-RU', uk: 'uk-UA', lt: 'lt-LT', en: 'en-GB' })[typeof currentLang !== 'undefined' ? currentLang : 'ru'] || 'en-GB';
 }

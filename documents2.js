@@ -232,7 +232,7 @@ function docs2RenderHome() {
     let todoSumC = 0;
     todo.forEach(o => { todoSumC += Math.round(orderGrandTotal(o) * 100); });
     const plain = c => formatMoney((c || 0) / 100);
-    const shortDate = iso => { const p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '.' + p[1] : ''; };
+    const shortDate = iso => { return formatDateDM(iso || ''); };
 
     const tiles = [
         _d2Tile({ color: 'dash-c-day', icon: 'plus', label: t('docs2_todo_t'), value: String(todo.length), click: "openDocs2Todo()", cap: todo.length ? nWord(todo.length, 'word_orders') : '',

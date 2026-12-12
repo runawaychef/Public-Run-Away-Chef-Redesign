@@ -186,8 +186,7 @@ function _billingDateLabel(iso) {
     if (!iso) return '';
     const d = new Date(iso);
     if (isNaN(d.getTime())) return '';
-    const locale = { ru: 'ru-RU', uk: 'uk-UA', lt: 'lt-LT', en: 'en-GB' }[currentLang] || 'en-GB';
-    return d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
+    return formatDateDMY(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
 }
 
 // Код ошибки из ответа Edge Function (supabase-js отдаёт Response в error.context).
