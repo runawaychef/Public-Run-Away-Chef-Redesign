@@ -142,11 +142,24 @@ function dashNewOrder() {
 }
 
 // ---------- расчёт чисел ----------
+// v1050: суммы с копейками, разделитель — точка (как в остальных суммах приложения), тысячи — пробел (en — запятая)
+function _dashNum(sum) {
+    const abs = Math.abs(Number(sum) || 0).toFixed(2), [int, cents] = abs.split('.');
+    const sep = typeof currentLang !== 'undefined' && currentLang === 'en' ? ',' : '\u00a0';
+    const sign = Number(sum) < 0 && abs !== '0.00' ? '-' : '';
+    return sign + int.replace(/\B(?=(\d{3})+(?!\d))/g, sep) + '.' + cents;
+}
 function _dashMoney(sum) {
-    let num;
-    try { num = Math.round(sum).toLocaleString(typeof currentLang !== 'undefined' ? currentLang : undefined); }
-    catch (e) { num = String(Math.round(sum)); }
-    return moneyWithSym(num, typeof currentOrgCurrency !== 'undefined' ? currentOrgCurrency : 'EUR');
+    return moneyWithSym(_dashNum(sum), typeof currentOrgCurrency !== 'undefined' ? currentOrgCurrency : 'EUR');
+}
+// Крупная «Выручка»: копейки и знак валюты мелким шрифтом; у $ знак стоит перед числом
+function _dashMoneyBig(sum) {
+    const code = typeof currentOrgCurrency !== 'undefined' ? currentOrgCurrency : 'EUR';
+    const sym = CURRENCY_SYMBOLS[code] || code || '€';
+    const [int, cents] = _dashNum(sum).split('.');
+    if (!CURRENCY_SYMBOL_BEFORE[code]) return `${int}<small>.${cents}&nbsp;${sym}</small>`;
+    const neg = int.charAt(0) === '-';
+    return `${neg ? '-' : ''}<small>${sym}</small>${neg ? int.slice(1) : int}<small>.${cents}</small>`;
 }
 
 function _dashSavedOrders() {
@@ -697,7 +710,7 @@ function renderDashboard() {
             const rv = _dashEl('dashRevenue');
             if (rv) rv.style.fontSize = digits >= 7 ? '19px' : digits >= 6 ? '23px' : '';
         }
-        _dashSet('dashRevenue', `${Math.round(r.revenue).toLocaleString(typeof currentLang !== 'undefined' ? currentLang : undefined)}&nbsp;<small>${_dashMoney(0).replace(/^[\d\s.,\u00a0\u202f]+/, '')}</small>`);
+        _dashSet('dashRevenue', _dashMoneyBig(r.revenue));
         // Сравнение с прошлым месяцем и график — аналитика: только Full (31.10); на Light/Free плашка — число и «заказов за месяц»
         const revAnalytics = _dashStockFull();
         let delta = '';
