@@ -440,8 +440,9 @@ function _dashDebtors(saved) {
         const rem = Math.max(0, Math.round(st.grandAmt * 100) - Math.round(st.paidAmt * 100));
         if (!rem) return;
         const key = String(o.customer_id || ('n:' + (o.customer || '')));
-        if (!map[key]) map[key] = { key, name: o.customer || '—', remC: 0 };
+        if (!map[key]) map[key] = { key, name: o.customer || '—', remC: 0, overC: 0 };
         map[key].remC += rem;
+        if (st.overdue) map[key].overC += rem;   // v1051: сколько из долга клиента просрочено
     });
     return Object.values(map).sort((a, b) => b.remC - a.remC);
 }
@@ -451,7 +452,9 @@ function _dashDebtors(saved) {
 let _dashDebtKeys = [];
 function _dashDebtRows(list) {
     _dashDebtKeys = list.slice(0, 4).map(d => d.key);
-    const row = (d, i, cls) => `<div class="dc-row dc-debt ${cls}" role="button" tabindex="0" onclick="event.stopPropagation();dashOpenDebtor(${i})"><span>${escapeHtml(d.name)}</span><span class="dashboard-bad">${_dashMoney(d.remC / 100)}</span></div>`;
+    // v1051: цвет суммы — красный: просрочен весь долг; оранжевый: часть; тёмный: срок не подошёл
+    const due = d => !d.overC ? 'dc-due-none' : (d.overC >= d.remC ? 'dashboard-bad' : 'dc-due-part');
+    const row = (d, i, cls) => `<div class="dc-row dc-debt ${cls}" role="button" tabindex="0" onclick="event.stopPropagation();dashOpenDebtor(${i})"><span>${escapeHtml(d.name)}</span><span class="${due(d)}">${_dashMoney(d.remC / 100)}</span></div>`;
     let html = '';
     list.slice(0, 3).forEach((d, i) => { html += row(d, i, i ? 'dbt-n' + (i + 1) : ''); });
     [1, 2, 3].forEach(k => {
