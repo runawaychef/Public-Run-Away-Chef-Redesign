@@ -292,6 +292,63 @@ function dashFit() {
     if (root.offsetHeight > avail) root.classList.add('dash-compact');
     if (root.offsetHeight > avail) root.classList.add('dash-compact2');
     root.style.minHeight = Math.max(0, avail) + 'px';
+    dashFitRing();
+}
+
+// v1049: кольцо «Сегодня» — на треть крупнее, растёт влево и вниз (верх и правый край на месте), толщина линии прежняя.
+// Где места мало (узкий телефон, длинные подписи) — берётся самый большой диаметр, при котором кольцо не задевает текст.
+// Базовый размер, отступ сверху и справа — из CSS (.dc-today .dc-ring) для текущего вида плашек.
+function dashFitRing() {
+    const box = _dashEl('dashTodayRing'), card = box && box.closest('.dashboard-card');
+    const svg = box && box.querySelector('svg');
+    if (!card || !svg) return;
+    box.style.width = box.style.height = box.style.top = box.style.right = '';
+    const base = box.offsetWidth;
+    if (!base) return;
+    const css = getComputedStyle(box), cssTop = parseFloat(css.top), cssRight = parseFloat(css.right);
+    const stroke = base * 4.4 / 42;                                  // толщина в пикселях — как при прежнем размере
+    const top = cssTop + base / 14, right = cssRight + base / 14;    // видимые верх и правый край кольца
+    // текст плашки — прямоугольники относительно внутреннего угла карточки (offset не зависит от нажатия-масштаба)
+    const cr = card.getBoundingClientRect(), k = cr.width / card.offsetWidth || 1;
+    const rects = [];
+    card.querySelectorAll('.dc-leg div, .dc-foot, .dc-val span, .dc-date, .dashboard-card__label').forEach(el => {
+        const range = document.createRange(); range.selectNodeContents(el);
+        Array.from(range.getClientRects()).forEach(b => {
+            if (b.width) rects.push({ l: (b.left - cr.left) / k - card.clientLeft, r: (b.right - cr.left) / k - card.clientLeft,
+                                      t: (b.top - cr.top) / k - card.clientTop, b: (b.bottom - cr.top) / k - card.clientTop });
+        });
+    });
+    const free = d => {
+        const rad = d / 2, cx = card.clientWidth - right - rad, cy = top + rad;
+        return cx - rad >= 0 && cy + rad <= card.clientHeight && rects.every(q =>
+            Math.hypot(Math.max(q.l - cx, 0, cx - q.r), Math.max(q.t - cy, 0, cy - q.b)) >= rad + 5);
+    };
+    let d = base * 36 / 42 * 4 / 3;                                  // внешний диаметр: +33 %
+    while (d > 34 && !free(d)) d -= 1;
+    const size = d * 42 / 36, sw = stroke * 42 / size, r = 18 - sw / 2;
+    box.style.width = box.style.height = size + 'px';
+    box.style.top = (top - size / 14) + 'px';
+    box.style.right = (right - size / 14) + 'px';
+    const C = 2 * Math.PI * r;
+    svg.querySelectorAll('circle').forEach(c => {
+        const oldC = 2 * Math.PI * parseFloat(c.getAttribute('r'));
+        c.setAttribute('r', r.toFixed(3));
+        c.setAttribute('stroke-width', sw.toFixed(3));
+        const dash = c.getAttribute('stroke-dasharray');
+        if (!dash) return;
+        const len = parseFloat(dash) * C / oldC, off = parseFloat(c.getAttribute('stroke-dashoffset')) * C / oldC;
+        c.setAttribute('stroke-dasharray', len.toFixed(2) + ' ' + (C - len).toFixed(2));
+        c.setAttribute('stroke-dashoffset', off.toFixed(2));
+    });
+    const text = svg.querySelector('text');
+    if (text) {
+        // цифры в центре — того же размера, что раньше; если внутрь не входят (маленькое кольцо) — меньше
+        const chars = text.textContent.length;
+        const px = Math.min((chars > 4 ? 8 : 9.5) * base / 42, (d - 2 * stroke) * 0.85 / (0.6 * chars));
+        const fs = px * 42 / size;
+        text.setAttribute('font-size', fs.toFixed(2));
+        text.setAttribute('y', (21 + fs * 0.37).toFixed(2));
+    }
 }
 window.addEventListener('resize', dashFit);
 window.addEventListener('orientationchange', () => setTimeout(dashFit, 200));
