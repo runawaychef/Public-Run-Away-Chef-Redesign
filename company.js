@@ -218,7 +218,9 @@ function updateTimezoneUI() {
     if (now) {
         const d = orgNowDate();
         const pad = n => String(n).padStart(2, '0');
-        const dateStr = `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        // v1048: дата — в записи страны пекарни (formatDateDMY, dates.js)
+        const iso = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        const dateStr = `${formatDateDMY(iso)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
         now.textContent = t('company_timezone_now').replace('{time}', dateStr);
     }
 }
@@ -256,6 +258,8 @@ async function selectCountry(code) {
     updateCountrySpecificLabels();
     updateProgressiveFieldsVisibility(true);
     renderCountryRates();   // v1029: список ставок новой страны
+    updateTimezoneUI();   // v1048: дата «Сейчас в пекарне» — сразу в записи новой страны
+    calSetFieldValue('cmpVatPayerFrom', 'cmpVatPayerFromLabel', currentOrgVatPayerFrom || '');
 
     if (!found) { await saveCompanyInfo('country', code); return; }
 
