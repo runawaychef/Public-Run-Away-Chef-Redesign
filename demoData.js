@@ -882,7 +882,8 @@ function tourRenderDocsDemo() {
         _d2Tile({ color: 'dash-c-stock', icon: 'exp', label: t('docs2_export'), value: '&mdash;', footL: t('docs2_export_sub'), footR: t('docs2_soon'), cls: 'docs2-soon sth-wide' })
     ].join('');
     box.innerHTML = '<div class="tour-sample-badge">' + _tourEsc(_tt('tour_docs_badge', 'ПРИМЕР · данные выдуманные')) + '</div><div class="dashboard-grid stats-home-grid docs2-grid">' + tiles +
-        '<div class="sth-info"><i>i</i><ul><li>' + _tourEsc(_tt('tour_docs_note', 'Пример: так выглядит раздел «Документы» в режиме «По счёту».')) + '</li></ul></div></div>';
+        '</div><div class="sth-info"><i>i</i><ul><li>' + _tourEsc(_tt('tour_docs_note', 'Пример: так выглядит раздел «Документы» в режиме «По счёту».')) + '</li></ul></div>';
+    if (typeof _d2PinHint === 'function') _d2PinHint();
 }
 function _tourSetDocsPage(on) {
     try {

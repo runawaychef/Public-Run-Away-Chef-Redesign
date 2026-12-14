@@ -2220,6 +2220,10 @@
         .docs2-grid .d2t .dc-foot { border-top: 1px solid #eee9db; padding-top: 6px; margin-top: 0; }
         .docs2-grid .d2t .dc-foot.d2foot-red, .docs2-grid .d2t .dc-foot.d2foot-red span { color: #a3493d; }
         .docs2-grid .d2t .dc-val .dashboard-card__value { font-size: 20px; }
+        /* v1058: подсказка «Документов» — у нижнего меню (высоту задаёт _d2PinHint) */
+        #docs2Home { display: flex; flex-direction: column; }
+        #docs2Home > .sth-info { margin-top: auto; }
+        #docs2Home > .docs2-grid { margin-bottom: 10px; }
         .d2diffline { display: flex; align-items: center; gap: 9px; width: 100%; margin-top: 10px; padding: 9px 12px; background: #fbf3e0; border: 1px solid #ecd9ad; border-radius: 14px; font-family: inherit; font-size: 13.5px; font-weight: 700; color: #8a6a1f; cursor: pointer; text-align: left; }
         .d2diffline svg { width: 19px; height: 19px; flex-shrink: 0; }
         .d2diffline span { flex: 1; }
@@ -2301,7 +2305,7 @@
         .sth-bt span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .sth-bt b { font-weight: 800; color: #322f28; }
         .stats-home-grid .dc-bars { height: 34px; }
-        .stats-home-grid .sth-info { grid-column: 1 / -1; display: flex; gap: 8px; align-items: flex-start; border: 1.5px dashed #cfc8b6; border-radius: 16px; padding: 9px 12px; color: #6b665a; font-size: 12px; line-height: 16px; }
+        .stats-home-grid .sth-info, #docs2Home > .sth-info { grid-column: 1 / -1; display: flex; gap: 8px; align-items: flex-start; border: 1.5px dashed #cfc8b6; border-radius: 16px; padding: 9px 12px; color: #6b665a; font-size: 12px; line-height: 16px; }
         .stats-home-grid .dc-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
         .stats-home-grid .dc-foot em { font-style: normal; flex-shrink: 0; }
         .sth-info > i { flex-shrink: 0; width: 16px; height: 16px; margin-top: 0; border-radius: 50%; background: #7c9473; color: #fff; font-style: normal; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
@@ -5608,7 +5612,7 @@ function hideSplashScreen() {
 <script src="dates.js?v=14"></script>
     <script src="money.js?v=20"></script>
     <script src="countries.js?v=8"></script>
-    <script src="i18n-core.js?v=286"></script>
+    <script src="i18n-core.js?v=287"></script>
     <script src="supabaseClient.js?v=7"></script>
     <script src="cache.js?v=27"></script>
     <script src="auth.js?v=37"></script>
@@ -5631,12 +5635,12 @@ function hideSplashScreen() {
 <script src="confirmation.js?v=14"></script>
 <script src="payments.js?v=59"></script>
 <script src="documents.js?v=21"></script>
-<script src="documents2.js?v=47"></script>
+<script src="documents2.js?v=48"></script>
 <script src="bank.js?v=17"></script>
 <script src="stats.js?v=50"></script>
 <script src="history.js?v=12"></script>
 <script src="modals.js?v=36"></script>
-<script src="demoData.js?v=42"></script>
+<script src="demoData.js?v=43"></script>
 <script src="helpers.js?v=63"></script>
 <script>
 // SUPABASE_URL, SUPABASE_KEY, db перенесены в supabaseClient.js

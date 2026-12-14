@@ -258,12 +258,25 @@ function docs2RenderHome() {
     // Напоминание «Счета к отправке» — узкая строка, только когда есть что отправить
     const sendLine = unsent ? _d2Line('openDocs2Unsent()', t('docs2_send_line').replace('{n}', unsent)) : '';
 
-    box.innerHTML = `${sendLine}<div id="docs2DiffLine"></div><div class="dashboard-grid stats-home-grid docs2-grid">${tiles}
-        <div class="sth-info" onclick="d2ShowDiag()"><i>i</i><ul><li>${escapeHtml(t('docs2_info'))}</li></ul></div></div>`;
+    box.innerHTML = `${sendLine}<div id="docs2DiffLine"></div><div class="dashboard-grid stats-home-grid docs2-grid">${tiles}</div>
+        <div class="sth-info" onclick="d2ShowDiag()"><i>i</i><ul><li>${escapeHtml(t('docs2_info'))}</li></ul></div>`;
     _d2DrawDiffLine();
+    _d2PinHint();
     _d2RefreshDiffCount();
 }
 
+// Подсказка прижата к нижнему меню: растягиваем экран раздела на всю свободную высоту (v1058).
+// Если плитки и напоминания не помещаются, подсказка остаётся после них и уходит под прокрутку.
+function _d2PinHint() {
+    const box = document.getElementById('docs2Home');
+    if (!box || !box.offsetParent) return;
+    box.style.minHeight = '';
+    const r = box.getBoundingClientRect();
+    const tail = Math.max(0, document.body.getBoundingClientRect().bottom - r.bottom) + (parseFloat(getComputedStyle(document.body).marginBottom) || 0);
+    const h = Math.floor(window.innerHeight - (r.top + window.scrollY) - tail);
+    if (h > 0) box.style.minHeight = h + 'px';
+}
+window.addEventListener('resize', _d2PinHint);
 function _d2NewTiles() {
     return !!((typeof currentOrgProtected !== 'undefined' && currentOrgProtected) || Number(typeof currentOrgId !== 'undefined' ? currentOrgId : 0) === 34);
 }
@@ -753,7 +766,9 @@ function docs2RenderTodo(reapplyView) {
     const groupHtml = gl.map(g => {
         const open = _d2T.open.has(g.key);
         const body = open ? g.items.slice().sort(byDate).map(row).join('') : '';
-        const consBtn = g.items.length > 1 ? `<button type="button" class="d2btn on" onclick="event.stopPropagation(); docs2TodoIssue(${g.items.slice().sort(byDate)[0].id}, true)">${escapeHtml(t('docs_todo_issue'))}</button>` : '';
+        // Кнопка в каждой строке: один заказ — обычный счёт, два и больше — сводный (v1058)
+        const many = g.items.length > 1;
+        const consBtn = `<button type="button" class="d2btn on" onclick="event.stopPropagation(); docs2TodoIssue(${g.items.slice().sort(byDate)[0].id}, ${many})">${escapeHtml(t(many ? 'docs_todo_cons' : 'docs_todo_issue'))}</button>`;
         return `<div class="d2g"><div class="d2gh" onclick="docs2TodoToggle(this.getAttribute('data-k'))" data-k="${escapeHtml(g.key)}">
             <span class="ch">${open ? '&#8964;' : '&rsaquo;'}</span>
             <div class="nm"><b>${escapeHtml(g.title)}</b><small>${g.items.length} ${escapeHtml(nWord(g.items.length, 'word_orders'))} · ${escapeHtml(formatMoney(g.sumC / 100))}</small></div>${consBtn}</div>${body}</div>`;
