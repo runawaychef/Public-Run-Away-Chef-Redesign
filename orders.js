@@ -39,6 +39,12 @@ function resetOrdersRenderLimits() {
     _otWeeksLimit = ORDERS_WEEKS_CHUNK;
 }
 
+// v1054: если НДС в выборке нет (все заказы «без НДС») — одна сумма, без пары одинаковых чисел
+function vatSumsText(g) {
+    if (Math.round(g.net * 100) === Math.round(g.sum * 100)) return `<b>${formatMoney(g.sum)}</b> ${t('orders_sum_novat_short')}`;
+    return `${formatMoney(g.net)} ${t('orders_sum_novat_short')} · <b>${formatMoney(g.sum)}</b> ${t('orders_sum_withvat_short')}`;
+}
+
 function displayOrders() {
     if (typeof refreshDocsVisibility === 'function') refreshDocsVisibility();
     renderDraftBar();
@@ -101,7 +107,7 @@ function displayOrders() {
         const wt = calcGroupTotals(sorted, o => weekKeyOf(o) === weekKey);
         const countsText = `${wt.count} ${t('orders_orders_short')}, ${wt.qty} ${t('unit_pcs')}`;
         const sumsText = showVatSums
-            ? `${formatMoney(wt.net)} ${t('orders_sum_novat_short')} · <b>${formatMoney(wt.sum)}</b> ${t('orders_sum_withvat_short')}`
+            ? vatSumsText(wt)
             : `<b>${formatMoney(wt.sum)}</b>`;
         return `<div class="ot-week-summary">
             <span class="ot-week-counts">${countsText}</span><span class="ot-week-sums">${sumsText}</span>
@@ -1303,7 +1309,7 @@ function updateOrdersFilterSummary(filtered) {
     const wt = calcGroupTotals(filtered, () => true);
     const counts = `${wt.count} ${t('orders_orders_short')}, ${wt.qty} ${t('unit_pcs')}`;
     const sums = showVatSums
-        ? `${formatMoney(wt.net)} ${t('orders_sum_novat_short')} · <b>${formatMoney(wt.sum)}</b> ${t('orders_sum_withvat_short')}`
+        ? vatSumsText(wt)
         : `<b>${formatMoney(wt.sum)}</b>`;
     const clearX = (ordersStatusFilter || _dashUnpaidOnly) ? `<span class="ofs-x" role="button" aria-label="${escapeHtml(t('dash_clear_filter'))}" onclick="event.stopPropagation(); clearOrdersStatusFilter()">✕</span>` : '';
     el.innerHTML = `<div class="ofs-row1"><span class="ofs-filters">${escapeHtml(desc)}</span>${clearX}<span class="ofs-link">${t('orders_summary_products')} ›</span></div>
@@ -1339,7 +1345,7 @@ function openOrdersProductsModal() {
     });
     html += `<tr style="font-weight:700;"><td class="p-0.5">${t('orders_products_total')}</td><td class="p-0.5 text-right">${roundQty(tq)}</td><td class="p-0.5 text-right stats-num">${tg.toFixed(2)}</td>`
         + (showVatSums ? `<td class="p-0.5 text-right">${tv.toFixed(2)}</td>` : '') + '</tr></tbody></table>';
-    if (showVatSums) html += `<p class="text-xs mt-2" style="color:#6b7280;">${formatMoney(tg - tv)} ${t('orders_sum_novat_short')} · ${formatMoney(tg)} ${t('orders_sum_withvat_short')}</p>`;
+    if (showVatSums) html += `<p class="text-xs mt-2" style="color:#6b7280;">${vatSumsText({ net: tg - tv, sum: tg })}</p>`;
     document.getElementById('ordersProductsModalTitle').textContent = t('orders_products_title');
     document.getElementById('ordersProductsModalSub').textContent = ordersFilterDescription() + ' · ' + orders_.length + ' ' + t('orders_orders_short');
     document.getElementById('ordersProductsModalBody').innerHTML = rows.length ? html : `<p class="text-xs text-gray-400">${t('stats_no_data')}</p>`;
