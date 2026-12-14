@@ -19,17 +19,30 @@ function formatDateDMY(isoDate) {
     return `${d}.${m}.${y}`;
 }
 
-// Короткая дата без года (v1040): ДД.ММ, ММ/ДД, ММ-ДД или ДД/ММ; withYear — с двумя цифрами года
+// Короткая дата без года (v1053): день и месяц словом — «17 дек», «Dec 17», «gruod. 17».
+// Месяц — на языке приложения, порядок «Dec 17» — только для страны с записью ММ/ДД (США).
+// withYear — с двумя цифрами года: «17 дек ’25»
+const SHORT_MONTHS = {
+    ru: ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'],
+    uk: ['січ', 'лют', 'бер', 'квіт', 'трав', 'черв', 'лип', 'серп', 'вер', 'жовт', 'лист', 'груд'],
+    lt: ['saus.', 'vas.', 'kov.', 'bal.', 'geg.', 'birž.', 'liep.', 'rugp.', 'rugs.', 'spal.', 'lapkr.', 'gruod.'],
+    en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    de: ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.'],
+    pl: ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru']
+};
 function formatDateDM(isoDate, withYear) {
     if (!isoDate) return '';
     const [y, m, d] = String(isoDate).slice(0, 10).split('-');
     if (!d) return '';
-    const yy = withYear ? y.slice(2) : '';
-    const fmt = orgDateFmt();
-    if (fmt === 'mdy') return `${m}/${d}` + (yy ? `/${yy}` : '');
-    if (fmt === 'iso') return (yy ? `${yy}-` : '') + `${m}-${d}`;
-    if (fmt === 'dmy') return `${d}/${m}` + (yy ? `/${yy}` : '');
-    return `${d}.${m}` + (yy ? `.${yy}` : '');
+    const lang = (typeof currentLang !== 'undefined' && SHORT_MONTHS[currentLang]) ? currentLang : 'en';
+    const mon = SHORT_MONTHS[lang][Number(m) - 1];
+    if (!mon) return '';
+    const day = Number(d);
+    let out;
+    if (lang === 'lt' || (lang === 'en' && orgDateFmt() === 'mdy')) out = `${mon}\u00a0${day}`;
+    else if (lang === 'de') out = `${day}.\u00a0${mon}`;
+    else out = `${day}\u00a0${mon}`;
+    return withYear ? `${out} ’${y.slice(2)}` : out;
 }
 
 // Понедельник недели, содержащей дату d

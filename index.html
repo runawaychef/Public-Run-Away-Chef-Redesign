@@ -1014,6 +1014,9 @@
         #inventoryPageBody .order-card { margin-bottom: 10px; }
         /* «Умный склад» — табличный вид (21.10), в стиле таблицы «Заказов» */
         .st-head, .st-row { display: grid; grid-template-columns: minmax(0, 1fr) 62px 78px 60px; align-items: center; column-gap: 4px; }
+        html[lang="en"] .st-head:not(.trash-grid):not(.sc-grid), html[lang="en"] .st-row:not(.trash-grid):not(.sc-grid), html[lang="de"] .st-head:not(.trash-grid):not(.sc-grid), html[lang="de"] .st-row:not(.trash-grid):not(.sc-grid) { grid-template-columns: minmax(0, 1fr) 58px 72px 70px; }
+        html[lang="de"] .ot-head, html[lang="de"] .ot-row { grid-template-columns: 58px minmax(0, 1fr) 20px 66px 70px; }
+        html[lang="lt"] .st-head:not(.trash-grid):not(.sc-grid), html[lang="lt"] .st-row:not(.trash-grid):not(.sc-grid) { grid-template-columns: minmax(0, 1fr) 56px 70px 76px; }
         .st-head { margin: 4px 0 6px; padding: 9px 10px; background: #fff; border: 1px solid #e3ddcc; border-radius: 14px; font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; color: #5f6b58; font-weight: 700; line-height: 1.2; }
         .st-head span:not(:first-child), .st-row span:not(:first-child) { text-align: right; }
         .st-row { padding: 11px 0; border-bottom: 1px solid #f1efe9; cursor: pointer; font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -1025,7 +1028,9 @@
         .st-days { white-space: nowrap; font-weight: 600; }
         #inventoryPageBody .ot-island { margin-bottom: 4px; }
         /* Корзина удалённых заказов — страница (22.10): Дата | № | Клиент | Осталось */
-        .st-head.trash-grid, .st-row.trash-grid { grid-template-columns: 44px 70px minmax(0, 1fr) 56px; }
+        .st-head.trash-grid, .st-row.trash-grid { grid-template-columns: 52px 70px minmax(0, 1fr) 56px; }
+        html[lang="lt"] .st-head.trash-grid, html[lang="lt"] .st-row.trash-grid { grid-template-columns: 62px 66px minmax(0, 1fr) 54px; }
+        .st-row.trash-grid .st-num:first-child { white-space: normal; }
         .trash-grid span:nth-child(2), .trash-grid span:nth-child(3) { text-align: left !important; }
         .trash-grid .st-name { font-weight: 500; }
         .trash-left-warn { color: #a3493d; font-weight: 600; }
@@ -1133,7 +1138,8 @@
         .done-card .stripe { position: absolute; top: 0; left: 0; bottom: 0; width: 5px; border-radius: 16px 0 0 16px; }
 
         /* ── Табличный вид списка заказов: недели-«острова» + итог недели отдельной строкой ── */
-        .ot-head, .ot-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) 20px 66px 70px; align-items: center; }
+        .ot-head, .ot-row { display: grid; grid-template-columns: 54px minmax(0, 1fr) 20px 66px 70px; align-items: center; }
+        html[lang="lt"] .ot-head, html[lang="lt"] .ot-row { grid-template-columns: 66px minmax(0, 1fr) 20px 62px 66px; }
         .ot-h-pos { text-align: center; white-space: nowrap; }
         .ot-head { margin: 24px 0 6px; padding: 9px 10px; background: #fff; border: 1px solid #e3ddcc; border-radius: 14px; font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: #5f6b58; font-weight: 700; }
         .ot-h-pos { text-align: center; font-size: 9.5px; letter-spacing: 0.02em; }
@@ -5595,7 +5601,7 @@ function hideSplashScreen() {
     </div><!-- p-2 -->
 </div><!-- container -->
 
-<script src="dates.js?v=13"></script>
+<script src="dates.js?v=14"></script>
     <script src="money.js?v=20"></script>
     <script src="countries.js?v=8"></script>
     <script src="i18n-core.js?v=283"></script>
