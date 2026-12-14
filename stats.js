@@ -38,14 +38,12 @@ const STATS_TILE_ICONS = {
 };
 let _statsHomeSeq = 0;
 
-function _stNum(v) {
-    const n = Math.round(Number(v) || 0);
-    try { return n.toLocaleString(typeof currentLang !== 'undefined' ? currentLang : undefined); } catch (e) { return String(n); }
-}
+// v1052: суммы — с копейками, как на Дашборде (_dashNum, _dashMoney, _dashMoneyBig из dashboard.js)
+function _stNum(v) { return _dashNum(v); }
 function _stCur() {
     return (typeof CURRENCY_SYMBOLS !== 'undefined' && CURRENCY_SYMBOLS[typeof currentOrgCurrency !== 'undefined' ? currentOrgCurrency : 'EUR']) || '';
 }
-function _stMoneyVal(v) { return `${escapeHtml(_stNum(v))}<small>&nbsp;${escapeHtml(_stCur())}</small>`; }
+function _stMoneyVal(v) { return _dashMoneyBig(v); }
 function _stYm(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
 function _stMonthShort(year, month) {
     try {
@@ -113,13 +111,16 @@ function statsRenderHome() {
         const sums = keys.map(d => saved.filter(o => o.date && String(o.date).slice(0, 7) === _stYm(d)).reduce((s, o) => s + orderGrandTotal(o), 0));
         const mx = Math.max(...sums, 0);
         _stSet('stH1Val', _stMoneyVal(revenue));
-        _stSet('stH1Cap', escapeHtml(t('stats_cap_rev')));
+        _stSet('stH1Cap', escapeHtml(t(hasVat() ? 'stats_cap_vat' : 'stats_cap_rev')));   // v1052: с копейками длинная подпись не помещается
         _stSet('stH1Mid', mx > 0
             ? `<div class="dc-bars">${sums.map((v, i) => `<i style="height:${Math.max(6, Math.round(v / mx * 100))}%" class="${i === sums.length - 1 ? 't' : (v <= 0 ? 'z' : '')}"></i>`).join('')}</div><div class="dc-bl">${keys.map(d => `<span>${escapeHtml(_stMonthShort(d.getFullYear(), d.getMonth()))}</span>`).join('')}</div>`
             : _stNoData());
         // слева всегда период, справа: есть данные и право на себестоимость — прибыль; есть данные без права — число заказов; данных нет — пусто
-        const rightFoot = !cur ? '' : (canCost ? `<em>${escapeHtml(_stNum(profit))}&nbsp;${escapeHtml(_stCur())}</em>` : `<em>${cur}&nbsp;${escapeHtml(t('cust_tile_orders'))}</em>`);
-        _stSet('stH1Foot', `<span>${escapeHtml(mLbl)}</span>${rightFoot}`);
+        const rightFoot = !cur ? '' : (canCost ? `<em>${escapeHtml(_dashMoney(profit))}</em>` : `<em>${cur}&nbsp;${escapeHtml(t('cust_tile_orders'))}</em>`);
+        // v1052: когда показываем прибыль — подписываем, что это за число (и что она без налога)
+        _stSet('stH1Foot', cur && canCost
+            ? `<span style="white-space:normal">${escapeHtml(t(hasVat() ? 'stats_foot_profit_novat' : 'srv_profit'))}<br><em style="white-space:nowrap">${escapeHtml(_dashMoney(profit))}</em></span>`
+            : `<span>${escapeHtml(mLbl)}</span>${rightFoot}`);
     }
 
     // Суммы по клиентам за ГОД (плитка «Клиенты» — за год, как и её страница; решение владельца 31.10)
@@ -150,7 +151,7 @@ function statsRenderHome() {
             _stSet('stHWDon', `<svg viewBox="0 0 42 42" width="92" height="92">${circles}</svg>`);
             _stSet('stHWMid', rows);
         } else { _stSet('stHWDon', ''); _stSet('stHWMid', _stNoData()); }
-        _stSet('stHWFoot', `<span>${escapeHtml(t('stats_foot_year'))}${custSorted.length ? ' · ' + escapeHtml(t('stats_foot_customers').replace('{n}', custSorted.length)) : ''}</span>`);
+        _stSet('stHWFoot', `<span>${escapeHtml(t('stats_foot_year'))}${custSorted.length ? ' · ' + escapeHtml(t('stats_foot_customers').replace('{n}', custSorted.length).replace('{w}', nWord(custSorted.length, 'word_customers'))) : ''}</span>`);
     }
 
     // 4. Топ изделий по сумме
@@ -161,7 +162,7 @@ function statsRenderHome() {
         if (sorted.length) {
             const mx = sorted[0][1];
             _stSet('stH4Val', _stMoneyVal(mx));
-            _stSet('stH4Cap', escapeHtml(t('stats_cap_first') + (hasVat() ? ' · ' + t('stats_cap_vat') : '')));
+            _stSet('stH4Cap', escapeHtml(t(hasVat() ? 'stats_cap_vat' : 'stats_cap_first')));
             _stSet('stH4Mid', sorted.slice(0, 3).map(([n, v]) => `<div class="sth-br"><div class="sth-bt"><span>${escapeHtml(n)}</span><b>${escapeHtml(_stNum(v))}</b></div><div class="dc-prog"><i style="width:${mx > 0 ? Math.round(v / mx * 100) : 0}%;background:#7c9473"></i></div></div>`).join(''));
         } else { _stSet('stH4Val', '—'); _stSet('stH4Cap', ''); _stSet('stH4Mid', _stNoData()); }
         _stSet('stH4Foot', `<span>${escapeHtml(mLbl)}</span>`);
@@ -201,7 +202,7 @@ function statsRenderHome() {
                 const rows = Object.values(map).sort((a, b) => b.cost - a.cost);
                 _stSet('stH6Val', _stMoneyVal(rows.reduce((s, r) => s + r.cost, 0)));
                 _stSet('stH6Mid', rows.length ? _stRows(rows.slice(0, 3).map(r => [r.name, _stNum(r.cost)])) : _stNoData());
-                _stSet('stH6Foot', `<span>${escapeHtml(mLbl)} · ${escapeHtml(t('stats_foot_items').replace('{n}', rows.length))}</span>`);
+                _stSet('stH6Foot', `<span>${escapeHtml(mLbl)} · ${escapeHtml(t('stats_foot_items').replace('{n}', rows.length).replace('{w}', nWord(rows.length, 'word_positions')))}</span>`);
             });
         }
     }
@@ -292,7 +293,7 @@ function stclRender() {
 
     let html = `<div class="stcl-chips">${chips}</div><div class="stcl-cap">${escapeHtml(cap)}</div>`;
     html += `<div class="stcl-card"><div class="stcl-sum"><div><div class="stcl-big">${_stMoneyVal(total)}</div>`
-        + (hasVat() ? `<div class="stcl-lbl">${escapeHtml(t('stats_cap_vat'))} · ${escapeHtml(t('stats_incl_vat'))} ${escapeHtml(_stNum(vat))} ${escapeHtml(_stCur())}</div>` : '')
+        + (hasVat() ? `<div class="stcl-lbl">${escapeHtml(t('stats_cap_vat'))} · ${escapeHtml(t('stats_incl_vat'))} ${escapeHtml(_dashMoney(vat))}</div>` : '')
         + `</div>${deltaHtml}</div>`
         + `<div class="stcl-meta"><span>${escapeHtml(t('stats_customers_count'))} <b>${rows.length}</b></span><span>${escapeHtml(t('stats_orders_count'))} <b>${list.length}</b></span></div></div>`;
 
@@ -314,7 +315,7 @@ function stclRender() {
         });
         const lines = rows.map(([n, v], i) =>
             `<div class="stcl-r"><i style="background:${i < 5 ? COLS[i] : REST}"></i><span class="stcl-n">${escapeHtml(n || t('stats_noname'))}</span><b>${escapeHtml(_stNum(v))}</b><u>${Math.round(v / total * 100)}%</u></div>`).join('');
-        html += `<div class="stcl-card"><div class="stcl-chart"><svg viewBox="0 0 42 42" width="168" height="168">${circles}</svg><div class="stcl-hole"><b>${rows.length}</b><small>${escapeHtml(t('stats_customers_count').replace(':', ''))}</small></div></div>`
+        html += `<div class="stcl-card"><div class="stcl-chart"><svg viewBox="0 0 42 42" width="168" height="168">${circles}</svg><div class="stcl-hole"><b>${rows.length}</b><small>${escapeHtml(nWord(rows.length, 'word_customers'))}</small></div></div>`
             + lines + `<div class="stcl-r tot"><i style="background:transparent"></i><span class="stcl-n">${escapeHtml(t('stcl_total'))}</span><b>${escapeHtml(_stNum(total))}</b><u>100%</u></div></div>`;
     }
     body.innerHTML = html;
@@ -402,7 +403,7 @@ function srvRender() {
 
     let html = `<div class="stcl-chips">${chips}</div><div class="stcl-cap">${escapeHtml(cap)}</div>`;
     html += `<div class="stcl-card"><div class="stcl-sum"><div><div class="stcl-big">${_stMoneyVal(totRev)}</div><div class="stcl-lbl">${escapeHtml(t('srv_rev'))}</div></div>${deltaHtml}</div>`
-        + (canCost ? `<div class="stcl-meta"><span>${escapeHtml(t('srv_profit'))} <b>${escapeHtml(_stNum(totProf))} ${escapeHtml(_stCur())}</b></span><span>${escapeHtml(t('srv_margin'))} <b>${pct(totProf, totBase)}</b></span></div>` : '')
+        + (canCost ? `<div class="stcl-meta"><span>${escapeHtml(t('srv_profit'))} <b>${escapeHtml(_dashMoney(totProf))}</b></span><span>${escapeHtml(t('srv_margin'))} <b>${pct(totProf, totBase)}</b></span></div>` : '')
         + `</div>`;
 
     if (totRev <= 0) {
@@ -531,7 +532,7 @@ function stpRender() {
     });
     const nm = n => n || t('stats_noname');
     const legend = parts.map(([v, col], i) => `<div class="stn-lr"><i style="background:${col}"></i><span>${escapeHtml(i < top5.length ? nm(top5[i][0]) : t('stats_others'))}</span><u>${Math.round(v / total * 100)}%</u></div>`).join('');
-    html += `<div class="stcl-card"><div class="stn-h"><div class="stn-d"><svg viewBox="0 0 42 42" width="128" height="128">${circles}</svg><div class="stcl-hole"><b>${rows.length}</b><small>${escapeHtml(t('stats_products_count').replace(':', ''))}</small></div></div><div class="stn-lg">${legend}</div></div>`
+    html += `<div class="stcl-card"><div class="stn-h"><div class="stn-d"><svg viewBox="0 0 42 42" width="128" height="128">${circles}</svg><div class="stcl-hole"><b>${rows.length}</b><small>${escapeHtml(nWord(rows.length, 'word_products'))}</small></div></div><div class="stn-lg">${legend}</div></div>`
         + `<input id="stpQ" class="sti-q-in" type="text" value="${escapeHtml(_stp.q || '')}" placeholder="${escapeHtml(t('stats_filter_by_name'))}" oninput="stpFilter(this.value)">`
         + `<div class="stn-hd"><span class="stn-n">${escapeHtml(t('stp_h_item'))}</span><em>${escapeHtml(t('stp_h_qty'))}</em><b>${escapeHtml(t('stp_h_sum'))}</b></div><div id="stpRows"></div></div>`;
     body.innerHTML = html;
@@ -555,7 +556,7 @@ function stpRows() {
     box.innerHTML = shown.map(([n, v], i) => {
         const on = _stp.open === n, ri = rank[n];
         return `<div class="stn-it${on ? ' open' : ''}" onclick="stpOpen(${i})"><div class="stn-row"><i style="background:${ri < 5 ? COLS[ri] : REST}"></i><span class="stn-n">${escapeHtml(nm(n))}</span><em>${escapeHtml(fq(qty[n] || 0))}</em><b>${escapeHtml(_stNum(v))}</b></div>`
-            + (on ? `<div class="stn-dt"><div class="stn-full">${escapeHtml(nm(n))}</div><div class="stn-m"><span>${escapeHtml(t('stp_h_qty'))} <b>${escapeHtml(fq(qty[n] || 0))}</b></span><span>${escapeHtml(t('stp_h_sum'))} <b>${escapeHtml(_stNum(v))} ${escapeHtml(_stCur())}</b></span><span>${escapeHtml(t('stp_share'))} <b>${total > 0 ? Math.round(v / total * 100) : 0}%</b></span></div></div>` : '')
+            + (on ? `<div class="stn-dt"><div class="stn-full">${escapeHtml(nm(n))}</div><div class="stn-m"><span>${escapeHtml(t('stp_h_qty'))} <b>${escapeHtml(fq(qty[n] || 0))}</b></span><span>${escapeHtml(t('stp_h_sum'))} <b>${escapeHtml(_dashMoney(v))}</b></span><span>${escapeHtml(t('stp_share'))} <b>${total > 0 ? Math.round(v / total * 100) : 0}%</b></span></div></div>` : '')
             + '</div>';
     }).join('')
         + (!q && list.length > LIM ? `<div class="stp-more" onclick="stpToggleAll()">${escapeHtml(_stp.all ? t('stp_less') : t('stp_all').replace('{n}', list.length))}</div>` : '');
@@ -573,7 +574,7 @@ function _smTotals(bd) {
         base: list.reduce((s, o) => s + orderAfterDiscount(o), 0)
     };
 }
-function _smFmt2(v) { try { return Number(v).toLocaleString(typeof currentLang !== 'undefined' ? currentLang : undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); } catch (e) { return Number(v).toFixed(2); } }
+function _smFmt2(v) { return _dashNum(v); }
 function _smColor(p) { return p >= 50 ? '#4f6349' : (p >= 25 ? '#a07a22' : '#c0685c'); }
 function _smRows() {
     const list = (typeof products !== 'undefined' ? products : []).filter(p => !p.archived_at && (p.ingredients || []).length > 0 && p.price);
@@ -620,7 +621,7 @@ function smRender() {
     const cap = bd ? `${formatDateDMY(bd.from)} – ${formatDateDMY(bd.to)}` : t('stcl_all_cap');
     let html = `<div class="stcl-chips">${chips}</div><div class="stcl-cap">${escapeHtml(cap)}</div>`;
     html += `<div class="stcl-card"><div class="stcl-sum"><div><div class="stcl-big">${mPct == null ? '—' : Math.round(mPct) + '<small>&nbsp;%</small>'}</div><div class="stcl-lbl">${escapeHtml(t('sm_cap'))}</div></div>${deltaHtml}</div>`
-        + `<div class="stcl-meta"><span>${escapeHtml(t('srv_profit'))} <b>${escapeHtml(_stNum(cur.profit))} ${escapeHtml(_stCur())}</b></span><span>${escapeHtml(t('sm_cost'))} <b>${escapeHtml(_stNum(cur.cost))} ${escapeHtml(_stCur())}</b></span></div></div>`;
+        + `<div class="stcl-meta"><span>${escapeHtml(t('srv_profit'))} <b>${escapeHtml(_dashMoney(cur.profit))}</b></span><span>${escapeHtml(t('sm_cost'))} <b>${escapeHtml(_dashMoney(cur.cost))}</b></span></div></div>`;
 
     const rows = _smRows();
     if (!rows.length) {
@@ -634,7 +635,7 @@ function smRender() {
         + shown.map((p, i) => {
             const cost = productUnitCost(p), pct = productProfitPct(p), on = _sm.open === p.id, cl = _smColor(pct), cu = _stCur();
             return `<div class="stn-it${on ? ' open' : ''}" onclick="smOpen(${i})"><div class="smg-row"><span class="stn-n">${escapeHtml(p.name)}</span><em>${escapeHtml(_smFmt2(cost))}</em><em>${escapeHtml(_smFmt2(p.price))}</em><b style="color:${cl}">${Math.round(pct)}%</b></div>`
-                + (on ? `<div class="stn-dt" style="padding-left:0"><div class="stn-full">${escapeHtml(p.name)}</div><div class="stn-m"><span>${escapeHtml(t('sm_cost'))} <b>${escapeHtml(_smFmt2(cost))} ${escapeHtml(cu)}</b></span><span>${escapeHtml(t('sm_price'))} <b>${escapeHtml(_smFmt2(p.price))} ${escapeHtml(cu)}</b></span><span>${escapeHtml(t('sm_unit_profit'))} <b>${escapeHtml(_smFmt2(p.price - cost))} ${escapeHtml(cu)}</b></span></div></div>` : '')
+                + (on ? `<div class="stn-dt" style="padding-left:0"><div class="stn-full">${escapeHtml(p.name)}</div><div class="stn-m"><span>${escapeHtml(t('sm_cost'))} <b>${escapeHtml(_dashMoney(cost))}</b></span><span>${escapeHtml(t('sm_price'))} <b>${escapeHtml(_dashMoney(p.price))}</b></span><span>${escapeHtml(t('sm_unit_profit'))} <b>${escapeHtml(_dashMoney(p.price - cost))}</b></span></div></div>` : '')
                 + '</div>';
         }).join('')
         + (rows.length > LIM ? `<div class="stp-more" onclick="smToggleAll()">${escapeHtml(_sm.all ? t('stp_less') : t('stp_all').replace('{n}', rows.length))}</div>` : '')
@@ -714,7 +715,7 @@ function stiRows() {
     box.innerHTML = shown.map((r, i) => {
         const on = _sti.open === r.key, ri = rank[r.key], ua = r.unit ? (typeof unitAbbrev === 'function' ? unitAbbrev(r.unit) : r.unit) : '', u = ua ? ' ' + ua : '';
         return `<div class="stn-it${on ? ' open' : ''}" onclick="stiOpen(${i})"><div class="stn-row"><i style="background:${ri < 5 ? COLS[ri] : REST}"></i><span class="stn-n">${escapeHtml(nm(r.name))}</span><em class="sti-q">${escapeHtml(fq(r.qty) + u)}</em><b>${escapeHtml(_stNum(r.cost))}</b></div>`
-            + (on ? `<div class="stn-dt"><div class="stn-full">${escapeHtml(nm(r.name))}</div><div class="stn-m"><span>${escapeHtml(t('stp_h_qty'))} <b>${escapeHtml(fq(r.qty) + u)}</b></span><span>${escapeHtml(t('stp_h_sum'))} <b>${escapeHtml(_stNum(r.cost))} ${escapeHtml(cur)}</b></span><span>${escapeHtml(t('stp_share'))} <b>${total > 0 ? Math.round(r.cost / total * 100) : 0}%</b></span>${r.qty > 0 ? `<span>${escapeHtml(t('ing_avg'))} <b>${escapeHtml(_smFmt2(r.cost / r.qty))} ${escapeHtml(cur)}${ua ? '/' + escapeHtml(ua) : ''}</b></span>` : ''}</div></div>` : '')
+            + (on ? `<div class="stn-dt"><div class="stn-full">${escapeHtml(nm(r.name))}</div><div class="stn-m"><span>${escapeHtml(t('stp_h_qty'))} <b>${escapeHtml(fq(r.qty) + u)}</b></span><span>${escapeHtml(t('stp_h_sum'))} <b>${escapeHtml(_dashMoney(r.cost))}</b></span><span>${escapeHtml(t('stp_share'))} <b>${total > 0 ? Math.round(r.cost / total * 100) : 0}%</b></span>${r.qty > 0 ? `<span>${escapeHtml(t('ing_avg'))} <b>${escapeHtml(_dashMoney(r.cost / r.qty))}${ua ? '/' + escapeHtml(ua) : ''}</b></span>` : ''}</div></div>` : '')
             + '</div>';
     }).join('')
         + (!q && list.length > LIM ? `<div class="stp-more" onclick="stiToggleAll()">${escapeHtml(_sti.all ? t('stp_less') : t('stp_all').replace('{n}', list.length))}</div>` : '');
@@ -761,7 +762,7 @@ function stiRender() {
     });
     const legend = parts.map(([v, col, n]) => `<div class="stn-lr"><i style="background:${col}"></i><span>${escapeHtml(n === null ? t('stats_others') : (n || t('stats_noname')))}</span><u>${total > 0 ? Math.round(v / total * 100) : 0}%</u></div>`).join('');
     const qs = _sti.sort === 'qty';
-    html += `<div class="stcl-card"><div class="stn-h"><div class="stn-d"><svg viewBox="0 0 42 42" width="128" height="128">${circles}</svg><div class="stcl-hole"><b>${rows.length}</b><small>${escapeHtml(t('ing_hole'))}</small></div></div><div class="stn-lg">${legend}</div></div>`
+    html += `<div class="stcl-card"><div class="stn-h"><div class="stn-d"><svg viewBox="0 0 42 42" width="128" height="128">${circles}</svg><div class="stcl-hole"><b>${rows.length}</b><small>${escapeHtml(nWord(rows.length, 'word_positions'))}</small></div></div><div class="stn-lg">${legend}</div></div>`
         + `<input id="stiQ" class="sti-q-in" type="text" value="${escapeHtml(_sti.q || '')}" placeholder="${escapeHtml(t('stats_filter_by_name'))}" oninput="stiFilter(this.value)">`
         + `<div class="stp-seg" id="stiSeg"><button class="${qs ? '' : 'on'}" onclick="stiSetSort('cost')">${escapeHtml(t('ing_by_cost'))}</button><button class="${qs ? 'on' : ''}" onclick="stiSetSort('qty')">${escapeHtml(t('ing_by_qty'))}</button></div>`
         + `<div class="stn-hd"><span class="stn-n">${escapeHtml(t('ing_h_item'))}</span><em class="sti-q">${escapeHtml(t('stp_h_qty'))}</em><b>${escapeHtml(t('stp_h_sum'))}</b></div><div id="stiRows"></div></div>`;

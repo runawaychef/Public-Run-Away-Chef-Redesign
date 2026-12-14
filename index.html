@@ -2264,6 +2264,8 @@
         .stats-home-grid .dashboard-card.docs2-soon { opacity: .55; border-style: dashed; cursor: default; }
         /* ===== THEME-UNIFIED-STATS (31.10.2026): главный экран «Статистики» — 6 плиток в стиле Dashboard =====
            ОТКАТ: удалить блок + #statsHome в index.html (вернуть index-before-stathome.html), stats.js, i18n-*, sw.js. */
+        #statsHomeGrid .dc-val { gap: 4px; }
+        #statsHomeGrid .dc-cap { font-size: 11.5px; min-width: 0; }
         .stats-home-grid { grid-template-columns: 1fr 1fr; grid-template-rows: none; grid-auto-rows: auto; gap: 16px; }
         .stats-home-grid .dashboard-card { aspect-ratio: 1 / 1; min-height: 0; overflow: hidden; }
         .stats-home-grid .sth-wide { grid-column: 1 / -1; aspect-ratio: auto; }
@@ -2364,7 +2366,7 @@
         .stn-row { padding: 9px 0; }
         .stn-n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #322f28; }
         .stn-row em, .stn-hd em { font-style: normal; width: 44px; text-align: right; color: #6b665a; font-weight: 700; }
-        .stn-row b, .stn-hd b { width: 58px; text-align: right; font-weight: 800; color: #322f28; }
+        .stn-row b, .stn-hd b { width: 76px; white-space: nowrap; flex-shrink: 0; text-align: right; font-weight: 800; color: #322f28; }
         .stn-it.open { background: #f6f3ea; border-radius: 10px; margin: 0 -6px; padding: 0 6px; border-top-color: transparent; }
         .stn-dt { padding: 0 0 10px 17px; }
         .stn-full { font-size: 13px; line-height: 18px; color: #322f28; font-weight: 700; margin-bottom: 6px; word-break: break-word; }
@@ -5596,7 +5598,7 @@ function hideSplashScreen() {
 <script src="dates.js?v=13"></script>
     <script src="money.js?v=20"></script>
     <script src="countries.js?v=8"></script>
-    <script src="i18n-core.js?v=282"></script>
+    <script src="i18n-core.js?v=283"></script>
     <script src="supabaseClient.js?v=7"></script>
     <script src="cache.js?v=27"></script>
     <script src="auth.js?v=37"></script>
@@ -5621,7 +5623,7 @@ function hideSplashScreen() {
 <script src="documents.js?v=21"></script>
 <script src="documents2.js?v=44"></script>
 <script src="bank.js?v=17"></script>
-<script src="stats.js?v=49"></script>
+<script src="stats.js?v=50"></script>
 <script src="history.js?v=12"></script>
 <script src="modals.js?v=36"></script>
 <script src="demoData.js?v=40"></script>
