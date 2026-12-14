@@ -207,20 +207,16 @@ function docs2RenderHome() {
         else { wait.n++; wait.c += u.remC; }
         if (u.partial) { part.n++; part.c += u.remC; part.paidC += u.paidC; }
     });
-    let dnMonth = 0, dnUnsent = 0, lastDn = '', invMonth = 0, lastInvRaw = '';
+    let dnMonth = 0, invMonth = 0;
     // Заказы, вошедшие в действующий сводный счёт: их отдельный счёт (старые заказы) в суммах не учитываем — иначе заказ считается дважды
     const inCons = new Set();
     docs.forEach(d => { if (d.kind === 'cons' && !d.cancelled) (d.memberIds || []).forEach(id => inCons.add(id)); });
     docs.forEach(d => {
         if (d.cancelled) return;
-        // Плитка «Счета»: счета и сводные за этот месяц; номер последнего — по всем
-        if (d.kind !== 'dn' && !(d.kind === 'inv' && inCons.has(d.orderId))) {
-            if (String(d.date).slice(0, 7) === ym) invMonth++;
-            if (String(d.rawNumber || '') > lastInvRaw) { lastInvRaw = String(d.rawNumber || ''); }
-        }
+        // Плитка «Исходящие»: счета (со сводными) и накладные за этот месяц
+        if (d.kind !== 'dn' && !(d.kind === 'inv' && inCons.has(d.orderId)) && String(d.date).slice(0, 7) === ym) invMonth++;
         if (d.kind === 'dn') {
-            if (String(d.date).slice(0, 7) === ym) { dnMonth++; if (!d.sentAt && !d.deleted && !d.orderCancelled) dnUnsent++; }
-            if (String(d.rawNumber || '') > lastDn) lastDn = String(d.rawNumber || '');
+            if (String(d.date).slice(0, 7) === ym) dnMonth++;
             return;
         }
         if (d.kind === 'inv' && inCons.has(d.orderId)) return;
@@ -231,7 +227,7 @@ function docs2RenderHome() {
 
     // ---- Не отправлены: неоплаченные заказы, у которых счёт (свой или сводный) выставлен, но не отправлен клиенту ----
     const unsentL = _d2Unsent();
-    const unsent = unsentL.length, unsentC = unsentL.reduce((s, u) => s + u.remC, 0);
+    const unsent = unsentL.length;
 
     // ---- Заказы без счёта (главный документ — заказ) ----
     const todo = (typeof orders !== 'undefined' ? orders : []).filter(o => typeof orderNeedsInvoice === 'function' && orderNeedsInvoice(o));
@@ -243,17 +239,13 @@ function docs2RenderHome() {
     const tiles = [
         _d2Tile({ color: 'dash-c-day', icon: 'plus', label: t('docs2_todo_t'), value: String(todo.length), click: "openDocs2Todo()", cap: todo.length ? nWord(todo.length, 'word_orders') : '',
                   footL: todo.length ? t('docs2_todo_sum') : t('docs2_todo_ok'), footR: todo.length ? plain(todoSumC) : '' }),
-        _d2Tile({ color: 'dash-c-day', icon: 'alert', label: t('docs2_tosend_t'), value: String(unsent), click: "openDocs2Unsent()", cap: unsent ? nWord(unsent, 'word_orders') : '',
-                  footL: unsent ? t('docs2_todo_sum') : '', footR: unsent ? plain(unsentC) : '' }),
         _d2Tile({ color: 'dash-c-tom', icon: 'clock', label: t('docs_tile_wait'), value: _d2Money(wait.c + over.c), pill: wait.n + over.n, click: "openDocs2Wait('all')",
                   mid: part.n ? t('docs2_partial_line').replace('{n}', part.n) : '',
                   footL: over.n ? t('docs2_over_short') : '', footR: over.n ? plain(over.c) : '', footRed: over.n > 0 }),
         _d2Tile({ color: 'dash-c-acc', icon: 'check', label: t('docs_tile_paid'), value: _d2Paid ? _d2Money(_d2Paid.c) : '&mdash;', pill: _d2Paid ? _d2Paid.n : '', click: "openDocs2Paid()",
                   footL: _d2Paid ? t('docs2_prev_month') : '', footR: _d2Paid ? plain(_d2Paid.pc) : '' }),
-        _d2Tile({ color: 'dash-c-stock', icon: 'dn', label: t('docs_type_dn'), value: String(dnMonth), cap: t('docs2_this_month'),
-                  footL: dnUnsent ? t('docs2_dn_unsent').replace('{n}', dnUnsent) : (lastDn ? t('docs2_last') : ''), footR: dnUnsent ? '' : lastDn, click: "openDocs2Dn()" }),
-        _d2Tile({ color: 'dash-c-rev', icon: 'all', label: t('docs2_inv_t'), value: String(invMonth), cap: t('docs2_this_month'), click: "openDocs2Inv()",
-                  footL: lastInvRaw ? t('docs2_inv_last') : '', footR: lastInvRaw }),
+        _d2Tile({ color: 'dash-c-rev', icon: 'all', label: t('docs2_all'), value: String(invMonth + dnMonth), cap: t('docs2_this_month'), click: "openDocs2All()",
+                  footL: t('docs2_all_foot').replace('{i}', invMonth).replace('{d}', dnMonth) }),
         // «Входящие» и «Отчёты» — пока только рабочая пекарня и тестовая (id34); остальным — прежняя «Выгрузка»
         ...(_d2NewTiles() ? [
             _d2Tile({ color: 'dash-c-stock', icon: 'inbox', label: t('docs2_in_t'), value: '&mdash;', footL: t('docs2_in_sub'), footR: t('docs2_soon'), cls: 'docs2-soon' }),
@@ -263,7 +255,10 @@ function docs2RenderHome() {
         ])
     ].join('');
 
-    box.innerHTML = `<div id="docs2DiffLine"></div><div class="dashboard-grid stats-home-grid docs2-grid">${tiles}
+    // Напоминание «Счета к отправке» — узкая строка, только когда есть что отправить
+    const sendLine = unsent ? _d2Line('openDocs2Unsent()', t('docs2_send_line').replace('{n}', unsent)) : '';
+
+    box.innerHTML = `${sendLine}<div id="docs2DiffLine"></div><div class="dashboard-grid stats-home-grid docs2-grid">${tiles}
         <div class="sth-info" onclick="d2ShowDiag()"><i>i</i><ul><li>${escapeHtml(t('docs2_info'))}</li></ul></div></div>`;
     _d2DrawDiffLine();
     _d2RefreshDiffCount();
@@ -277,7 +272,10 @@ function _d2DrawDiffLine() {
     const el = document.getElementById('docs2DiffLine');
     if (!el) return;
     const n = _d2X.countOrg === currentOrgId ? _d2X.count : null;
-    el.innerHTML = n ? `<button type="button" class="d2diffline" onclick="openDocs2Diff()">${_d2Icon('alert')}<span>${escapeHtml(t('docs2_diff_line').replace('{n}', n))}</span><i>&rsaquo;</i></button>` : '';
+    el.innerHTML = n ? _d2Line('openDocs2Diff()', t('docs2_diff_line').replace('{n}', n)) : '';
+}
+function _d2Line(click, text) {
+    return `<button type="button" class="d2diffline" onclick="${click}">${_d2Icon('alert')}<span>${escapeHtml(text)}</span><i>&rsaquo;</i></button>`;
 }
 let _d2DiffBusy = false;
 async function _d2RefreshDiffCount() {
@@ -913,6 +911,12 @@ function docs2DnToggleAll() {
     _d2SetView(_d2View() === 'expanded' ? 'collapsed' : 'expanded');
     docs2RenderDn(true);
 }
+// Заказы без накладной (с кнопкой выставить) — открываются из фильтра списка «Исходящие»; «Назад» возвращает в список
+function openDocs2NoDn() {
+    openDocs2Dn();
+    _d2D.nodn = true;
+    docs2RenderDn(true);
+}
 function docs2DnIssue(orderId) {
     if (typeof openSendDocumentSheet === 'function') openSendDocumentSheet(orderId, 'delivery_note');
 }
@@ -985,6 +989,8 @@ function docs2RenderDn(reapplyView) {
             <span class="sm">${escapeHtml(formatMoney(g.sumC / 100))}</span></div>${body}</div>`;
     }).join('');
 
+    const titleEl = document.getElementById('docs2DnTitle');
+    if (titleEl) { const k = _d2D.nodn ? 'docs2_dn_none_t' : 'docs_type_dn'; titleEl.setAttribute('data-i18n', k); titleEl.textContent = t(k); }
     const lbl = _d2D.nodn ? t('docs2_dn_none_t') : (_d2D.unsent ? t('docs2_dn_unsent_t') : t('docs_type_dn'));
     const cntTxt = _d2D.nodn ? (base.length + ' ' + nWord(base.length, 'word_orders')) : (t('docs2_dn_word') + ': ' + base.length);
     box.innerHTML = `<div class="d2chips">
@@ -1014,19 +1020,13 @@ function openDocs2All() {
     openAppPage('docs2AllPage');
     docs2RenderAll(true);
 }
-// Плитка «Счета»: тот же список, сразу с фильтром «только счета» (фильтр можно переключить на все документы)
-function openDocs2Inv() {
-    if (!docs2Allowed()) return;
-    openDocs2All();
-    _d2A.type = 'inv';
-    docs2RenderAll(true);
-}
 // Заголовок страницы и верхней плашки — по фильтру вида документа
 function _d2AllTitle() { return t(_d2A.type === 'inv' ? 'docs2_inv_t' : (_d2A.type === 'dn' ? 'docs_type_dn' : 'docs2_all')); }
 (window._appPageOnShow = window._appPageOnShow || {}).docs2AllPage = () => docs2RenderAll(false);
 
 function docs2AllPick(field, v) {
     if (typeof closeAllFilterDropdowns === 'function') closeAllFilterDropdowns();
+    if (field === 'type' && v === 'nodn') { openDocs2NoDn(); return; }
     _d2A[field === 'per' ? 'period' : field] = v;
     docs2RenderAll(true);
 }
@@ -1097,7 +1097,8 @@ function docs2RenderAll(reapplyView, keepFocus) {
         + [...custMap.entries()].sort((a, b) => a[1].localeCompare(b[1])).map(([k, n]) => opt('cust', k, n, k === _d2A.cust)).join(''));
     const yms = [...new Set(all.map(x => x.ym).concat([_d2Months().cur]).filter(y => /^\d{4}-\d{2}$/.test(y)))].sort().reverse();
     set('docs2AdPer', opt('per', '', t('docs_period_all'), !_d2A.period) + yms.map(ym => opt('per', ym, _docsMonthLabel(ym), ym === _d2A.period)).join(''));
-    set('docs2AdType', opt('type', '', t('docs_type_all'), !_d2A.type) + opt('type', 'inv', t('docs_type_inv'), _d2A.type === 'inv') + opt('type', 'dn', t('docs_type_dn'), _d2A.type === 'dn'));
+    set('docs2AdType', opt('type', '', t('docs_type_all'), !_d2A.type) + opt('type', 'inv', t('docs_type_inv'), _d2A.type === 'inv') + opt('type', 'dn', t('docs_type_dn'), _d2A.type === 'dn')
+        + opt('type', 'nodn', t('docs2_dn_none_t') + ' \u203a', false));
     set('docs2AdSt', opt('st', '', t('docs_type_all'), !_d2A.st) + opt('st', 'paid', t('docs_tile_paid'), _d2A.st === 'paid')
         + opt('st', 'unpaid', t('docs2_unpaid_t'), _d2A.st === 'unpaid') + opt('st', 'unsent', t('docs2_unsent_t'), _d2A.st === 'unsent'));
 
