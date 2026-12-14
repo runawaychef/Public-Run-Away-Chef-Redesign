@@ -2220,6 +2220,10 @@
         .docs2-grid .d2t .dc-foot { border-top: 1px solid #eee9db; padding-top: 6px; margin-top: 0; }
         .docs2-grid .d2t .dc-foot.d2foot-red, .docs2-grid .d2t .dc-foot.d2foot-red span { color: #a3493d; }
         .docs2-grid .d2t .dc-val .dashboard-card__value { font-size: 20px; }
+        .d2diffline { display: flex; align-items: center; gap: 9px; width: 100%; margin-top: 10px; padding: 9px 12px; background: #fbf3e0; border: 1px solid #ecd9ad; border-radius: 14px; font-family: inherit; font-size: 13.5px; font-weight: 700; color: #8a6a1f; cursor: pointer; text-align: left; }
+        .d2diffline svg { width: 19px; height: 19px; flex-shrink: 0; }
+        .d2diffline span { flex: 1; }
+        .d2diffline i { font-style: normal; font-size: 18px; line-height: 1; }
         .d2chips { display: flex; gap: 6px; margin: 2px 0 10px; }
         .d2chip { flex: 1; min-width: 0; border: 1px solid #e3ddcc; background: #fff; border-radius: 14px; padding: 8px 9px; cursor: pointer; text-align: left; font-family: inherit; }
         .d2chip.on { border: 2px solid #7c9473; background: #eef2ea; padding: 7px 8px; }
@@ -4971,7 +4975,7 @@ function hideSplashScreen() {
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
                         <span data-i18n="common_back">Назад</span>
                     </button>
-                    <h2 class="text-gray-800" style="font-size:15px; font-weight:600; margin:0 0 0 auto;" data-i18n="docs2_all">Все документы</h2>
+                    <h2 class="text-gray-800" style="font-size:15px; font-weight:600; margin:0 0 0 auto;" data-i18n="docs2_all">Выставленные</h2>
                 </div>
                 <div id="docs2All" style="padding-top:2px; padding-bottom:24px;"></div>
                 <div id="docs2AdCust" class="filter-dropdown hidden" style="left:0; right:auto; min-width:230px;"></div>
@@ -5604,7 +5608,7 @@ function hideSplashScreen() {
 <script src="dates.js?v=14"></script>
     <script src="money.js?v=20"></script>
     <script src="countries.js?v=8"></script>
-    <script src="i18n-core.js?v=283"></script>
+    <script src="i18n-core.js?v=284"></script>
     <script src="supabaseClient.js?v=7"></script>
     <script src="cache.js?v=27"></script>
     <script src="auth.js?v=37"></script>
@@ -5627,7 +5631,7 @@ function hideSplashScreen() {
 <script src="confirmation.js?v=14"></script>
 <script src="payments.js?v=59"></script>
 <script src="documents.js?v=21"></script>
-<script src="documents2.js?v=44"></script>
+<script src="documents2.js?v=45"></script>
 <script src="bank.js?v=17"></script>
 <script src="stats.js?v=50"></script>
 <script src="history.js?v=12"></script>

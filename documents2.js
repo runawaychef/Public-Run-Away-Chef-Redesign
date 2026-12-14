@@ -88,6 +88,8 @@ function _d2Money(c) {
 }
 
 const _D2_ICONS = {
+    inbox: '<path d="M12 3v10M8 9l4 4 4-4"/><path d="M4 13v6a2 2 0 002 2h12a2 2 0 002-2v-6"/>',
+    report: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
     plus:  '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 15h6M13 12v6"/>',
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
     alert: '<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2v.1"/>',
@@ -247,13 +249,41 @@ function docs2RenderHome() {
         _d2Tile({ color: 'dash-c-stock', icon: 'dn', label: t('docs_type_dn'), value: String(dnMonth), cap: t('docs2_this_month'),
                   footL: dnUnsent ? t('docs2_dn_unsent').replace('{n}', dnUnsent) : (lastDn ? t('docs2_last') : ''), footR: dnUnsent ? '' : lastDn, click: "openDocs2Dn()" }),
         _d2Tile({ color: 'dash-c-rev', icon: 'all', label: t('docs2_all'), value: String(total), click: "openDocs2All()", footL: total ? t('docs2_all_foot').replace('{i}', totInv).replace('{d}', totDn) : '' }),
-        _d2Tile({ color: 'dash-c-day', icon: 'alert', label: t('docs2_diff_t'), value: _d2X.count === null ? '&mdash;' : String(_d2X.count), click: "openDocs2Diff()",
-                  cap: _d2X.count ? nWord(_d2X.count, 'word_orders') : '', footL: t('docs2_diff_sub'), cls: 'sth-wide' }),
-        _d2Tile({ color: 'dash-c-stock', icon: 'exp', label: t('docs2_export'), value: '&mdash;', footL: t('docs2_export_sub'), footR: t('docs2_soon'), cls: 'docs2-soon sth-wide' })
+        // «Входящие» и «Отчёты» — пока только рабочая пекарня и тестовая (id34); остальным — прежняя «Выгрузка»
+        ...(_d2NewTiles() ? [
+            _d2Tile({ color: 'dash-c-stock', icon: 'inbox', label: t('docs2_in_t'), value: '&mdash;', footL: t('docs2_in_sub'), footR: t('docs2_soon'), cls: 'docs2-soon' }),
+            _d2Tile({ color: 'dash-c-rev', icon: 'report', label: t('docs2_rep_t'), value: '&mdash;', footL: t('docs2_rep_sub'), footR: t('docs2_soon'), cls: 'docs2-soon' })
+        ] : [
+            _d2Tile({ color: 'dash-c-stock', icon: 'exp', label: t('docs2_export'), value: '&mdash;', footL: t('docs2_export_sub'), footR: t('docs2_soon'), cls: 'docs2-soon sth-wide' })
+        ])
     ].join('');
 
-    box.innerHTML = `<div class="dashboard-grid stats-home-grid docs2-grid">${tiles}
+    box.innerHTML = `<div id="docs2DiffLine"></div><div class="dashboard-grid stats-home-grid docs2-grid">${tiles}
         <div class="sth-info" onclick="d2ShowDiag()"><i>i</i><ul><li>${escapeHtml(t('docs2_info'))}</li></ul></div></div>`;
+    _d2DrawDiffLine();
+    _d2RefreshDiffCount();
+}
+
+function _d2NewTiles() {
+    return !!((typeof currentOrgProtected !== 'undefined' && currentOrgProtected) || Number(typeof currentOrgId !== 'undefined' ? currentOrgId : 0) === 34);
+}
+// Узкая строка «Расхождения: N» над плитками — видна только когда есть что исправлять
+function _d2DrawDiffLine() {
+    const el = document.getElementById('docs2DiffLine');
+    if (!el) return;
+    const n = _d2X.countOrg === currentOrgId ? _d2X.count : null;
+    el.innerHTML = n ? `<button type="button" class="d2diffline" onclick="openDocs2Diff()">${_d2Icon('alert')}<span>${escapeHtml(t('docs2_diff_line').replace('{n}', n))}</span><i>&rsaquo;</i></button>` : '';
+}
+let _d2DiffBusy = false;
+async function _d2RefreshDiffCount() {
+    if (_d2DiffBusy) return;
+    _d2DiffBusy = true;
+    const org = currentOrgId;
+    try {
+        const rows = await _d2DiffRows('2m');
+        if (org === currentOrgId) { _d2X.count = rows.length; _d2X.countOrg = org; _d2DrawDiffLine(); }
+    } catch (e) { console.error('Расхождения: ошибка подсчёта', e); }
+    finally { _d2DiffBusy = false; }
 }
 
 
@@ -1182,8 +1212,8 @@ function _d2DiffCalc(o, pays) {
     if (hasPay && typeof docsEnabled === 'function' && docsEnabled() && typeof orderNeedsInvoice === 'function' && orderNeedsInvoice(o)) { types.push('noinv'); lines.push(t('docs2_diff_l_noinv')); }
     return types.length ? { o, types, lines, delta, cons: !!o.consolidated_invoice_id } : null;
 }
-async function _d2DiffLoad() {
-    const scope = _d2DiffScope(_d2X.period);
+async function _d2DiffRows(period) {
+    const scope = _d2DiffScope(period);
     const byOrder = {};
     const ids = scope.map(o => o.id);
     for (let i = 0; i < ids.length; i += 100) {
@@ -1193,8 +1223,12 @@ async function _d2DiffLoad() {
         (data || []).forEach(p => { (byOrder[p.order_id] = byOrder[p.order_id] || []).push(p); });
     }
     await _loadDocSumSnapsBulk(scope);
-    _d2X.rows = scope.map(o => _d2DiffCalc(o, byOrder[o.id] || [])).filter(Boolean);
-    if (_d2X.period === '2m') _d2X.count = _d2X.rows.length;
+    return scope.map(o => _d2DiffCalc(o, byOrder[o.id] || [])).filter(Boolean);
+}
+async function _d2DiffLoad() {
+    const period = _d2X.period;
+    _d2X.rows = await _d2DiffRows(period);
+    if (period === '2m') { _d2X.count = _d2X.rows.length; _d2X.countOrg = currentOrgId; }
 }
 async function docs2DiffReload() {
     showLoading();
