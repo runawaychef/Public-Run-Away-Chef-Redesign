@@ -207,13 +207,17 @@ function docs2RenderHome() {
         else { wait.n++; wait.c += u.remC; }
         if (u.partial) { part.n++; part.c += u.remC; part.paidC += u.paidC; }
     });
-    let dnMonth = 0, dnUnsent = 0, lastDn = '', total = 0, totDn = 0, totInv = 0;
+    let dnMonth = 0, dnUnsent = 0, lastDn = '', invMonth = 0, lastInvRaw = '';
     // Заказы, вошедшие в действующий сводный счёт: их отдельный счёт (старые заказы) в суммах не учитываем — иначе заказ считается дважды
     const inCons = new Set();
     docs.forEach(d => { if (d.kind === 'cons' && !d.cancelled) (d.memberIds || []).forEach(id => inCons.add(id)); });
     docs.forEach(d => {
         if (d.cancelled) return;
-        if (!(d.kind === 'inv' && inCons.has(d.orderId))) { total++; if (d.kind === 'dn') totDn++; else totInv++; }
+        // Плитка «Счета»: счета и сводные за этот месяц; номер последнего — по всем
+        if (d.kind !== 'dn' && !(d.kind === 'inv' && inCons.has(d.orderId))) {
+            if (String(d.date).slice(0, 7) === ym) invMonth++;
+            if (String(d.rawNumber || '') > lastInvRaw) { lastInvRaw = String(d.rawNumber || ''); }
+        }
         if (d.kind === 'dn') {
             if (String(d.date).slice(0, 7) === ym) { dnMonth++; if (!d.sentAt && !d.deleted && !d.orderCancelled) dnUnsent++; }
             if (String(d.rawNumber || '') > lastDn) lastDn = String(d.rawNumber || '');
@@ -248,7 +252,8 @@ function docs2RenderHome() {
                   footL: _d2Paid ? t('docs2_prev_month') : '', footR: _d2Paid ? plain(_d2Paid.pc) : '' }),
         _d2Tile({ color: 'dash-c-stock', icon: 'dn', label: t('docs_type_dn'), value: String(dnMonth), cap: t('docs2_this_month'),
                   footL: dnUnsent ? t('docs2_dn_unsent').replace('{n}', dnUnsent) : (lastDn ? t('docs2_last') : ''), footR: dnUnsent ? '' : lastDn, click: "openDocs2Dn()" }),
-        _d2Tile({ color: 'dash-c-rev', icon: 'all', label: t('docs2_all'), value: String(total), click: "openDocs2All()", footL: total ? t('docs2_all_foot').replace('{i}', totInv).replace('{d}', totDn) : '' }),
+        _d2Tile({ color: 'dash-c-rev', icon: 'all', label: t('docs2_inv_t'), value: String(invMonth), cap: t('docs2_this_month'), click: "openDocs2Inv()",
+                  footL: lastInvRaw ? t('docs2_inv_last') : '', footR: lastInvRaw }),
         // «Входящие» и «Отчёты» — пока только рабочая пекарня и тестовая (id34); остальным — прежняя «Выгрузка»
         ...(_d2NewTiles() ? [
             _d2Tile({ color: 'dash-c-stock', icon: 'inbox', label: t('docs2_in_t'), value: '&mdash;', footL: t('docs2_in_sub'), footR: t('docs2_soon'), cls: 'docs2-soon' }),
@@ -1009,6 +1014,15 @@ function openDocs2All() {
     openAppPage('docs2AllPage');
     docs2RenderAll(true);
 }
+// Плитка «Счета»: тот же список, сразу с фильтром «только счета» (фильтр можно переключить на все документы)
+function openDocs2Inv() {
+    if (!docs2Allowed()) return;
+    openDocs2All();
+    _d2A.type = 'inv';
+    docs2RenderAll(true);
+}
+// Заголовок страницы и верхней плашки — по фильтру вида документа
+function _d2AllTitle() { return t(_d2A.type === 'inv' ? 'docs2_inv_t' : (_d2A.type === 'dn' ? 'docs_type_dn' : 'docs2_all')); }
 (window._appPageOnShow = window._appPageOnShow || {}).docs2AllPage = () => docs2RenderAll(false);
 
 function docs2AllPick(field, v) {
@@ -1144,11 +1158,12 @@ function docs2RenderAll(reapplyView, keepFocus) {
     const fl = [];
     fl.push(q ? t('docs2_search_all') : (_d2A.period ? _docsMonthLabel(_d2A.period) : t('docs2_period_none')));
     if (_d2A.cust) fl.push(custMap.get(_d2A.cust) || '');
-    if (_d2A.type) fl.push(_d2A.type === 'dn' ? t('docs_type_dn') : t('docs_type_inv'));
     if (_d2A.st) fl.push(_d2A.st === 'paid' ? t('docs_tile_paid') : (_d2A.st === 'unpaid' ? t('docs2_unpaid_t') : t('docs2_unsent_t')));
+    const titleEl = document.getElementById('docs2AllTitle');
+    if (titleEl) { titleEl.setAttribute('data-i18n', _d2A.type === 'inv' ? 'docs2_inv_t' : (_d2A.type === 'dn' ? 'docs_type_dn' : 'docs2_all')); titleEl.textContent = _d2AllTitle(); }
     const hadFocus = keepFocus && document.activeElement && document.activeElement.id === 'docs2AllQ';
     box.innerHTML = `<div class="d2chips">
-            <div class="d2chip on"><small>${escapeHtml(t('docs2_all') + ' \u00b7 ' + t('docs2_docs_line').replace('{n}', base.length))}</small><b>${escapeHtml(formatMoney(sumC / 100))}</b><em class="d2flt">${escapeHtml(fl.join(' \u00b7 '))}</em></div></div>
+            <div class="d2chip on"><small>${escapeHtml(_d2AllTitle() + ' \u00b7 ' + t('docs2_docs_line').replace('{n}', base.length))}</small><b>${escapeHtml(formatMoney(sumC / 100))}</b><em class="d2flt">${escapeHtml(fl.join(' \u00b7 '))}</em></div></div>
         <input id="docs2AllQ" type="search" class="d2search" placeholder="${escapeHtml(t('docs_search_placeholder'))}" value="${escapeHtml(_d2A.q)}" oninput="docs2AllSearch(this.value)">
         <div id="docs2WaitBar"><div class="view-toggle-pill">
             <button type="button" class="view-toggle-btn${_d2A.cust ? ' active' : ''}" onclick="toggleFilterDropdown('docs2AdCust')" title="${escapeHtml(t('stats_all_customers_short'))}">${_D2_BAR_ICONS.cust}</button>

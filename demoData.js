@@ -880,7 +880,7 @@ function tourRenderDocsDemo() {
         _d2Tile({ color: 'dash-c-tom', icon: 'clock', label: t('docs_tile_wait'), value: _d2Money(31500), pill: 4, click: no, mid: t('docs2_partial_line').replace('{n}', 1), footL: t('docs2_over_short'), footR: plain(9000) }),
         _d2Tile({ color: 'dash-c-acc', icon: 'check', label: t('docs_tile_paid'), value: _d2Money(48200), pill: 6, click: no, footL: t('docs2_prev_month'), footR: plain(39000) }),
         _d2Tile({ color: 'dash-c-stock', icon: 'dn', label: t('docs_type_dn'), value: '5', cap: t('docs2_this_month'), footL: t('docs2_dn_unsent').replace('{n}', 1), footR: '', click: no }),
-        _d2Tile({ color: 'dash-c-rev', icon: 'all', label: t('docs2_all'), value: '12', click: no, footL: t('docs2_all_foot').replace('{i}', 7).replace('{d}', 5) }),
+        _d2Tile({ color: 'dash-c-rev', icon: 'all', label: t('docs2_inv_t'), value: '7', cap: t('docs2_this_month'), click: no, footL: t('docs2_inv_last'), footR: '2026-0007' }),
         _d2Tile({ color: 'dash-c-stock', icon: 'exp', label: t('docs2_export'), value: '&mdash;', footL: t('docs2_export_sub'), footR: t('docs2_soon'), cls: 'docs2-soon sth-wide' })
     ].join('');
     box.innerHTML = '<div class="tour-sample-badge">' + _tourEsc(_tt('tour_docs_badge', 'ПРИМЕР · данные выдуманные')) + '</div><div class="dashboard-grid stats-home-grid docs2-grid">' + tiles +
