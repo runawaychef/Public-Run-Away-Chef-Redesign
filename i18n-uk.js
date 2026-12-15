@@ -1760,6 +1760,7 @@ I18N.uk = {
         docs2_inv_left: 'залишок {s}',
         docs2_over_short: 'прострочено',
         docs2_x_inrun: 'у строк',
+        docs2_x_rest: 'Решта',
         docs2_x_longest: 'найдовше',
         docs2_x_days: '{n} дн.',
         docs2_x_vsprev: 'різниця',

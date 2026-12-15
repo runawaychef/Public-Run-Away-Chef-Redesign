@@ -1761,6 +1761,7 @@ I18N.ru = {
         docs2_inv_left: 'остаток {s}',
         docs2_over_short: 'просрочено',
         docs2_x_inrun: 'в срок',
+        docs2_x_rest: 'Остальные',
         docs2_x_longest: 'дольше всего',
         docs2_x_days: '{n} дн.',
         docs2_x_vsprev: 'разница',

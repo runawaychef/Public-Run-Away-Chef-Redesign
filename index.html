@@ -2222,7 +2222,10 @@
         .docs2-grid .d2t .dc-val { flex: none; }  /* крупное число всегда сразу под заголовком — на одной высоте во всех плитках */
         .docs2-grid .d2ex { margin: auto 0 0; }
         .docs2-grid .d2ex > div { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; line-height: 19px; color: #6b665a; white-space: nowrap; }
-        .docs2-grid .d2ex > div span { overflow: hidden; text-overflow: ellipsis; }
+        .docs2-grid .d2ex > div span { display: flex; min-width: 0; overflow: hidden; }
+        .docs2-grid .d2ex > div span u { text-decoration: none; }
+        .docs2-grid .d2ex > div span .nm { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+        .docs2-grid .d2ex > div span .ct { flex-shrink: 0; }
         .docs2-grid .d2ex > div b { font-weight: 700; color: #322f28; }
         .docs2-grid .d2ex > div.red, .docs2-grid .d2ex > div.red b { color: #a3493d; }
         .docs2-grid .d2t .dc-foot { margin-top: auto; }
@@ -5620,7 +5623,7 @@ function hideSplashScreen() {
 <script src="dates.js?v=14"></script>
     <script src="money.js?v=20"></script>
     <script src="countries.js?v=8"></script>
-    <script src="i18n-core.js?v=289"></script>
+    <script src="i18n-core.js?v=290"></script>
     <script src="supabaseClient.js?v=7"></script>
     <script src="cache.js?v=27"></script>
     <script src="auth.js?v=37"></script>
@@ -5643,7 +5646,7 @@ function hideSplashScreen() {
 <script src="confirmation.js?v=14"></script>
 <script src="payments.js?v=59"></script>
 <script src="documents.js?v=21"></script>
-<script src="documents2.js?v=52"></script>
+<script src="documents2.js?v=53"></script>
 <script src="bank.js?v=17"></script>
 <script src="stats.js?v=50"></script>
 <script src="history.js?v=12"></script>

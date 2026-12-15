@@ -1762,6 +1762,7 @@ I18N.en = {
         docs2_inv_left: '{s} left',
         docs2_over_short: 'overdue',
         docs2_x_inrun: 'on time',
+        docs2_x_rest: 'Others',
         docs2_x_longest: 'longest overdue',
         docs2_x_days: '{n} d.',
         docs2_x_vsprev: 'difference',

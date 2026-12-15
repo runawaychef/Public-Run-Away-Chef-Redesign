@@ -1760,6 +1760,7 @@ I18N.lt = {
         docs2_inv_left: 'liko {s}',
         docs2_over_short: 'pradelsta',
         docs2_x_inrun: 'laiku',
+        docs2_x_rest: 'Kiti',
         docs2_x_longest: 'ilgiausiai vėluoja',
         docs2_x_days: '{n} d.',
         docs2_x_vsprev: 'skirtumas',

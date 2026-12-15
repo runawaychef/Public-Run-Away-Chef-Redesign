@@ -105,11 +105,15 @@ function _d2Icon(key) {
 
 // Плитка 8-шт. главного экрана: заголовок (+ число-значок справа), крупное значение по центру, подвал «слева — справа».
 // footR выводится как простой текст (без разметки).
+// Строки под числом: [подпись, значение, красная?, число в скобках]. Длинная подпись сокращается, число в скобках остаётся.
+function _d2ExRows(lines) {
+    return lines.map(l => `<div class="${l[2] ? 'red' : ''}"><span><u class="nm">${escapeHtml(l[0])}</u>${l[3] ? `<u class="ct">&nbsp;(${escapeHtml(String(l[3]))})</u>` : ''}</span><b>${escapeHtml(l[1])}</b></div>`).join('');
+}
 function _d2Tile(o) {
     const pill = (o.pill !== undefined && o.pill !== null && o.pill !== '') ? `<span class="d2pill">${escapeHtml(String(o.pill))}</span>` : '';
     const cap = o.cap ? `<span class="dc-cap">${escapeHtml(o.cap)}</span>` : '';
     const mid = o.mid ? `<span class="d2mid">${escapeHtml(o.mid)}</span>` : '';
-    const ex = (o.lines && o.lines.length) ? `<div class="d2ex">${o.lines.map(l => `<div class="${l[2] ? 'red' : ''}"><span>${escapeHtml(l[0])}</span><b>${escapeHtml(l[1])}</b></div>`).join('')}</div>` : '';
+    const ex = (o.lines && o.lines.length) ? `<div class="d2ex">${_d2ExRows(o.lines)}</div>` : '';
     const foot = (o.footL || o.footR) ? `<div class="dc-foot${o.footRed ? ' d2foot-red' : ''}"><span>${escapeHtml(o.footL || '')}</span><em>${escapeHtml(o.footR || '')}</em></div>` : '';
     return `<div class="dashboard-card dc2 d2t${o.cls ? ' ' + o.cls : ''}" role="button" tabindex="0" onclick="${o.click || 'docs2Soon()'}">
         <div class="dashboard-card__hd ${o.color}">${_d2Icon(o.icon)}<span class="dashboard-card__label">${escapeHtml(o.label)}</span>${pill}</div>
@@ -239,14 +243,15 @@ function docs2RenderHome() {
     const shortDate = iso => { return formatDateDM(iso || ''); };
     // Строки для крупных плиток (v1059)
     const topCl = new Map();
-    todo.forEach(o => { const k = o.customer || t('orders_no_customer'); topCl.set(k, (topCl.get(k) || 0) + Math.round(orderGrandTotal(o) * 100)); });
-    const todoLines = [...topCl.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, c]) => [n, plain(c)]);
+    todo.forEach(o => { const k = o.customer || t('orders_no_customer'); const e = topCl.get(k) || { n: 0, c: 0 }; e.n++; e.c += Math.round(orderGrandTotal(o) * 100); topCl.set(k, e); });
+    _d2X.todoCl = [...topCl.entries()].sort((a, b) => b[1].c - a[1].c).map(([name, e]) => ({ name, n: e.n, c: e.c }));
+    const todoLines = _d2TodoLines(4);
     const waitLines = [];
     if (over.n) { waitLines.push([t('docs2_over_short'), plain(over.c), true]); waitLines.push([t('docs2_x_longest'), t('docs2_x_days').replace('{n}', over.maxDays), true]); }
     else if (wait.n) waitLines.push([t('docs2_x_inrun'), plain(wait.c)]);
 
     const tiles = [
-        _d2Tile({ color: 'dash-c-day', icon: 'plus', label: t('docs2_todo_t'), value: String(todo.length), click: "openDocs2Todo()", cap: todo.length ? nWord(todo.length, 'word_orders') : '', lines: todoLines.slice(0, 2),
+        _d2Tile({ color: 'dash-c-day', icon: 'plus', label: t('docs2_todo_t'), value: String(todo.length), click: "openDocs2Todo()", cap: todo.length ? nWord(todo.length, 'word_orders') : '', lines: todoLines,
                   footL: todo.length ? t('docs2_todo_sum') : t('docs2_todo_ok'), footR: todo.length ? plain(todoSumC) : '' }),
         _d2Tile({ color: 'dash-c-tom', icon: 'clock', label: t('docs_tile_wait'), value: _d2Money(wait.c + over.c), pill: wait.n + over.n, click: "openDocs2Wait('all')",
                   lines: waitLines }),
@@ -269,6 +274,7 @@ function docs2RenderHome() {
     box.innerHTML = `${sendLine}<div id="docs2DiffLine"></div><div class="dashboard-grid stats-home-grid docs2-grid">${tiles}</div>`;
     _d2DrawDiffLine();
     _d2PinHint();
+    _d2FitTodoTile();
     _d2RefreshDiffCount();
 }
 
@@ -289,6 +295,22 @@ function _d2PinHint() {
     grid.style.height = Math.max(h, 3 * 98 + 32) + 'px';
 }
 window.addEventListener('resize', _d2PinHint);
+// «Без счёта»: клиенты с числом заказов и суммой. Не больше m строк: лишние клиенты сворачиваются в «Остальные (k)»,
+// чтобы сумма строк совпадала с итогом плитки (v1063).
+function _d2TodoLines(m) {
+    const a = _d2X.todoCl || [], plain = c => formatMoney((c || 0) / 100);
+    const row = x => [x.name, plain(x.c), false, x.n];
+    if (a.length <= m) return a.map(row);
+    const rest = a.slice(m - 1);
+    return a.slice(0, m - 1).map(row).concat([[t('docs2_x_rest'), plain(rest.reduce((s, x) => s + x.c, 0)), false, rest.length]]);
+}
+// Если четыре строки не помещаются (узкий или низкий экран) — три
+function _d2FitTodoTile() {
+    const tile = document.querySelector('#docs2Home .docs2-grid .d2t'), ex = tile && tile.querySelector('.d2ex'), val = tile && tile.querySelector('.dc-val');
+    if (!ex || !val || !tile.offsetParent) return;
+    const fits = () => ex.getBoundingClientRect().top >= val.getBoundingClientRect().bottom + 2 && tile.scrollHeight <= tile.clientHeight + 1;
+    [3, 2].forEach(m => { if (!fits()) ex.innerHTML = _d2ExRows(_d2TodoLines(m)); });
+}
 function _d2NewTiles() {
     return !!((typeof currentOrgProtected !== 'undefined' && currentOrgProtected) || Number(typeof currentOrgId !== 'undefined' ? currentOrgId : 0) === 34);
 }
