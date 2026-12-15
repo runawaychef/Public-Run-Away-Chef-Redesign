@@ -1,4 +1,4 @@
-// ==================== ОТЧЁТ «ВЫСТАВЛЕННЫЕ СЧЕТА ЗА ПЕРИОД» (Программа-30, v1064) ====================
+// ==================== ОТЧЁТ «ВЫСТАВЛЕННЫЕ СЧЕТА ЗА ПЕРИОД» (Программа-30, v1064; строки — вариант 2, v1069) ====================
 // Открывается плиткой «Отчёты» в разделе «Документы». Выборка — по ДАТЕ СЧЁТА (issueDate в снимке).
 // Суммы берутся из ЗАМОРОЖЕННОГО снимка счёта (orders.invoice_snapshot, consolidated_invoices.snapshot),
 // а не из текущего заказа: выставленный счёт после отправки не меняется.
@@ -236,10 +236,16 @@ function _rpBuild(docsArg, rArg) {
 // ---- Экран ----
 function _rpPct(rate) { return (+((Number(rate) || 0) * 100).toFixed(2)) + '%'; }
 
-const _RP_GRID = 'display:grid; grid-template-columns:15% 28% 26% 31%; gap:2px; font-size:12px; text-align:right; font-variant-numeric:tabular-nums;';
+// Колонки отчёта (вариант 2, v1069): реквизиты слева, затем «%», «Без НДС», «НДС», «Всего» — числа без символа валюты.
+const _RP_COLS = 'minmax(0,1fr) 28px 54px 48px 58px';
+const _RP_ROW = 'display:grid; grid-template-columns:' + _RP_COLS + '; gap:0 4px; align-items:start; font-size:12px; font-variant-numeric:tabular-nums;';
 
-function _rpGridRow(c1, c2, c3, c4, extra) {
-    return `<div style="${_RP_GRID} ${extra || ''}"><span style="text-align:left; color:#8d887b;">${_rpEsc(c1)}</span><span>${_rpEsc(c2)}</span><span>${_rpEsc(c3)}</span><span>${_rpEsc(c4)}</span></div>`;
+function _rpN(c) { return ((c || 0) / 100).toFixed(2); }   // число без валюты: валюта — в плашках сверху
+
+// Строка из колонок: c1 — слева (HTML), далее %, без НДС, НДС, всего (тексты); boldTotal — «Всего» жирным
+function _rpGridRow(c1, pct, net, vat, tot, extra, boldAll, plain) {
+    const n = 'text-align:right;' + (boldAll ? ' font-weight:700;' : '');
+    return `<div style="${_RP_ROW} ${extra || ''}"><div style="min-width:0;">${c1}</div><span style="${n}">${_rpEsc(pct)}</span><span style="${n}">${_rpEsc(net)}</span><span style="${n}">${_rpEsc(vat)}</span><span style="text-align:right;${plain ? '' : ' font-weight:700;'}">${_rpEsc(tot)}</span></div>`;
 }
 
 function _rpRowHtml(d, vatMode, withYear) {
@@ -251,12 +257,14 @@ function _rpRowHtml(d, vatMode, withYear) {
     </div>`;
     }
     const code = d.buyerVat ? `<div class="c">${_rpEsc(t('rp_buyer_vat'))}: ${_rpEsc(d.buyerVat)}</div>` : '';
-    let grid = d.byRate.map(g => _rpGridRow(_rpPct(g.rate), _rpM(g.netC), _rpM(g.vatC), _rpM(g.netC + g.vatC), 'color:#3c3a34;')).join('');
-    if (d.byRate.length > 1) grid += _rpGridRow(t('rp_sum'), _rpM(d.netC), _rpM(d.vatC), _rpM(d.grandC), 'font-weight:700; border-top:1px solid #f0ebde; padding-top:3px; margin-top:2px;');
-    return `<div class="d2o" style="cursor:default; display:block;">
-        <div class="l"><div class="a">${_rpEsc(d.custName)}</div><div class="b">${_rpEsc(sub)}</div>${code}</div>
-        <div style="margin-top:6px;">${grid}</div>
-    </div>`;
+    const left = `<div class="a">${_rpEsc(d.custName)}</div><div class="b">${_rpEsc(sub)}</div>${code}`;
+    if (d.byRate.length <= 1) {
+        const g = d.byRate[0] || { rate: 0, netC: d.netC, vatC: d.vatC };
+        return `<div class="d2o" style="cursor:default; display:block; padding:8px 10px;">${_rpGridRow(left, _rpPct(g.rate), _rpN(d.netC), _rpN(d.vatC), _rpN(d.grandC))}</div>`;
+    }
+    const rows = d.byRate.map(g => _rpGridRow('', _rpPct(g.rate), _rpN(g.netC), _rpN(g.vatC), _rpN(g.netC + g.vatC), 'color:#3c3a34; margin-top:3px;')).join('');
+    const sum = _rpGridRow(`<span style="font-weight:700;">${_rpEsc(t('rp_sum'))}</span>`, '', _rpN(d.netC), _rpN(d.vatC), _rpN(d.grandC), 'border-top:1px solid #f0ebde; padding-top:3px; margin-top:4px;', true);
+    return `<div class="d2o" style="cursor:default; display:block; padding:8px 10px;"><div>${left}</div>${rows}${sum}</div>`;
 }
 
 function renderDocReport() {
@@ -309,7 +317,7 @@ function renderDocReport() {
     }
 
     if (b.inc.length) {
-        const hdr = b.vatMode ? `<div style="padding:8px 14px 6px; background:#faf7ee; border-bottom:1px solid #f0ebde;">${_rpGridRow(t('rp_rate'), t('rp_net'), t('rp_vat'), t('rp_total'), 'color:#8d887b; font-size:11px;')}</div>` : '';
+        const hdr = b.vatMode ? `<div style="padding:8px 10px 6px; background:#faf7ee; border-bottom:1px solid #f0ebde;">${_rpGridRow('', '%', t('rp_net'), t('rp_vat'), t('rp_total'), 'color:#8d887b; font-size:11px;', false, true)}</div>` : '';
         html += `<div class="d2g">${hdr}${b.inc.map(d => _rpRowHtml(d, b.vatMode, withYear)).join('')}</div>`;
     } else {
         html += `<div class="d2hint" style="text-align:center; padding:14px 0;">${_rpEsc(t('rp_empty'))}</div>`;
