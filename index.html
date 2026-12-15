@@ -2220,6 +2220,16 @@
         .docs2-grid .d2t .dc-foot { border-top: 1px solid #eee9db; padding-top: 6px; margin-top: 0; }
         .docs2-grid .d2t .dc-foot.d2foot-red, .docs2-grid .d2t .dc-foot.d2foot-red span { color: #a3493d; }
         .docs2-grid .d2t .dc-val .dashboard-card__value { font-size: 20px; }
+        /* v1059: крупные плитки с доп. строками */
+        .docs2-grid.stats-home-grid .dashboard-card.d2t { height: 196px; }
+        .docs2-grid.stats-home-grid .dashboard-card.d2t.docs2-soon { height: 120px; }
+        .docs2-grid .d2ex { margin: 4px 0 8px; }
+        .docs2-grid .d2ex > div { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; line-height: 19px; color: #6b665a; white-space: nowrap; }
+        .docs2-grid .d2ex > div span { overflow: hidden; text-overflow: ellipsis; }
+        .docs2-grid .d2ex > div b { font-weight: 700; color: #322f28; }
+        .docs2-grid .d2ex > div.red, .docs2-grid .d2ex > div.red b { color: #a3493d; }
+        .docs2-grid .d2t.docs2-soon .dc-foot { margin-top: auto; }
+        .d2cons { justify-content: flex-end; cursor: default; }
         /* v1058: подсказка «Документов» — у нижнего меню (высоту задаёт _d2PinHint) */
         #docs2Home { display: flex; flex-direction: column; }
         #docs2Home > .sth-info { margin-top: auto; }
@@ -5612,7 +5622,7 @@ function hideSplashScreen() {
 <script src="dates.js?v=14"></script>
     <script src="money.js?v=20"></script>
     <script src="countries.js?v=8"></script>
-    <script src="i18n-core.js?v=287"></script>
+    <script src="i18n-core.js?v=288"></script>
     <script src="supabaseClient.js?v=7"></script>
     <script src="cache.js?v=27"></script>
     <script src="auth.js?v=37"></script>
@@ -5635,12 +5645,12 @@ function hideSplashScreen() {
 <script src="confirmation.js?v=14"></script>
 <script src="payments.js?v=59"></script>
 <script src="documents.js?v=21"></script>
-<script src="documents2.js?v=48"></script>
+<script src="documents2.js?v=49"></script>
 <script src="bank.js?v=17"></script>
 <script src="stats.js?v=50"></script>
 <script src="history.js?v=12"></script>
 <script src="modals.js?v=36"></script>
-<script src="demoData.js?v=43"></script>
+<script src="demoData.js?v=44"></script>
 <script src="helpers.js?v=63"></script>
 <script>
 // SUPABASE_URL, SUPABASE_KEY, db перенесены в supabaseClient.js

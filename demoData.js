@@ -875,10 +875,10 @@ function tourRenderDocsDemo() {
     const plain = c => formatMoney((c || 0) / 100);
     const no = 'void 0';
     const tiles = [
-        _d2Tile({ color: 'dash-c-day', icon: 'plus', label: t('docs2_todo_t'), value: '3', click: no, cap: nWord(3, 'word_orders'), footL: t('docs2_todo_sum'), footR: plain(12600) }),
-        _d2Tile({ color: 'dash-c-tom', icon: 'clock', label: t('docs_tile_wait'), value: _d2Money(31500), pill: 4, click: no, mid: t('docs2_partial_line').replace('{n}', 1), footL: t('docs2_over_short'), footR: plain(9000) }),
-        _d2Tile({ color: 'dash-c-acc', icon: 'check', label: t('docs_tile_paid'), value: _d2Money(48200), pill: 6, click: no, footL: t('docs2_prev_month'), footR: plain(39000) }),
-        _d2Tile({ color: 'dash-c-rev', icon: 'all', label: t('docs2_all'), value: '12', cap: t('docs2_this_month'), click: no, footL: t('docs2_all_foot').replace('{i}', 7).replace('{d}', 5) }),
+        _d2Tile({ color: 'dash-c-day', icon: 'plus', label: t('docs2_todo_t'), value: '3', click: no, cap: nWord(3, 'word_orders'), lines: [['Virtuve', plain(7000)], ['Renata', plain(3600)], ['King Coffee', plain(2000)]], footL: t('docs2_todo_sum'), footR: plain(12600) }),
+        _d2Tile({ color: 'dash-c-tom', icon: 'clock', label: t('docs_tile_wait'), value: _d2Money(31500), pill: 4, click: no, lines: [[t('docs2_x_inrun'), plain(22500)], [t('docs2_over_short'), plain(9000), true], [t('docs2_x_longest'), t('docs2_x_days').replace('{n}', 12), true]] }),
+        _d2Tile({ color: 'dash-c-acc', icon: 'check', label: t('docs_tile_paid'), value: _d2Money(48200), pill: 6, click: no, lines: [[t('docs2_x_vsprev'), '+' + plain(9200)]], footL: t('docs2_prev_month'), footR: plain(39000) }),
+        _d2Tile({ color: 'dash-c-rev', icon: 'all', label: t('docs2_all'), value: '12', cap: t('docs2_this_month'), click: no, lines: [[t('docs2_x_invs'), '7'], [t('docs2_x_dns'), '5']], footL: t('docs2_x_sum'), footR: plain(61000) }),
         _d2Tile({ color: 'dash-c-stock', icon: 'exp', label: t('docs2_export'), value: '&mdash;', footL: t('docs2_export_sub'), footR: t('docs2_soon'), cls: 'docs2-soon sth-wide' })
     ].join('');
     box.innerHTML = '<div class="tour-sample-badge">' + _tourEsc(_tt('tour_docs_badge', 'ПРИМЕР · данные выдуманные')) + '</div><div class="dashboard-grid stats-home-grid docs2-grid">' + tiles +

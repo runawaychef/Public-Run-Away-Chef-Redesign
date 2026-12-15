@@ -109,10 +109,12 @@ function _d2Tile(o) {
     const pill = (o.pill !== undefined && o.pill !== null && o.pill !== '') ? `<span class="d2pill">${escapeHtml(String(o.pill))}</span>` : '';
     const cap = o.cap ? `<span class="dc-cap">${escapeHtml(o.cap)}</span>` : '';
     const mid = o.mid ? `<span class="d2mid">${escapeHtml(o.mid)}</span>` : '';
+    const ex = (o.lines && o.lines.length) ? `<div class="d2ex">${o.lines.map(l => `<div class="${l[2] ? 'red' : ''}"><span>${escapeHtml(l[0])}</span><b>${escapeHtml(l[1])}</b></div>`).join('')}</div>` : '';
+    const foot = (o.footL || o.footR) ? `<div class="dc-foot${o.footRed ? ' d2foot-red' : ''}"><span>${escapeHtml(o.footL || '')}</span><em>${escapeHtml(o.footR || '')}</em></div>` : '';
     return `<div class="dashboard-card dc2 d2t${o.cls ? ' ' + o.cls : ''}" role="button" tabindex="0" onclick="${o.click || 'docs2Soon()'}">
         <div class="dashboard-card__hd ${o.color}">${_d2Icon(o.icon)}<span class="dashboard-card__label">${escapeHtml(o.label)}</span>${pill}</div>
         <div class="dc-val${mid ? ' d2col' : ''}"><span class="dashboard-card__value">${o.value}</span>${cap}${mid}</div>
-        <div class="dc-foot${o.footRed ? ' d2foot-red' : ''}"><span>${escapeHtml(o.footL || '')}</span><em>${escapeHtml(o.footR || '')}</em></div>
+        ${ex}${foot}
     </div>`;
 }
 
@@ -207,14 +209,14 @@ function docs2RenderHome() {
         else { wait.n++; wait.c += u.remC; }
         if (u.partial) { part.n++; part.c += u.remC; part.paidC += u.paidC; }
     });
-    let dnMonth = 0, invMonth = 0;
+    let dnMonth = 0, invMonth = 0, invSumC = 0;
     // Заказы, вошедшие в действующий сводный счёт: их отдельный счёт (старые заказы) в суммах не учитываем — иначе заказ считается дважды
     const inCons = new Set();
     docs.forEach(d => { if (d.kind === 'cons' && !d.cancelled) (d.memberIds || []).forEach(id => inCons.add(id)); });
     docs.forEach(d => {
         if (d.cancelled) return;
         // Плитка «Исходящие»: счета (со сводными) и накладные за этот месяц
-        if (d.kind !== 'dn' && !(d.kind === 'inv' && inCons.has(d.orderId)) && String(d.date).slice(0, 7) === ym) invMonth++;
+        if (d.kind !== 'dn' && !(d.kind === 'inv' && inCons.has(d.orderId)) && String(d.date).slice(0, 7) === ym) { invMonth++; invSumC += Number(d.sumC) || 0; }
         if (d.kind === 'dn') {
             if (String(d.date).slice(0, 7) === ym) dnMonth++;
             return;
@@ -235,17 +237,28 @@ function docs2RenderHome() {
     todo.forEach(o => { todoSumC += Math.round(orderGrandTotal(o) * 100); });
     const plain = c => formatMoney((c || 0) / 100);
     const shortDate = iso => { return formatDateDM(iso || ''); };
+    // Строки для крупных плиток (v1059)
+    const topCl = new Map();
+    todo.forEach(o => { const k = o.customer || t('orders_no_customer'); topCl.set(k, (topCl.get(k) || 0) + Math.round(orderGrandTotal(o) * 100)); });
+    const todoLines = [...topCl.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, c]) => [n, plain(c)]);
+    const waitLines = [];
+    if (wait.n + over.n) {
+        waitLines.push([t('docs2_x_inrun'), plain(wait.c)]);
+        if (over.n) { waitLines.push([t('docs2_over_short'), plain(over.c), true]); waitLines.push([t('docs2_x_longest'), t('docs2_x_days').replace('{n}', over.maxDays), true]); }
+        if (part.n) waitLines.push([t('docs2_partial_line').replace('{n}', part.n), '']);
+    }
+    const paidLines = [];
+    if (_d2Paid) { const df = _d2Paid.c - _d2Paid.pc; paidLines.push([t('docs2_x_vsprev'), (df < 0 ? '−' : '+') + plain(Math.abs(df))]); }
 
     const tiles = [
-        _d2Tile({ color: 'dash-c-day', icon: 'plus', label: t('docs2_todo_t'), value: String(todo.length), click: "openDocs2Todo()", cap: todo.length ? nWord(todo.length, 'word_orders') : '',
+        _d2Tile({ color: 'dash-c-day', icon: 'plus', label: t('docs2_todo_t'), value: String(todo.length), click: "openDocs2Todo()", cap: todo.length ? nWord(todo.length, 'word_orders') : '', lines: todoLines,
                   footL: todo.length ? t('docs2_todo_sum') : t('docs2_todo_ok'), footR: todo.length ? plain(todoSumC) : '' }),
         _d2Tile({ color: 'dash-c-tom', icon: 'clock', label: t('docs_tile_wait'), value: _d2Money(wait.c + over.c), pill: wait.n + over.n, click: "openDocs2Wait('all')",
-                  mid: part.n ? t('docs2_partial_line').replace('{n}', part.n) : '',
-                  footL: over.n ? t('docs2_over_short') : '', footR: over.n ? plain(over.c) : '', footRed: over.n > 0 }),
-        _d2Tile({ color: 'dash-c-acc', icon: 'check', label: t('docs_tile_paid'), value: _d2Paid ? _d2Money(_d2Paid.c) : '&mdash;', pill: _d2Paid ? _d2Paid.n : '', click: "openDocs2Paid()",
+                  lines: waitLines }),
+        _d2Tile({ color: 'dash-c-acc', icon: 'check', label: t('docs_tile_paid'), value: _d2Paid ? _d2Money(_d2Paid.c) : '&mdash;', pill: _d2Paid ? _d2Paid.n : '', click: "openDocs2Paid()", lines: paidLines,
                   footL: _d2Paid ? t('docs2_prev_month') : '', footR: _d2Paid ? plain(_d2Paid.pc) : '' }),
         _d2Tile({ color: 'dash-c-rev', icon: 'all', label: t('docs2_all'), value: String(invMonth + dnMonth), cap: t('docs2_this_month'), click: "openDocs2All()",
-                  footL: t('docs2_all_foot').replace('{i}', invMonth).replace('{d}', dnMonth) }),
+                  lines: [[t('docs2_x_invs'), String(invMonth)], [t('docs2_x_dns'), String(dnMonth)]], footL: t('docs2_x_sum'), footR: plain(invSumC) }),
         // «Входящие» и «Отчёты» — пока только рабочая пекарня и тестовая (id34); остальным — прежняя «Выгрузка»
         ...(_d2NewTiles() ? [
             _d2Tile({ color: 'dash-c-stock', icon: 'inbox', label: t('docs2_in_t'), value: '&mdash;', footL: t('docs2_in_sub'), footR: t('docs2_soon'), cls: 'docs2-soon' }),
@@ -768,20 +781,13 @@ function docs2RenderTodo(reapplyView) {
         const body = open ? g.items.slice().sort(byDate).map(row).join('') : '';
         // Кнопка в каждой строке: один заказ — обычный счёт, два и больше — сводный (v1058)
         const many = g.items.length > 1;
-        const consBtn = `<button type="button" class="d2btn on" onclick="event.stopPropagation(); docs2TodoIssue(${g.items.slice().sort(byDate)[0].id}, ${many})">${escapeHtml(t(many ? 'docs_todo_cons' : 'docs_todo_issue'))}</button>`;
+        const consRow = (open && many) ? `<div class="d2o d2cons"><button type="button" class="d2btn" onclick="docs2TodoIssue(${g.items.slice().sort(byDate)[0].id}, true)">${escapeHtml(t('docs_todo_cons'))}</button></div>` : '';
         return `<div class="d2g"><div class="d2gh" onclick="docs2TodoToggle(this.getAttribute('data-k'))" data-k="${escapeHtml(g.key)}">
             <span class="ch">${open ? '&#8964;' : '&rsaquo;'}</span>
-            <div class="nm"><b>${escapeHtml(g.title)}</b><small>${g.items.length} ${escapeHtml(nWord(g.items.length, 'word_orders'))} · ${escapeHtml(formatMoney(g.sumC / 100))}</small></div>${consBtn}</div>${body}</div>`;
+            <div class="nm"><b>${escapeHtml(g.title)}</b><small>${g.items.length} ${escapeHtml(nWord(g.items.length, 'word_orders'))} · ${escapeHtml(formatMoney(g.sumC / 100))}</small></div></div>${body}${consRow}</div>`;
     }).join('');
 
-    let banner = '';
-    const nowD = typeof orgNowDate === 'function' ? orgNowDate() : new Date();
-    if (nowD.getMonth() === 11 && nowD.getDate() >= 15) {
-        const left = all.filter(o => String(o.date || '').slice(0, 4) === String(nowD.getFullYear())).length;
-        if (left) banner = `<div class="d2warn">${escapeHtml(t('docs_year_end_banner').replace('{n}', left))}</div>`;
-    }
-
-    box.innerHTML = `${banner}<div class="d2chips">
+    box.innerHTML = `<div class="d2chips">
             <div class="d2chip on"><small>${escapeHtml(t('docs_tab_todo') + ' · ' + base.length + ' ' + nWord(base.length, 'word_orders'))}</small><b>${escapeHtml(formatMoney(sumC / 100))}</b></div></div>
         <div id="docs2WaitBar"><div class="view-toggle-pill">
             <button type="button" class="view-toggle-btn${_d2T.cust ? ' active' : ''}" onclick="toggleFilterDropdown('docs2TdCust')" title="${escapeHtml(t('stats_all_customers_short'))}">${_D2_BAR_ICONS.cust}</button>
