@@ -262,7 +262,7 @@ function docs2RenderHome() {
         // «Входящие» и «Отчёты» — пока только рабочая пекарня и тестовая (id34); остальным — прежняя «Выгрузка»
         ...(_d2NewTiles() ? [
             _d2Tile({ color: 'dash-c-stock', icon: 'inbox', label: t('docs2_in_t'), value: '&mdash;', footL: t('docs2_in_sub'), footR: t('docs2_soon'), cls: 'docs2-soon' }),
-            _d2Tile({ color: 'dash-c-rev', icon: 'report', label: t('docs2_rep_t'), value: '&mdash;', footL: t('docs2_rep_sub'), footR: t('docs2_soon'), cls: 'docs2-soon' })
+            _d2Tile({ color: 'dash-c-rev', icon: 'report', label: t('docs2_rep_t'), value: '&mdash;', footL: t('docs2_rep_sub'), click: "openDocReport()" })
         ] : [
             _d2Tile({ color: 'dash-c-stock', icon: 'exp', label: t('docs2_export'), value: '&mdash;', footL: t('docs2_export_sub'), footR: t('docs2_soon'), cls: 'docs2-soon sth-wide' })
         ])

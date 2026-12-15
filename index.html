@@ -4922,6 +4922,19 @@ function hideSplashScreen() {
                 <div id="docs2PdPer" class="filter-dropdown hidden" style="left:0; right:auto; min-width:200px;"></div>
             </div>
         </div>
+        <!-- ===== НОВЫЙ РАЗДЕЛ «Документы» — страница «Выставленные счета за период» (v1064, docreport.js) ===== -->
+        <div id="docRepPage" class="app-page">
+            <div style="padding:0 2px;">
+                <div class="flex items-center gap-2 mb-2">
+                    <button onclick="closeAppPage()" class="pill-btn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                        <span data-i18n="common_back">Назад</span>
+                    </button>
+                    <h2 class="text-gray-800" style="font-size:15px; font-weight:600; margin:0 0 0 auto;" data-i18n="rp_title">Выставленные счета за период</h2>
+                </div>
+                <div id="docRepBody" style="padding-top:2px; padding-bottom:24px;"></div>
+            </div>
+        </div>
         <!-- ===== НОВЫЙ РАЗДЕЛ «Документы» — страница «К выставлению» (1.11.2026, documents2.js) ===== -->
         <div id="docs2TodoPage" class="app-page">
             <div style="padding:0 2px;">
@@ -5623,7 +5636,7 @@ function hideSplashScreen() {
 <script src="dates.js?v=14"></script>
     <script src="money.js?v=20"></script>
     <script src="countries.js?v=8"></script>
-    <script src="i18n-core.js?v=290"></script>
+    <script src="i18n-core.js?v=291"></script>
     <script src="supabaseClient.js?v=7"></script>
     <script src="cache.js?v=27"></script>
     <script src="auth.js?v=37"></script>
@@ -5646,7 +5659,8 @@ function hideSplashScreen() {
 <script src="confirmation.js?v=14"></script>
 <script src="payments.js?v=59"></script>
 <script src="documents.js?v=21"></script>
-<script src="documents2.js?v=53"></script>
+<script src="documents2.js?v=54"></script>
+    <script src="docreport.js?v=1"></script>
 <script src="bank.js?v=17"></script>
 <script src="stats.js?v=50"></script>
 <script src="history.js?v=12"></script>
@@ -6665,6 +6679,7 @@ const _backHandledDetailScreens = [
     { id: 'docs2HomePage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
     { id: 'docs2WaitPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
     { id: 'docs2PaidPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
+    { id: 'docRepPage',         close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
     { id: 'docs2TodoPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
     { id: 'docs2UnsentPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
     { id: 'docs2DnPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },

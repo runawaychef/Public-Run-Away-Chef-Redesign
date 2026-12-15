@@ -1,0 +1,325 @@
+// ==================== ОТЧЁТ «ВЫСТАВЛЕННЫЕ СЧЕТА ЗА ПЕРИОД» (Программа-30, v1064) ====================
+// Открывается плиткой «Отчёты» в разделе «Документы». Выборка — по ДАТЕ СЧЁТА (issueDate в снимке).
+// Суммы берутся из ЗАМОРОЖЕННОГО снимка счёта (orders.invoice_snapshot, consolidated_invoices.snapshot),
+// а не из текущего заказа: выставленный счёт после отправки не меняется.
+// В отчёт НЕ входят (но считаются и показываются пометкой «Не вошло»):
+//   — счета по отменённым и удалённым заказам, отменённые сводные счета;
+//   — «Без НДС» (заказ с галкой «Без НДС» или документ с vat_mode 'none'), если пекарня работает с НДС (id1).
+// Пекарня без НДС: НДС в отчёте не упоминается совсем (одна сумма «Итого»).
+// Пекарня на НДС: итоги по ставкам и разбивка по ставкам в каждой строке счёта; код НДС клиента из снимка;
+// пометка про юрлиц без кода НДС (не блокирует отчёт).
+// Сводный счёт — одной строкой; заказы внутри него отдельно не считаются (у них нет своего счёта).
+// Предупреждение «заказы периода без счёта» — по дате заказа, как «К выставлению» (orderNeedsInvoice).
+// Зависит от: db, currentOrgId, fetchAllRows (index.html), documentTotals (invoice.js), _formatDocNumber (send-document.js),
+//             orders, orderNeedsInvoice, orderGrandTotal, formatMoney, formatDateDM, formatDateDMY, getLocalDateStr,
+//             openAppPage, showLoading/hideLoading/showInfo, nWord, escapeHtml, t, docs2Allowed, openDocs2Todo.
+
+const _RP = { mode: 'month', y: 0, m: 0, from: '', to: '', docs: null, open: { skip: false, code: false }, seq: 0 };
+
+function _rpPad(n) { return String(n).padStart(2, '0'); }
+function _rpLastDay(y, m) { return new Date(y, m, 0).getDate(); }
+function _rpC(x) { return Math.round((Number(x) || 0) * 100); }
+function _rpM(c) { return formatMoney((c || 0) / 100); }
+function _rpEsc(s) { return escapeHtml(String(s == null ? '' : s)); }
+
+// Пекарня работает с НДС (налогом): плательщик или защищённая (id1)
+function _rpVatMode() {
+    return !!((typeof currentOrgProtected !== 'undefined' && currentOrgProtected) || (typeof currentOrgVatPayer !== 'undefined' && currentOrgVatPayer));
+}
+function _rpSalesTax() {
+    return typeof isSalesTaxCountry === 'function' && typeof currentOrgCountry !== 'undefined' && !!currentOrgCountry && isSalesTaxCountry(currentOrgCountry);
+}
+
+// ---- Период ----
+function _rpInit() {
+    const today = getLocalDateStr(0);
+    let y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)) - 1; // по умолчанию — прошлый месяц
+    if (m < 1) { m = 12; y -= 1; }
+    _RP.mode = 'month'; _RP.y = y; _RP.m = m;
+    const r = _rpRange(); _RP.from = r.from; _RP.to = r.to;
+}
+function _rpRangeOf(mode, y, m) {
+    if (mode === 'month') return { from: `${y}-${_rpPad(m)}-01`, to: `${y}-${_rpPad(m)}-${_rpPad(_rpLastDay(y, m))}` };
+    if (mode === 'quarter') {
+        const s = Math.floor((m - 1) / 3) * 3 + 1, e = s + 2;
+        return { from: `${y}-${_rpPad(s)}-01`, to: `${y}-${_rpPad(e)}-${_rpPad(_rpLastDay(y, e))}` };
+    }
+    return { from: `${y}-01-01`, to: `${y}-12-31` };
+}
+function _rpRange() {
+    return _RP.mode === 'range' ? { from: _RP.from, to: _RP.to } : _rpRangeOf(_RP.mode, _RP.y, _RP.m);
+}
+function _rpShifted(d) {
+    let y = _RP.y, m = _RP.m;
+    if (_RP.mode === 'month') m += d;
+    else if (_RP.mode === 'quarter') m += 3 * d;
+    else y += d;
+    while (m < 1) { m += 12; y -= 1; }
+    while (m > 12) { m -= 12; y += 1; }
+    return { y, m };
+}
+function _rpCanNext() {
+    if (_RP.mode === 'range') return false;
+    const s = _rpShifted(1);
+    return _rpRangeOf(_RP.mode, s.y, s.m).from <= getLocalDateStr(0);
+}
+function _rpTitle() {
+    const r = _rpRange();
+    if (_RP.mode === 'month') {
+        const nm = new Date(_RP.y, _RP.m - 1, 1).toLocaleDateString(typeof currentLang !== 'undefined' ? currentLang : 'en', { month: 'long' });
+        return nm.charAt(0).toUpperCase() + nm.slice(1) + ' ' + _RP.y;
+    }
+    if (_RP.mode === 'quarter') return t('rp_quarter').replace('{q}', String(Math.floor((_RP.m - 1) / 3) + 1)).replace('{y}', String(_RP.y));
+    if (_RP.mode === 'year') return String(_RP.y);
+    return formatDateDMY(r.from) + ' — ' + formatDateDMY(r.to);
+}
+
+function docRepSetMode(mode) {
+    if (mode === _RP.mode) return;
+    if (mode === 'range') { const r = _rpRange(); _RP.from = r.from; _RP.to = r.to; }
+    _RP.mode = mode;
+    docRepReload();
+}
+function docRepShift(d) {
+    if (_RP.mode === 'range') return;
+    if (d > 0 && !_rpCanNext()) return;
+    const s = _rpShifted(d); _RP.y = s.y; _RP.m = s.m;
+    docRepReload();
+}
+function docRepSetRange(field, v) {
+    if (!v) { renderDocReport(); return; }
+    if (field === 'from') { _RP.from = v; if (_RP.to < v) _RP.to = v; }
+    else { _RP.to = v; if (_RP.from > v) _RP.from = v; }
+    docRepReload();
+}
+function docRepToggle(key) {
+    _RP.open[key] = !_RP.open[key];
+    renderDocReport();
+}
+
+// ---- Загрузка ----
+// Итоги по ставкам из снимка: [{ rate, netC, vatC }]
+function _rpRatesFrom(arr) {
+    return (arr || []).map(g => ({ rate: Number(g.rate) || 0, netC: _rpC(g.net), vatC: _rpC(g.vat) }))
+        .filter(g => g.netC !== 0 || g.vatC !== 0);
+}
+function _rpCust(sCust, fallback) {
+    const c = sCust && typeof sCust === 'object' ? sCust : null;
+    return {
+        name: (c && c.name) || fallback || t('orders_no_customer'),
+        buyerLegal: !!(c && c.entity_type === 'company'),
+        buyerVat: String((c && c.vat_code) || '').trim(),
+    };
+}
+
+async function _rpFetch(from, to) {
+    const org = currentOrgId;
+    const orFilter = `and(inv_issue_date.gte.${from},inv_issue_date.lte.${to}),and(inv_issue_date.is.null,order_date.gte.${from},order_date.lte.${to})`;
+    const [ordRes, consRes] = await Promise.all([
+        fetchAllRows(() => db.from('orders')
+            .select('id, order_number, order_date, deleted_at, cancelled_at, consolidated_invoice_id, inv:inv_no, invDate:inv_issue_date, '
+                + 'sOrder:invoice_snapshot->order, sCalc:invoice_snapshot->calc, sVat:invoice_snapshot->vat_rate, sMode:invoice_snapshot->>vat_mode, '
+                + 'sCust:invoice_snapshot->cust, sName:invoice_snapshot->>customerNameFallback')
+            .eq('org_id', org).not('invoice_snapshot', 'is', null).or(orFilter).order('id')),
+        fetchAllRows(() => db.from('consolidated_invoices')
+            .select('id, number, issue_date, cancelled_at, rows:snapshot->consolidated->rows, totals:snapshot->consolidated->totals, '
+                + 'sMode:snapshot->>vat_mode, sCust:snapshot->cust, sName:snapshot->>customerNameFallback')
+            .eq('org_id', org).gte('issue_date', from).lte('issue_date', to).order('id')),
+    ]);
+    if (ordRes.error) throw ordRes.error;
+    if (consRes.error) throw consRes.error;
+
+    const docs = [];
+    (ordRes.data || []).forEach(r => {
+        if (r.consolidated_invoice_id) return;   // заказ внутри сводного счёта — считается сводным счётом
+        const order = r.sOrder || { items: [], discount: 0, vat_exempt: false };
+        const dt = documentTotals({ order, calc: r.sCalc, vat_rate: r.sVat });
+        const netC = _rpC(dt.afterDiscountAll), vatC = _rpC(dt.vatAll);
+        let byRate = _rpRatesFrom(dt.byRate);
+        if (!byRate.length) byRate = [{ rate: Number(r.sVat) || 0, netC, vatC }];
+        byRate.sort((a, b) => b.rate - a.rate);
+        const cu = _rpCust(r.sCust, r.sName);
+        docs.push({
+            key: 'inv-' + r.id, kind: 'inv', rawNumber: r.inv, number: _formatDocNumber('invoice', r.inv),
+            date: r.invDate || r.order_date || '', custName: cu.name, buyerLegal: cu.buyerLegal, buyerVat: cu.buyerVat,
+            deleted: !!r.deleted_at, cancelled: !!r.cancelled_at,
+            exempt: r.sMode === 'none' || !!(order && order.vat_exempt),
+            netC, vatC, grandC: netC + vatC, byRate,
+        });
+    });
+    (consRes.data || []).forEach(c => {
+        const tt = c.totals || {};
+        const netC = _rpC(tt.net), vatC = _rpC(tt.vat);
+        let byRate = Array.isArray(tt.byRate) ? _rpRatesFrom(tt.byRate) : [];
+        if (!byRate.length && Array.isArray(c.rows)) {   // id1: в итогах нет byRate — собираем по строкам
+            const mp = new Map();
+            c.rows.forEach(rw => {
+                const k = Math.round((Number(rw.rate) || 0) * 1e6);
+                const a = mp.get(k) || { rate: Number(rw.rate) || 0, netC: 0, vatC: 0 };
+                a.netC += _rpC(rw.net); a.vatC += _rpC(rw.vat); mp.set(k, a);
+            });
+            byRate = [...mp.entries()].sort((a, b) => a[0] - b[0]).map(e => e[1]).filter(g => g.netC !== 0 || g.vatC !== 0);
+        }
+        if (!byRate.length) byRate = [{ rate: 0, netC, vatC }];
+        byRate.sort((a, b) => b.rate - a.rate);
+        const cu = _rpCust(c.sCust, c.sName);
+        docs.push({
+            key: 'cons-' + c.id, kind: 'cons', rawNumber: c.number, number: _formatDocNumber('invoice', c.number),
+            date: c.issue_date || '', custName: cu.name, buyerLegal: cu.buyerLegal, buyerVat: cu.buyerVat,
+            deleted: false, cancelled: !!c.cancelled_at, exempt: c.sMode === 'none',
+            netC, vatC, grandC: netC + vatC, byRate,
+        });
+    });
+    return docs;
+}
+
+async function docRepReload() {
+    const seq = ++_RP.seq;
+    const r = _rpRange();
+    renderDocReport();
+    showLoading();
+    let docs;
+    try {
+        docs = await _rpFetch(r.from, r.to);
+    } catch (e) {
+        console.error('Отчёт по счетам: ошибка загрузки', e);
+        hideLoading();
+        if (seq === _RP.seq) { _RP.docs = null; renderDocReport(); showInfo(t('error_save_check_connection')); }
+        return;
+    }
+    hideLoading();
+    if (seq !== _RP.seq) return;
+    _RP.docs = docs;
+    renderDocReport();
+}
+
+// ---- Сборка выборки и итогов ----
+function _rpBuild() {
+    const vatMode = _rpVatMode();
+    const inc = [], skipNoVat = [], skipCancel = [];
+    (_RP.docs || []).forEach(d => {
+        if (d.deleted || d.cancelled) skipCancel.push(d);
+        else if (vatMode && d.exempt) skipNoVat.push(d);
+        else inc.push(d);
+    });
+    const cmp = (a, b) => String(a.date).localeCompare(String(b.date)) || String(a.rawNumber).localeCompare(String(b.rawNumber), undefined, { numeric: true });
+    inc.sort(cmp); skipNoVat.sort(cmp); skipCancel.sort(cmp);
+    const tot = { netC: 0, vatC: 0, grandC: 0 };
+    const rates = new Map();
+    inc.forEach(d => {
+        tot.netC += d.netC; tot.vatC += d.vatC; tot.grandC += d.grandC;
+        d.byRate.forEach(g => {
+            const k = Math.round(g.rate * 1e6);
+            const a = rates.get(k) || { rate: g.rate, netC: 0, vatC: 0 };
+            a.netC += g.netC; a.vatC += g.vatC; rates.set(k, a);
+        });
+    });
+    const byRate = [...rates.entries()].sort((a, b) => b[0] - a[0]).map(e => e[1]);
+    const noCode = (vatMode && !_rpSalesTax()) ? inc.filter(d => d.buyerLegal && !d.buyerVat) : [];
+    const r = _rpRange();
+    const todo = (typeof orders !== 'undefined' ? orders : []).filter(o => typeof orderNeedsInvoice === 'function' && orderNeedsInvoice(o)
+        && String(o.date || o.order_date || '') >= r.from && String(o.date || o.order_date || '') <= r.to);
+    const todoC = todo.reduce((s, o) => s + Math.round(orderGrandTotal(o) * 100), 0);
+    return { vatMode, inc, skipNoVat, skipCancel, tot, byRate, noCode, todoN: todo.length, todoC };
+}
+
+// ---- Экран ----
+function _rpPct(rate) { return (+((Number(rate) || 0) * 100).toFixed(2)) + '%'; }
+
+function _rpRowHtml(d, vatMode, withYear) {
+    const rates = vatMode ? d.byRate.map(g => `<div>${_rpEsc(_rpPct(g.rate))} · ${_rpEsc(_rpM(g.netC))} + ${_rpEsc(_rpM(g.vatC))}</div>`).join('') : '';
+    const code = (vatMode && d.buyerVat) ? `<div class="c">${_rpEsc(t('rp_buyer_vat'))}: ${_rpEsc(d.buyerVat)}</div>` : '';
+    const sub = formatDateDM(d.date, withYear) + ' · ' + (d.number || '') + (d.kind === 'cons' ? ' · ' + t('rp_cons') : '');
+    return `<div class="d2o" style="cursor:default; align-items:flex-start;">
+        <div class="l"><div class="a">${_rpEsc(d.custName)}</div><div class="b">${_rpEsc(sub)}</div>${code}</div>
+        <div class="r"><b>${_rpEsc(_rpM(d.grandC))}</b>${rates}</div>
+    </div>`;
+}
+
+function renderDocReport() {
+    const box = document.getElementById('docRepBody');
+    if (!box) return;
+    const modes = [['month', 'rp_m_month'], ['quarter', 'rp_m_quarter'], ['year', 'rp_m_year'], ['range', 'rp_m_range']];
+    const seg = `<div class="cd-seg" style="margin:4px 0 10px;">${modes.map(([k, key]) =>
+        `<button type="button" class="${_RP.mode === k ? 'active' : ''}" onclick="docRepSetMode('${k}')">${_rpEsc(t(key))}</button>`).join('')}</div>`;
+    const r = _rpRange();
+    let nav;
+    if (_RP.mode === 'range') {
+        nav = `<div style="display:flex; gap:8px; align-items:center; margin:0 0 10px;">
+            <label style="flex:1; font-size:12px; color:#6b675d;">${_rpEsc(t('rp_from'))}<input type="date" class="d2search" style="height:38px; margin-top:2px;" value="${_rpEsc(r.from)}" onchange="docRepSetRange('from', this.value)"></label>
+            <label style="flex:1; font-size:12px; color:#6b675d;">${_rpEsc(t('rp_to'))}<input type="date" class="d2search" style="height:38px; margin-top:2px;" value="${_rpEsc(r.to)}" onchange="docRepSetRange('to', this.value)"></label>
+        </div>`;
+    } else {
+        const next = _rpCanNext();
+        nav = `<div style="display:flex; align-items:center; justify-content:space-between; margin:0 0 10px;">
+            <button type="button" class="d2btn" style="width:40px; padding:0; font-size:18px;" onclick="docRepShift(-1)" aria-label="‹">&lsaquo;</button>
+            <div style="text-align:center;"><div style="font-size:16px; font-weight:700; color:#322f28;">${_rpEsc(_rpTitle())}</div>
+                <div style="font-size:12px; color:#8d887b;">${_rpEsc(formatDateDMY(r.from))} — ${_rpEsc(formatDateDMY(r.to))}</div></div>
+            <button type="button" class="d2btn" style="width:40px; padding:0; font-size:18px; ${next ? '' : 'opacity:.35;'}" onclick="docRepShift(1)" aria-label="›">&rsaquo;</button>
+        </div>`;
+    }
+    if (!_RP.docs) { box.innerHTML = seg + nav + `<div class="d2hint" style="text-align:center; padding:18px 0;">${_rpEsc(t('rp_loading'))}</div>`; return; }
+
+    const b = _rpBuild();
+    const withYear = r.from.slice(0, 4) !== r.to.slice(0, 4);
+    const chip = (label, val) => `<div class="d2chip" style="cursor:default; padding:8px 8px;"><small>${_rpEsc(label)}</small><b style="font-size:${b.vatMode ? 14 : 20}px;">${_rpEsc(val)}</b></div>`;
+
+    let html = seg + nav;
+    if (b.todoN) {
+        html += `<div class="d2warn" style="cursor:pointer; display:flex; align-items:center; gap:8px;" onclick="openDocs2Todo()">
+            <span style="flex:1;">${_rpEsc(t('rp_todo').replace('{n}', String(b.todoN)).replace('{sum}', _rpM(b.todoC)))}</span><b>${_rpEsc(t('rp_show'))} &rsaquo;</b></div>`;
+    }
+    if (b.vatMode) {
+        html += `<div class="d2chips">${chip(t('rp_net'), _rpM(b.tot.netC))}${chip(t('rp_vat'), _rpM(b.tot.vatC))}${chip(t('rp_total'), _rpM(b.tot.grandC))}</div>`;
+    } else {
+        html += `<div class="d2chips">${chip(t('rp_sum'), _rpM(b.tot.grandC))}</div>`;
+    }
+    html += `<div class="d2hint" style="display:flex; justify-content:space-between;"><span>${b.inc.length} ${_rpEsc(nWord(b.inc.length, 'rp_inv'))}</span><span>${_rpEsc(t('rp_by_date'))}</span></div>`;
+
+    if (b.vatMode && b.byRate.length) {
+        html += `<div class="d2g" style="padding:10px 14px;"><div style="font-size:13px; font-weight:700; color:#322f28; margin-bottom:6px;">${_rpEsc(t('rp_by_rate'))}</div>
+            <table style="width:100%; table-layout:fixed; border-collapse:collapse; font-size:12px; color:#3c3a34;">
+            <tr style="color:#8d887b;"><td style="width:15%; padding:3px 0;">${_rpEsc(t('rp_rate'))}</td><td style="width:29%; text-align:right;">${_rpEsc(t('rp_net'))}</td><td style="width:26%; text-align:right;">${_rpEsc(t('rp_vat'))}</td><td style="width:30%; text-align:right;">${_rpEsc(t('rp_total'))}</td></tr>
+            ${b.byRate.map(g => `<tr style="border-top:1px solid #f0ebde;"><td style="padding:5px 0;">${_rpEsc(_rpPct(g.rate))}</td><td style="text-align:right;">${_rpEsc(_rpM(g.netC))}</td><td style="text-align:right;">${_rpEsc(_rpM(g.vatC))}</td><td style="text-align:right;">${_rpEsc(_rpM(g.netC + g.vatC))}</td></tr>`).join('')}
+            <tr style="border-top:1px solid #cfc8b4; font-weight:700;"><td style="padding:5px 0;">${_rpEsc(t('rp_sum'))}</td><td style="text-align:right;">${_rpEsc(_rpM(b.tot.netC))}</td><td style="text-align:right;">${_rpEsc(_rpM(b.tot.vatC))}</td><td style="text-align:right;">${_rpEsc(_rpM(b.tot.grandC))}</td></tr>
+            </table></div>`;
+    }
+
+    if (b.inc.length) {
+        html += `<div class="d2g">${b.inc.map(d => _rpRowHtml(d, b.vatMode, withYear)).join('')}</div>`;
+    } else {
+        html += `<div class="d2hint" style="text-align:center; padding:14px 0;">${_rpEsc(t('rp_empty'))}</div>`;
+    }
+
+    // «Не вошло»: счета без НДС (только у пекарни на НДС) и по отменённым / удалённым заказам
+    const skipParts = [];
+    if (b.skipNoVat.length) skipParts.push(t('rp_skip_novat').replace('{n}', String(b.skipNoVat.length)));
+    if (b.skipCancel.length) skipParts.push(t('rp_skip_cancel').replace('{n}', String(b.skipCancel.length)));
+    if (skipParts.length) {
+        const list = [...b.skipNoVat.map(d => [d, t('rp_why_novat')]), ...b.skipCancel.map(d => [d, t('rp_why_cancel')])];
+        html += `<div style="font-size:12px; color:#6b675d; display:flex; justify-content:space-between; gap:8px; margin:6px 2px; cursor:pointer;" onclick="docRepToggle('skip')">
+            <span>${_rpEsc(t('rp_skip').replace('{list}', skipParts.join(', ')))}</span><span>${_RP.open.skip ? '&#9662;' : '&rsaquo;'}</span></div>`;
+        if (_RP.open.skip) {
+            html += `<div class="d2g">${list.map(([d, why]) => `<div class="d2o" style="cursor:default;"><div class="l"><div class="a">${_rpEsc(d.custName)}</div><div class="b">${_rpEsc(formatDateDM(d.date, withYear) + ' · ' + (d.number || ''))}</div></div><div class="r"><b>${_rpEsc(_rpM(d.grandC))}</b><div>${_rpEsc(why)}</div></div></div>`).join('')}</div>`;
+        }
+    }
+    // Юрлица без кода НДС: подсказка до подачи отчёта (отчёт не блокируется)
+    if (b.noCode.length) {
+        html += `<div class="d2warn" style="cursor:pointer; display:flex; justify-content:space-between; gap:8px; margin-top:8px;" onclick="docRepToggle('code')">
+            <span>${_rpEsc(t('rp_nocode').replace('{n}', String(b.noCode.length)))}</span><span>${_RP.open.code ? '&#9662;' : '&rsaquo;'}</span></div>`;
+        if (_RP.open.code) {
+            html += `<div class="d2g">${b.noCode.map(d => `<div class="d2o" style="cursor:default;"><div class="l"><div class="a">${_rpEsc(d.custName)}</div><div class="b">${_rpEsc(formatDateDM(d.date, withYear) + ' · ' + (d.number || ''))}</div></div><div class="r"><b>${_rpEsc(_rpM(d.grandC))}</b></div></div>`).join('')}</div>`;
+        }
+    }
+    box.innerHTML = html;
+}
+
+async function openDocReport() {
+    if (!docs2Allowed()) return;
+    _rpInit();
+    _RP.open = { skip: false, code: false };
+    _RP.docs = null;
+    openAppPage('docRepPage');
+    await docRepReload();
+}
+(window._appPageOnShow = window._appPageOnShow || {}).docRepPage = () => renderDocReport();
