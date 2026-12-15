@@ -236,13 +236,26 @@ function _rpBuild(docsArg, rArg) {
 // ---- Экран ----
 function _rpPct(rate) { return (+((Number(rate) || 0) * 100).toFixed(2)) + '%'; }
 
+const _RP_GRID = 'display:grid; grid-template-columns:15% 28% 26% 31%; gap:2px; font-size:12px; text-align:right; font-variant-numeric:tabular-nums;';
+
+function _rpGridRow(c1, c2, c3, c4, extra) {
+    return `<div style="${_RP_GRID} ${extra || ''}"><span style="text-align:left; color:#8d887b;">${_rpEsc(c1)}</span><span>${_rpEsc(c2)}</span><span>${_rpEsc(c3)}</span><span>${_rpEsc(c4)}</span></div>`;
+}
+
 function _rpRowHtml(d, vatMode, withYear) {
-    const rates = vatMode ? d.byRate.map(g => `<div>${_rpEsc(_rpPct(g.rate))} · ${_rpEsc(_rpM(g.netC))} + ${_rpEsc(_rpM(g.vatC))}</div>`).join('') : '';
-    const code = (vatMode && d.buyerVat) ? `<div class="c">${_rpEsc(t('rp_buyer_vat'))}: ${_rpEsc(d.buyerVat)}</div>` : '';
-    const sub = formatDateDM(d.date, withYear) + ' · ' + (d.number || '') + (d.kind === 'cons' ? ' · ' + t('rp_cons') : '');
-    return `<div class="d2o" style="cursor:default; align-items:flex-start;">
+    const sub = formatDateDM(d.date, withYear) + ' \u00b7 ' + (d.number || '') + (d.kind === 'cons' ? ' \u00b7 ' + t('rp_cons') : '');
+    if (!vatMode) {
+        return `<div class="d2o" style="cursor:default; align-items:flex-start;">
+        <div class="l"><div class="a">${_rpEsc(d.custName)}</div><div class="b">${_rpEsc(sub)}</div></div>
+        <div class="r"><b>${_rpEsc(_rpM(d.grandC))}</b></div>
+    </div>`;
+    }
+    const code = d.buyerVat ? `<div class="c">${_rpEsc(t('rp_buyer_vat'))}: ${_rpEsc(d.buyerVat)}</div>` : '';
+    let grid = d.byRate.map(g => _rpGridRow(_rpPct(g.rate), _rpM(g.netC), _rpM(g.vatC), _rpM(g.netC + g.vatC), 'color:#3c3a34;')).join('');
+    if (d.byRate.length > 1) grid += _rpGridRow(t('rp_sum'), _rpM(d.netC), _rpM(d.vatC), _rpM(d.grandC), 'font-weight:700; border-top:1px solid #f0ebde; padding-top:3px; margin-top:2px;');
+    return `<div class="d2o" style="cursor:default; display:block;">
         <div class="l"><div class="a">${_rpEsc(d.custName)}</div><div class="b">${_rpEsc(sub)}</div>${code}</div>
-        <div class="r"><b>${_rpEsc(_rpM(d.grandC))}</b>${rates}</div>
+        <div style="margin-top:6px;">${grid}</div>
     </div>`;
 }
 
@@ -284,9 +297,9 @@ function renderDocReport() {
     } else {
         html += `<div class="d2chips">${chip(t('rp_sum'), _rpM(b.tot.grandC))}</div>`;
     }
-    html += `<div class="d2hint" style="display:flex; justify-content:space-between;"><span>${b.inc.length} ${_rpEsc(nWord(b.inc.length, 'rp_inv'))}</span><span>${_rpEsc(t('rp_by_date'))}</span></div>`;
+    html += `<div class="d2hint" style="display:flex; justify-content:space-between;"><span>${b.inc.length} ${_rpEsc(nWord(b.inc.length, 'rp_inv'))}${(b.vatMode && b.byRate.length === 1) ? ' \u00b7 ' + _rpEsc(t('rp_rate')) + ': ' + _rpEsc(_rpPct(b.byRate[0].rate)) : ''}</span><span>${_rpEsc(t('rp_by_date'))}</span></div>`;
 
-    if (b.vatMode && b.byRate.length) {
+    if (b.vatMode && b.byRate.length > 1) {
         html += `<div class="d2g" style="padding:10px 14px;"><div style="font-size:13px; font-weight:700; color:#322f28; margin-bottom:6px;">${_rpEsc(t('rp_by_rate'))}</div>
             <table style="width:100%; table-layout:fixed; border-collapse:collapse; font-size:12px; color:#3c3a34;">
             <tr style="color:#8d887b;"><td style="width:15%; padding:3px 0;">${_rpEsc(t('rp_rate'))}</td><td style="width:29%; text-align:right;">${_rpEsc(t('rp_net'))}</td><td style="width:26%; text-align:right;">${_rpEsc(t('rp_vat'))}</td><td style="width:30%; text-align:right;">${_rpEsc(t('rp_total'))}</td></tr>
@@ -296,7 +309,8 @@ function renderDocReport() {
     }
 
     if (b.inc.length) {
-        html += `<div class="d2g">${b.inc.map(d => _rpRowHtml(d, b.vatMode, withYear)).join('')}</div>`;
+        const hdr = b.vatMode ? `<div style="padding:8px 14px 6px; background:#faf7ee; border-bottom:1px solid #f0ebde;">${_rpGridRow(t('rp_rate'), t('rp_net'), t('rp_vat'), t('rp_total'), 'color:#8d887b; font-size:11px;')}</div>` : '';
+        html += `<div class="d2g">${hdr}${b.inc.map(d => _rpRowHtml(d, b.vatMode, withYear)).join('')}</div>`;
     } else {
         html += `<div class="d2hint" style="text-align:center; padding:14px 0;">${_rpEsc(t('rp_empty'))}</div>`;
     }
