@@ -1732,6 +1732,7 @@ I18N.lt = {
         docs2_in_sub: 'Pirkimai',
         docs2_rep_t: 'Ataskaitos',
         docs2_rep_sub: 'Sąskaitos',
+        docs2_rep_attn: 'Pastabos',
         docs2_diff_line: 'Neatitikimai: {n}',
         docs2_all_sub: 'sąskaitos ir važtaraščiai',
         docs2_export: 'Eksportas',

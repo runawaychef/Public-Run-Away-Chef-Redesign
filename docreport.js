@@ -123,7 +123,7 @@ async function _rpFetch(from, to) {
             .eq('org_id', org).not('invoice_snapshot', 'is', null).or(orFilter).order('id')),
         fetchAllRows(() => db.from('consolidated_invoices')
             .select('id, number, issue_date, cancelled_at, rows:snapshot->consolidated->rows, totals:snapshot->consolidated->totals, '
-                + 'sMode:snapshot->>vat_mode, sCust:snapshot->cust, sName:snapshot->>customerNameFallback')
+                + 'sVat:snapshot->vat_rate, sMode:snapshot->>vat_mode, sCust:snapshot->cust, sName:snapshot->>customerNameFallback')
             .eq('org_id', org).gte('issue_date', from).lte('issue_date', to).order('id')),
     ]);
     if (ordRes.error) throw ordRes.error;
@@ -151,16 +151,26 @@ async function _rpFetch(from, to) {
         const tt = c.totals || {};
         const netC = _rpC(tt.net), vatC = _rpC(tt.vat);
         let byRate = Array.isArray(tt.byRate) ? _rpRatesFrom(tt.byRate) : [];
-        if (!byRate.length && Array.isArray(c.rows)) {   // id1: в итогах нет byRate — собираем по строкам
+        if (!byRate.length && Array.isArray(c.rows)) {   // id1 и счета до v1033: в итогах нет byRate — собираем по строкам
+            const snapRate = Number(c.sVat) || 0;
+            // ставка строки: rate (с v1033); у старых счетов — из подписи vatPct («21%»); иначе ставка документа, если в строке есть налог
+            const rowRate = rw => {
+                if (rw.rate != null && rw.rate !== '') return Number(rw.rate) || 0;
+                if (rw.vatPct != null && rw.vatPct !== '') return (parseFloat(String(rw.vatPct).replace(',', '.')) || 0) / 100;
+                return _rpC(rw.vat) !== 0 ? snapRate : 0;
+            };
             const mp = new Map();
             c.rows.forEach(rw => {
-                const k = Math.round((Number(rw.rate) || 0) * 1e6);
-                const a = mp.get(k) || { rate: Number(rw.rate) || 0, netC: 0, vatC: 0 };
+                const r = rowRate(rw);
+                const k = Math.round(r * 1e6);
+                const a = mp.get(k) || { rate: r, netC: 0, vatC: 0 };
                 a.netC += _rpC(rw.net); a.vatC += _rpC(rw.vat); mp.set(k, a);
             });
             byRate = [...mp.entries()].sort((a, b) => a[0] - b[0]).map(e => e[1]).filter(g => g.netC !== 0 || g.vatC !== 0);
+            // страховка: строки должны давать ровно итог счёта; иначе — одной группой по ставке документа
+            if (byRate.reduce((x, g) => x + g.netC, 0) !== netC || byRate.reduce((x, g) => x + g.vatC, 0) !== vatC) byRate = [];
         }
-        if (!byRate.length) byRate = [{ rate: 0, netC, vatC }];
+        if (!byRate.length) byRate = [{ rate: vatC !== 0 ? (Number(c.sVat) || 0) : 0, netC, vatC }];
         byRate.sort((a, b) => b.rate - a.rate);
         const cu = _rpCust(c.sCust, c.sName);
         docs.push({
@@ -194,10 +204,10 @@ async function docRepReload() {
 }
 
 // ---- Сборка выборки и итогов ----
-function _rpBuild() {
+function _rpBuild(docsArg, rArg) {
     const vatMode = _rpVatMode();
     const inc = [], skipNoVat = [], skipCancel = [];
-    (_RP.docs || []).forEach(d => {
+    (docsArg || _RP.docs || []).forEach(d => {
         if (d.deleted || d.cancelled) skipCancel.push(d);
         else if (vatMode && d.exempt) skipNoVat.push(d);
         else inc.push(d);
@@ -216,7 +226,7 @@ function _rpBuild() {
     });
     const byRate = [...rates.entries()].sort((a, b) => b[0] - a[0]).map(e => e[1]);
     const noCode = (vatMode && !_rpSalesTax()) ? inc.filter(d => d.buyerLegal && !d.buyerVat) : [];
-    const r = _rpRange();
+    const r = rArg || _rpRange();
     const todo = (typeof orders !== 'undefined' ? orders : []).filter(o => typeof orderNeedsInvoice === 'function' && orderNeedsInvoice(o)
         && String(o.date || o.order_date || '') >= r.from && String(o.date || o.order_date || '') <= r.to);
     const todoC = todo.reduce((s, o) => s + Math.round(orderGrandTotal(o) * 100), 0);
@@ -323,3 +333,35 @@ async function openDocReport() {
     await docRepReload();
 }
 (window._appPageOnShow = window._appPageOnShow || {}).docRepPage = () => renderDocReport();
+
+// ---- Плитка «Отчёты» в разделе «Документы» (вариант А): итог ПРОШЛОГО месяца, число счетов, «Замечания: N» ----
+// Считается тем же расчётом, что и сам отчёт (_rpFetch + _rpBuild), поэтому число на плитке совпадает с отчётом.
+// Грузится фоном после показа раздела; пока нет данных — прочерк. Замечания: заказы месяца без счёта + юрлица без кода НДС.
+let _rpTile = null;   // { org, from, c, n, attn, at }
+let _rpTileBusy = false;
+function rpTileData() { return (_rpTile && _rpTile.org === currentOrgId) ? _rpTile : null; }
+function rpInvalidateTile() { if (_rpTile) _rpTile.at = 0; }
+function rpMonthName(from) {
+    const nm = new Date(Number(from.slice(0, 4)), Number(from.slice(5, 7)) - 1, 1).toLocaleDateString(typeof currentLang !== 'undefined' ? currentLang : 'en', { month: 'long' });
+    return nm.charAt(0).toUpperCase() + nm.slice(1);
+}
+async function rpRefreshTile() {
+    if (_rpTileBusy) return;
+    if (_rpTile && _rpTile.org === currentOrgId && Date.now() - _rpTile.at < 60000) return;
+    _rpTileBusy = true;
+    try {
+        const org = currentOrgId;
+        const today = getLocalDateStr(0);
+        let y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)) - 1;
+        if (m < 1) { m = 12; y -= 1; }
+        const r = _rpRangeOf('month', y, m);
+        const docs = await _rpFetch(r.from, r.to);
+        const b = _rpBuild(docs, r);
+        if (org === currentOrgId) {
+            _rpTile = { org, from: r.from, c: b.tot.grandC, n: b.inc.length, attn: b.todoN + b.noCode.length, at: Date.now() };
+            if (typeof appPageTop === 'function' && appPageTop() === 'docs2HomePage' && typeof docs2RenderHome === 'function') docs2RenderHome();
+        }
+    } catch (e) {
+        console.error('Плитка «Отчёты»: ошибка загрузки', e);
+    } finally { _rpTileBusy = false; }
+}

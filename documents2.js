@@ -41,6 +41,7 @@ async function openDocs2Home() {
     await _paidP;
     const _t2 = performance.now();
     hideLoading();
+    if (typeof rpInvalidateTile === 'function') rpInvalidateTile();   // при открытии раздела плитка «Отчёты» пересчитывается
     openAppPage('docs2HomePage');
     docs2RenderHome();
     window._d2Diag = { load: Math.round(_t1 - _t0), paid: Math.round(_t2 - _t1), render: Math.round(performance.now() - _t2), total: Math.round(performance.now() - _t0) };
@@ -250,6 +251,7 @@ function docs2RenderHome() {
     if (over.n) { waitLines.push([t('docs2_over_short'), plain(over.c), true]); waitLines.push([t('docs2_x_longest'), t('docs2_x_days').replace('{n}', over.maxDays), true]); }
     else if (wait.n) waitLines.push([t('docs2_x_inrun'), plain(wait.c)]);
 
+    const _rpT = (typeof rpTileData === 'function') ? rpTileData() : null;   // плитка «Отчёты» (docreport.js): итог прошлого месяца
     const tiles = [
         _d2Tile({ color: 'dash-c-day', icon: 'plus', label: t('docs2_todo_t'), value: String(todo.length), click: "openDocs2Todo()", cap: todo.length ? nWord(todo.length, 'word_orders') : '', lines: todoLines,
                   footL: todo.length ? t('docs2_todo_sum') : t('docs2_todo_ok'), footR: todo.length ? plain(todoSumC) : '' }),
@@ -262,7 +264,9 @@ function docs2RenderHome() {
         // «Входящие» и «Отчёты» — пока только рабочая пекарня и тестовая (id34); остальным — прежняя «Выгрузка»
         ...(_d2NewTiles() ? [
             _d2Tile({ color: 'dash-c-stock', icon: 'inbox', label: t('docs2_in_t'), value: '&mdash;', footL: t('docs2_in_sub'), footR: t('docs2_soon'), cls: 'docs2-soon' }),
-            _d2Tile({ color: 'dash-c-rev', icon: 'report', label: t('docs2_rep_t'), value: '&mdash;', footL: t('docs2_rep_sub'), click: "openDocReport()" })
+            _d2Tile({ color: 'dash-c-rev', icon: 'report', label: t('docs2_rep_t'), value: _rpT ? _d2Money(_rpT.c) : '&mdash;', pill: _rpT ? _rpT.n : '',
+                      lines: (_rpT && _rpT.attn) ? [[t('docs2_rep_attn'), String(_rpT.attn), true]] : [],
+                      footL: _rpT ? rpMonthName(_rpT.from) : t('docs2_rep_sub'), click: "openDocReport()" })
         ] : [
             _d2Tile({ color: 'dash-c-stock', icon: 'exp', label: t('docs2_export'), value: '&mdash;', footL: t('docs2_export_sub'), footR: t('docs2_soon'), cls: 'docs2-soon sth-wide' })
         ])
@@ -276,6 +280,7 @@ function docs2RenderHome() {
     _d2PinHint();
     _d2FitTodoTile();
     _d2RefreshDiffCount();
+    if (typeof rpRefreshTile === 'function' && _d2NewTiles()) rpRefreshTile();
 }
 
 // Сетка плиток — точно как на Dashboard (v1061): верх на том же расстоянии от шапки (полоска 50 + отступ 16 + padding 4),

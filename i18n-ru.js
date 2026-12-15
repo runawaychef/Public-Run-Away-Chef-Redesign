@@ -1733,6 +1733,7 @@ I18N.ru = {
         docs2_in_sub: 'Закупки',
         docs2_rep_t: 'Отчёты',
         docs2_rep_sub: 'Счета за период',
+        docs2_rep_attn: 'Замечания',
         docs2_diff_line: 'Расхождения: {n}',
         docs2_all_sub: 'счета и накладные',
         docs2_export: 'Выгрузка',

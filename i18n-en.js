@@ -1734,6 +1734,7 @@ I18N.en = {
         docs2_in_sub: 'Purchases',
         docs2_rep_t: 'Reports',
         docs2_rep_sub: 'Invoices by period',
+        docs2_rep_attn: 'Issues',
         docs2_diff_line: 'Discrepancies: {n}',
         docs2_all_sub: 'invoices and delivery notes',
         docs2_export: 'Export',

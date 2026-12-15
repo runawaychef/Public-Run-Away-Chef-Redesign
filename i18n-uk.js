@@ -1732,6 +1732,7 @@ I18N.uk = {
         docs2_in_sub: 'Закупівлі',
         docs2_rep_t: 'Звіти',
         docs2_rep_sub: 'Рахунки за період',
+        docs2_rep_attn: 'Зауваження',
         docs2_diff_line: 'Розбіжності: {n}',
         docs2_all_sub: 'рахунки та накладні',
         docs2_export: 'Вивантаження',
