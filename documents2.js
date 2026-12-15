@@ -275,13 +275,14 @@ function docs2RenderHome() {
 // Сетка плиток — точно как на Dashboard (v1061): верх на том же расстоянии от шапки (полоска 50 + отступ 16 + padding 4),
 // низ там же, где у Dashboard (над нижним меню), расстояния 16 px. Высота плиток получается та же.
 function _d2PinHint() {
-    const grid = document.querySelector('#docs2Home .docs2-grid'), page = document.getElementById('docs2HomePage');
+    const grid = document.querySelector('#docs2Home .docs2-grid'), page = document.getElementById('docs2HomePage'), home = document.getElementById('docs2Home');
     if (!grid || !page || !grid.offsetParent) return;
+    const geo = window._dashGeo || { off: 70, c1: false, c2: false };   // как у Dashboard: компактный вид и отступ от верха
+    home.classList.toggle('dash-compact', !!geo.c1); home.classList.toggle('dash-compact2', !!geo.c2);
     grid.style.marginTop = ''; grid.style.height = '';
     const pageTop = page.getBoundingClientRect().top + window.scrollY;
-    const want = pageTop + 70;
     const cur = grid.getBoundingClientRect().top + window.scrollY;
-    const mt = Math.max(0, Math.round(want - cur));
+    const mt = Math.max(0, Math.round(pageTop + geo.off - cur));
     if (mt) grid.style.marginTop = mt + 'px';
     const bodyPad = parseFloat(getComputedStyle(document.body).paddingBottom) || 72;
     const h = Math.floor(window.innerHeight - bodyPad - 10 - (cur + mt));

@@ -306,6 +306,9 @@ function dashFit() {
     if (root.offsetHeight > avail) root.classList.add('dash-compact2');
     root.style.minHeight = Math.max(0, avail) + 'px';
     dashFitRing();
+    // v1062: раздел «Документы» повторяет сетку Dashboard — запоминаем отступ сетки от верха и компактность
+    const g = root.querySelector('.dashboard-grid');
+    if (g) window._dashGeo = { off: g.getBoundingClientRect().top - root.getBoundingClientRect().top, c1: root.classList.contains('dash-compact'), c2: root.classList.contains('dash-compact2') };
 }
 
 // v1049: кольцо «Сегодня» — на треть крупнее, растёт влево и вниз (верх и правый край на месте), толщина линии прежняя.
