@@ -266,23 +266,26 @@ function docs2RenderHome() {
     // Напоминание «Счета к отправке» — узкая строка, только когда есть что отправить
     const sendLine = unsent ? _d2Line('openDocs2Unsent()', t('docs2_send_line').replace('{n}', unsent)) : '';
 
-    box.innerHTML = `${sendLine}<div id="docs2DiffLine"></div><div class="dashboard-grid stats-home-grid docs2-grid">${tiles}</div>
-        <div class="sth-info" onclick="d2ShowDiag()"><i>i</i><ul><li>${escapeHtml(t('docs2_info'))}</li></ul></div>`;
+    box.innerHTML = `${sendLine}<div id="docs2DiffLine"></div><div class="dashboard-grid stats-home-grid docs2-grid">${tiles}</div>`;
     _d2DrawDiffLine();
     _d2PinHint();
     _d2RefreshDiffCount();
 }
 
-// Подсказка прижата к нижнему меню: растягиваем экран раздела на всю свободную высоту (v1058).
-// Если плитки и напоминания не помещаются, подсказка остаётся после них и уходит под прокрутку.
+// Сетка плиток — точно как на Dashboard (v1061): верх на том же расстоянии от шапки (полоска 50 + отступ 16 + padding 4),
+// низ там же, где у Dashboard (над нижним меню), расстояния 16 px. Высота плиток получается та же.
 function _d2PinHint() {
-    const box = document.getElementById('docs2Home');
-    if (!box || !box.offsetParent) return;
-    box.style.minHeight = '';
-    const r = box.getBoundingClientRect();
-    const tail = Math.max(0, document.body.getBoundingClientRect().bottom - r.bottom) + (parseFloat(getComputedStyle(document.body).marginBottom) || 0);
-    const h = Math.floor(window.innerHeight - (r.top + window.scrollY) - tail);
-    if (h > 0) box.style.minHeight = h + 'px';
+    const grid = document.querySelector('#docs2Home .docs2-grid'), page = document.getElementById('docs2HomePage');
+    if (!grid || !page || !grid.offsetParent) return;
+    grid.style.marginTop = ''; grid.style.height = '';
+    const pageTop = page.getBoundingClientRect().top + window.scrollY;
+    const want = pageTop + 70;
+    const cur = grid.getBoundingClientRect().top + window.scrollY;
+    const mt = Math.max(0, Math.round(want - cur));
+    if (mt) grid.style.marginTop = mt + 'px';
+    const bodyPad = parseFloat(getComputedStyle(document.body).paddingBottom) || 72;
+    const h = Math.floor(window.innerHeight - bodyPad - 10 - (cur + mt));
+    grid.style.height = Math.max(h, 3 * 98 + 32) + 'px';
 }
 window.addEventListener('resize', _d2PinHint);
 function _d2NewTiles() {

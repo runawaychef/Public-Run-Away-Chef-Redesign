@@ -2222,7 +2222,7 @@
         .docs2-grid .d2t .dc-val .dashboard-card__value { font-size: 20px; }
         /* v1059: крупные плитки с доп. строками */
         /* v1060: размер плиток и расстояния как на Dashboard — сетка 2×3 на всю свободную высоту */
-        .docs2-grid.stats-home-grid { flex: 1; gap: 16px; padding-top: 0; grid-template-rows: repeat(3, minmax(98px, 1fr)); grid-auto-rows: auto; }
+        .docs2-grid.stats-home-grid { flex: none; gap: 16px; padding-top: 0; grid-template-rows: repeat(3, minmax(98px, 1fr)); grid-auto-rows: auto; }
         .docs2-grid.stats-home-grid .dashboard-card.d2t, .docs2-grid.stats-home-grid .dashboard-card.d2t.docs2-soon { height: auto; min-height: 0; }
         .docs2-grid .d2ex { margin: 4px 0 8px; }
         .docs2-grid .d2ex > div { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; line-height: 19px; color: #6b665a; white-space: nowrap; }
@@ -5646,12 +5646,12 @@ function hideSplashScreen() {
 <script src="confirmation.js?v=14"></script>
 <script src="payments.js?v=59"></script>
 <script src="documents.js?v=21"></script>
-<script src="documents2.js?v=50"></script>
+<script src="documents2.js?v=51"></script>
 <script src="bank.js?v=17"></script>
 <script src="stats.js?v=50"></script>
 <script src="history.js?v=12"></script>
 <script src="modals.js?v=36"></script>
-<script src="demoData.js?v=45"></script>
+<script src="demoData.js?v=46"></script>
 <script src="helpers.js?v=63"></script>
 <script>
 // SUPABASE_URL, SUPABASE_KEY, db перенесены в supabaseClient.js
