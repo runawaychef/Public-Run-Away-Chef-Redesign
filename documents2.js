@@ -242,23 +242,18 @@ function docs2RenderHome() {
     todo.forEach(o => { const k = o.customer || t('orders_no_customer'); topCl.set(k, (topCl.get(k) || 0) + Math.round(orderGrandTotal(o) * 100)); });
     const todoLines = [...topCl.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, c]) => [n, plain(c)]);
     const waitLines = [];
-    if (wait.n + over.n) {
-        waitLines.push([t('docs2_x_inrun'), plain(wait.c)]);
-        if (over.n) { waitLines.push([t('docs2_over_short'), plain(over.c), true]); waitLines.push([t('docs2_x_longest'), t('docs2_x_days').replace('{n}', over.maxDays), true]); }
-        if (part.n) waitLines.push([t('docs2_partial_line').replace('{n}', part.n), '']);
-    }
-    const paidLines = [];
-    if (_d2Paid) { const df = _d2Paid.c - _d2Paid.pc; paidLines.push([t('docs2_x_vsprev'), (df < 0 ? '−' : '+') + plain(Math.abs(df))]); }
+    if (over.n) { waitLines.push([t('docs2_over_short'), plain(over.c), true]); waitLines.push([t('docs2_x_longest'), t('docs2_x_days').replace('{n}', over.maxDays), true]); }
+    else if (wait.n) waitLines.push([t('docs2_x_inrun'), plain(wait.c)]);
 
     const tiles = [
-        _d2Tile({ color: 'dash-c-day', icon: 'plus', label: t('docs2_todo_t'), value: String(todo.length), click: "openDocs2Todo()", cap: todo.length ? nWord(todo.length, 'word_orders') : '', lines: todoLines,
+        _d2Tile({ color: 'dash-c-day', icon: 'plus', label: t('docs2_todo_t'), value: String(todo.length), click: "openDocs2Todo()", cap: todo.length ? nWord(todo.length, 'word_orders') : '', lines: todoLines.slice(0, 2),
                   footL: todo.length ? t('docs2_todo_sum') : t('docs2_todo_ok'), footR: todo.length ? plain(todoSumC) : '' }),
         _d2Tile({ color: 'dash-c-tom', icon: 'clock', label: t('docs_tile_wait'), value: _d2Money(wait.c + over.c), pill: wait.n + over.n, click: "openDocs2Wait('all')",
                   lines: waitLines }),
-        _d2Tile({ color: 'dash-c-acc', icon: 'check', label: t('docs_tile_paid'), value: _d2Paid ? _d2Money(_d2Paid.c) : '&mdash;', pill: _d2Paid ? _d2Paid.n : '', click: "openDocs2Paid()", lines: paidLines,
+        _d2Tile({ color: 'dash-c-acc', icon: 'check', label: t('docs_tile_paid'), value: _d2Paid ? _d2Money(_d2Paid.c) : '&mdash;', pill: _d2Paid ? _d2Paid.n : '', click: "openDocs2Paid()",
                   footL: _d2Paid ? t('docs2_prev_month') : '', footR: _d2Paid ? plain(_d2Paid.pc) : '' }),
         _d2Tile({ color: 'dash-c-rev', icon: 'all', label: t('docs2_all'), value: String(invMonth + dnMonth), cap: t('docs2_this_month'), click: "openDocs2All()",
-                  lines: [[t('docs2_x_invs'), String(invMonth)], [t('docs2_x_dns'), String(dnMonth)]], footL: t('docs2_x_sum'), footR: plain(invSumC) }),
+                  lines: [[t('docs2_x_invs'), String(invMonth)], [t('docs2_x_dns'), String(dnMonth)]] }),
         // «Входящие» и «Отчёты» — пока только рабочая пекарня и тестовая (id34); остальным — прежняя «Выгрузка»
         ...(_d2NewTiles() ? [
             _d2Tile({ color: 'dash-c-stock', icon: 'inbox', label: t('docs2_in_t'), value: '&mdash;', footL: t('docs2_in_sub'), footR: t('docs2_soon'), cls: 'docs2-soon' }),
@@ -774,14 +769,14 @@ function docs2RenderTodo(reapplyView) {
             <div class="a">${escapeHtml(t('docs2_order').replace('{n}', o.order_number || ('#' + o.id)))}</div>
             <div class="b">${escapeHtml(formatDateDMY(o.date))}</div></div>
             <div class="r"><b>${escapeHtml(formatMoney(totC(o) / 100))}</b></div>
-            <button type="button" class="d2btn" onclick="docs2TodoIssue(${o.id}, false)">${escapeHtml(t('docs_todo_issue_short'))}</button></div>`;
+            <button type="button" class="d2btn on" onclick="docs2TodoIssue(${o.id}, false)">${escapeHtml(t('docs_todo_issue_short'))}</button></div>`;
     const byDate = (a, b) => String(a.date || '').localeCompare(String(b.date || '')) || (a.id - b.id);
     const groupHtml = gl.map(g => {
         const open = _d2T.open.has(g.key);
         const body = open ? g.items.slice().sort(byDate).map(row).join('') : '';
         // Кнопка в каждой строке: один заказ — обычный счёт, два и больше — сводный (v1058)
         const many = g.items.length > 1;
-        const consRow = (open && many) ? `<div class="d2o d2cons"><button type="button" class="d2btn" onclick="docs2TodoIssue(${g.items.slice().sort(byDate)[0].id}, true)">${escapeHtml(t('docs_todo_cons'))}</button></div>` : '';
+        const consRow = (open && many) ? `<div class="d2o d2cons"><button type="button" class="d2btn on" onclick="docs2TodoIssue(${g.items.slice().sort(byDate)[0].id}, true)">${escapeHtml(t('docs_todo_cons'))}</button></div>` : '';
         return `<div class="d2g"><div class="d2gh" onclick="docs2TodoToggle(this.getAttribute('data-k'))" data-k="${escapeHtml(g.key)}">
             <span class="ch">${open ? '&#8964;' : '&rsaquo;'}</span>
             <div class="nm"><b>${escapeHtml(g.title)}</b><small>${g.items.length} ${escapeHtml(nWord(g.items.length, 'word_orders'))} · ${escapeHtml(formatMoney(g.sumC / 100))}</small></div></div>${body}${consRow}</div>`;
@@ -1185,7 +1180,7 @@ function docs2RenderAll(reapplyView, keepFocus) {
     if (titleEl) { titleEl.setAttribute('data-i18n', _d2A.type === 'inv' ? 'docs2_inv_t' : (_d2A.type === 'dn' ? 'docs_type_dn' : 'docs2_all')); titleEl.textContent = _d2AllTitle(); }
     const hadFocus = keepFocus && document.activeElement && document.activeElement.id === 'docs2AllQ';
     box.innerHTML = `<div class="d2chips">
-            <div class="d2chip on"><small>${escapeHtml(_d2AllTitle() + ' \u00b7 ' + t('docs2_docs_line').replace('{n}', base.length))}</small><b>${escapeHtml(formatMoney(sumC / 100))}</b><em class="d2flt">${escapeHtml(fl.join(' \u00b7 '))}</em></div></div>
+            <div class="d2chip on"><small>${escapeHtml(_d2AllTitle() + ' \u00b7 ' + t('docs2_docs_line').replace('{n}', base.length))}</small><b>${(_d2A.type === 'inv' || _d2A.type === 'dn') ? escapeHtml(formatMoney(sumC / 100)) : base.length}</b><em class="d2flt">${escapeHtml(fl.join(' \u00b7 '))}</em></div></div>
         <input id="docs2AllQ" type="search" class="d2search" placeholder="${escapeHtml(t('docs_search_placeholder'))}" value="${escapeHtml(_d2A.q)}" oninput="docs2AllSearch(this.value)">
         <div id="docs2WaitBar"><div class="view-toggle-pill">
             <button type="button" class="view-toggle-btn${_d2A.cust ? ' active' : ''}" onclick="toggleFilterDropdown('docs2AdCust')" title="${escapeHtml(t('stats_all_customers_short'))}">${_D2_BAR_ICONS.cust}</button>
