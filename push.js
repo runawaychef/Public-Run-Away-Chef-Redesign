@@ -171,25 +171,37 @@ async function _disablePush() {
 
 // v986: язык уведомлений обновляется при запуске. Смена языка перезагружает приложение,
 // поэтому этого достаточно. Пока вход не завершён (обновить нечего) — попробуем при следующем вызове.
-let _pushLangSynced = false;
+// v1068: подписка устройства следует за пекарней и сотрудником, в которые вошли на этом устройстве
+// (раньше она оставалась у той, где уведомления включили в последний раз, и сводки других пекарен не приходили).
+let _pushSyncKey = '';
 let _pushLangBusy = false;
 async function syncPushLangOnStart() {
-    if (_pushLangSynced || _pushLangBusy) return;
+    if (_pushLangBusy) return;
     if (typeof currentOrgId === 'undefined' || !currentOrgId) return;
+    if (typeof currentEmployee === 'undefined' || !currentEmployee || !currentEmployee.id) return;
+    const key = currentOrgId + ':' + currentEmployee.id;
+    if (_pushSyncKey === key) return;
     _pushLangBusy = true;
-    try { _pushLangSynced = await syncPushLangIfSubscribed(); } finally { _pushLangBusy = false; }
+    try { if (await syncPushLangIfSubscribed()) _pushSyncKey = key; } finally { _pushLangBusy = false; }
 }
 
-// Если на этом устройстве уже есть push-подписка, записываем в неё текущий язык.
-// Возвращает true, когда запись действительно обновлена.
+// Если на этом устройстве уже есть push-подписка, записываем в неё текущий язык и (при тарифе Full)
+// текущую пекарню и сотрудника. Возвращает true, когда запись действительно обновлена.
 async function syncPushLangIfSubscribed() {
     if (!_pushSupported() || typeof currentLang === 'undefined') return false;
     try {
         const reg = await navigator.serviceWorker.ready;
         const subscription = await reg.pushManager.getSubscription();
         if (!subscription) return false;
-        const { data, error } = await db.from('push_subscriptions').update({ lang: currentLang })
+        const upd = { lang: currentLang };
+        const canRebind = currentOrgId && currentEmployee && currentEmployee.id && pushAllowed();
+        if (canRebind) { upd.org_id = currentOrgId; upd.employee_id = currentEmployee.id; }
+        let { data, error } = await db.from('push_subscriptions').update(upd)
             .eq('endpoint', subscription.endpoint).select('id');
+        if (error && canRebind) {   // перепривязка не прошла — хотя бы язык
+            ({ data, error } = await db.from('push_subscriptions').update({ lang: currentLang })
+                .eq('endpoint', subscription.endpoint).select('id'));
+        }
         return !error && !!data && data.length > 0;
     } catch (e) { return false; /* не критично — попробуем в следующий раз */ }
 }
