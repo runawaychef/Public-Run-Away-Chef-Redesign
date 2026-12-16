@@ -876,7 +876,7 @@ function tourRenderDocsDemo() {
     const no = 'void 0';
     const tiles = [
         _d2Tile({ color: 'dash-c-day', icon: 'plus', label: t('docs2_todo_t'), value: '3', click: no, cap: nWord(3, 'word_orders'), lines: [['Virtuve', plain(7000)], ['Renata', plain(3600)]], footL: t('docs2_todo_sum'), footR: plain(12600) }),
-        _d2Tile({ color: 'dash-c-tom', icon: 'clock', label: t('docs_tile_wait'), value: _d2Money(31500), pill: 4, click: no, lines: [[t('docs2_over_short'), plain(9000), true], [t('docs2_x_longest'), t('docs2_x_days').replace('{n}', 12), true]] }),
+        _d2Tile({ color: 'dash-c-tom', icon: 'clock', label: t('docs_tile_wait'), value: _d2Money(31500), pill: 4, click: no, lines: [['Virtuve', plain(18000), false, 2], ['Renata', plain(7500), false, 1], ['UAB Rytas', plain(6000), false, 1]], footL: t('docs2_over_short'), footR: plain(9000), footRed: true }),
         _d2Tile({ color: 'dash-c-acc', icon: 'check', label: t('docs_tile_paid'), value: _d2Money(48200), pill: 6, click: no, footL: t('docs2_prev_month'), footR: plain(39000) }),
         _d2Tile({ color: 'dash-c-rev', icon: 'all', label: t('docs2_all'), value: '12', cap: t('docs2_this_month'), click: no, lines: [[t('docs2_x_invs'), '7'], [t('docs2_x_dns'), '5']] }),
         _d2Tile({ color: 'dash-c-stock', icon: 'exp', label: t('docs2_export'), value: '&mdash;', footL: t('docs2_export_sub'), footR: t('docs2_soon'), cls: 'docs2-soon sth-wide' })

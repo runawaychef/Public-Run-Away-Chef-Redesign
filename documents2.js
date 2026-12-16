@@ -208,12 +208,16 @@ function docs2RenderHome() {
     const over = { n: 0, c: 0, maxDays: 0 };
     const wait = { n: 0, c: 0 };
     const part = { n: 0, c: 0, paidC: 0 };
+    const waitCl = new Map();   // v1070: клиенты плитки «Ждут оплаты» — число неоплаченных единиц (счетов) и остаток долга
     // v956: в режиме «по счёту» считаем неоплаченные счета (один сводный счёт = одна единица), иначе заказы
     ((typeof docsEnabled === 'function' && docsEnabled()) ? _d2UnpaidInvoices() : _d2Unpaid()).forEach(u => {
         if (u.over) { over.n++; over.c += u.remC; over.maxDays = Math.max(over.maxDays, u.overDays); }
         else { wait.n++; wait.c += u.remC; }
         if (u.partial) { part.n++; part.c += u.remC; part.paidC += u.paidC; }
+        const ck = u.custKey || _d2GroupKey(u), e = waitCl.get(ck) || { name: u.custName || (u.o && u.o.customer) || t('orders_no_customer'), n: 0, c: 0 };
+        e.n++; e.c += u.remC; waitCl.set(ck, e);
     });
+    _d2X.waitCl = [...waitCl.values()].sort((a, b) => b.c - a.c);
     let dnMonth = 0, invMonth = 0, invSumC = 0;
     // Заказы, вошедшие в действующий сводный счёт: их отдельный счёт (старые заказы) в суммах не учитываем — иначе заказ считается дважды
     const inCons = new Set();
@@ -247,16 +251,16 @@ function docs2RenderHome() {
     todo.forEach(o => { const k = o.customer || t('orders_no_customer'); const e = topCl.get(k) || { n: 0, c: 0 }; e.n++; e.c += Math.round(orderGrandTotal(o) * 100); topCl.set(k, e); });
     _d2X.todoCl = [...topCl.entries()].sort((a, b) => b[1].c - a[1].c).map(([name, e]) => ({ name, n: e.n, c: e.c }));
     const todoLines = _d2TodoLines(4);
-    const waitLines = [];
-    if (over.n) { waitLines.push([t('docs2_over_short'), plain(over.c), true]); waitLines.push([t('docs2_x_longest'), t('docs2_x_days').replace('{n}', over.maxDays), true]); }
-    else if (wait.n) waitLines.push([t('docs2_x_inrun'), plain(wait.c)]);
+    // v1070: «Ждут оплаты» — клиенты строками (как «Без счёта»), внизу «просрочено» красным (или «в срок»); «дольше всего» убрано
+    const waitFootL = over.n ? t('docs2_over_short') : (wait.n ? t('docs2_x_inrun') : '');
+    const waitFootR = over.n ? plain(over.c) : (wait.n ? plain(wait.c) : '');
 
     const _rpT = (typeof rpTileData === 'function') ? rpTileData() : null;   // плитка «Отчёты» (docreport.js): итог прошлого месяца
     const tiles = [
         _d2Tile({ color: 'dash-c-day', icon: 'plus', label: t('docs2_todo_t'), value: String(todo.length), click: "openDocs2Todo()", cap: todo.length ? nWord(todo.length, 'word_orders') : '', lines: todoLines,
                   footL: todo.length ? t('docs2_todo_sum') : t('docs2_todo_ok'), footR: todo.length ? plain(todoSumC) : '' }),
         _d2Tile({ color: 'dash-c-tom', icon: 'clock', label: t('docs_tile_wait'), value: _d2Money(wait.c + over.c), pill: wait.n + over.n, click: "openDocs2Wait('all')",
-                  lines: waitLines }),
+                  lines: _d2WaitLines(4), footL: waitFootL, footR: waitFootR, footRed: !!over.n }),
         _d2Tile({ color: 'dash-c-acc', icon: 'check', label: t('docs_tile_paid'), value: _d2Paid ? _d2Money(_d2Paid.c) : '&mdash;', pill: _d2Paid ? _d2Paid.n : '', click: "openDocs2Paid()",
                   footL: _d2Paid ? t('docs2_prev_month') : '', footR: _d2Paid ? plain(_d2Paid.pc) : '' }),
         _d2Tile({ color: 'dash-c-rev', icon: 'all', label: t('docs2_all'), value: String(invMonth + dnMonth), cap: t('docs2_this_month'), click: "openDocs2All()",
@@ -302,8 +306,10 @@ function _d2PinHint() {
 window.addEventListener('resize', _d2PinHint);
 // «Без счёта»: клиенты с числом заказов и суммой. Не больше m строк: лишние клиенты сворачиваются в «Остальные (k)»,
 // чтобы сумма строк совпадала с итогом плитки (v1063).
-function _d2TodoLines(m) {
-    const a = _d2X.todoCl || [], plain = c => formatMoney((c || 0) / 100);
+function _d2TodoLines(m) { return _d2ClLines(_d2X.todoCl || [], m); }
+function _d2WaitLines(m) { return _d2ClLines(_d2X.waitCl || [], m); }
+function _d2ClLines(a, m) {
+    const plain = c => formatMoney((c || 0) / 100);
     const row = x => [x.name, plain(x.c), false, x.n];
     if (a.length <= m) return a.map(row);
     const rest = a.slice(m - 1);
@@ -311,10 +317,12 @@ function _d2TodoLines(m) {
 }
 // Если четыре строки не помещаются (узкий или низкий экран) — три
 function _d2FitTodoTile() {
-    const tile = document.querySelector('#docs2Home .docs2-grid .d2t'), ex = tile && tile.querySelector('.d2ex'), val = tile && tile.querySelector('.dc-val');
-    if (!ex || !val || !tile.offsetParent) return;
-    const fits = () => ex.getBoundingClientRect().top >= val.getBoundingClientRect().bottom + 2 && tile.scrollHeight <= tile.clientHeight + 1;
-    [3, 2].forEach(m => { if (!fits()) ex.innerHTML = _d2ExRows(_d2TodoLines(m)); });
+    [[0, _d2TodoLines], [1, _d2WaitLines]].forEach(([i, linesFn]) => {   // v1070: то же для «Ждут оплаты»
+        const tile = document.querySelectorAll('#docs2Home .docs2-grid .d2t')[i], ex = tile && tile.querySelector('.d2ex'), val = tile && tile.querySelector('.dc-val');
+        if (!ex || !val || !tile.offsetParent) return;
+        const fits = () => ex.getBoundingClientRect().top >= val.getBoundingClientRect().bottom + 2 && tile.scrollHeight <= tile.clientHeight + 1;
+        [3, 2].forEach(m => { if (!fits()) ex.innerHTML = _d2ExRows(linesFn(m)); });
+    });
 }
 function _d2NewTiles() {
     return !!((typeof currentOrgProtected !== 'undefined' && currentOrgProtected) || Number(typeof currentOrgId !== 'undefined' ? currentOrgId : 0) === 34);
