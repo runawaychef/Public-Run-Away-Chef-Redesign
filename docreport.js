@@ -1,4 +1,4 @@
-// ==================== ОТЧЁТ «ВЫСТАВЛЕННЫЕ СЧЕТА ЗА ПЕРИОД» (Программа-30, v1064; строки — вариант 2, v1069; PDF — v1071) ====================
+// ==================== ОТЧЁТ «ВЫСТАВЛЕННЫЕ СЧЕТА ЗА ПЕРИОД» (Программа-30, v1064; строки — вариант 2, v1069; PDF — v1071; выбор языка — v1072) ====================
 // Открывается плиткой «Отчёты» в разделе «Документы». Выборка — по ДАТЕ СЧЁТА (issueDate в снимке).
 // Суммы берутся из ЗАМОРОЖЕННОГО снимка счёта (orders.invoice_snapshot, consolidated_invoices.snapshot),
 // а не из текущего заказа: выставленный счёт после отправки не меняется.
@@ -306,10 +306,11 @@ function renderDocReport() {
     } else {
         html += `<div class="d2chips">${chip(t('rp_sum'), _rpM(b.tot.grandC))}</div>`;
     }
-    if (b.inc.length) {   // v1071: язык PDF и кнопка «PDF»
-        const pl = _rpPdfLang();
+    if (b.inc.length) {   // v1071/v1072: кнопка языка (как в настройках) и кнопка «PDF»; справа остаётся место для других форматов
         html += `<div style="display:flex; align-items:center; gap:8px; margin:0 0 8px;">
-            <div class="cd-seg" style="margin:0; flex:1;" title="${_rpEsc(t('rp_pdf_lang'))}">${AVAILABLE_LANGS.map(l => `<button type="button" class="${l === pl ? 'active' : ''}" onclick="docRepSetPdfLang('${l}')">${l.toUpperCase()}</button>`).join('')}</div>
+            <button type="button" class="lang-pick-btn" style="min-height:30px; padding:0 12px;" onclick="docRepOpenLangPicker()" title="${_rpEsc(t('rp_pdf_lang'))}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></svg>
+                <span>${_rpEsc(_rpPdfLang().toUpperCase())}</span></button>
             <button type="button" class="d2btn" onclick="docRepPdf()">${_rpEsc(t('rp_pdf_btn'))}</button></div>`;
     }
     html += `<div class="d2hint" style="display:flex; justify-content:space-between;"><span>${b.inc.length} ${_rpEsc(nWord(b.inc.length, 'rp_inv'))}${(b.vatMode && b.byRate.length === 1) ? ' \u00b7 ' + _rpEsc(t('rp_rate')) + ': ' + _rpEsc(_rpPct(b.byRate[0].rate)) : ''}</span><span>${_rpEsc(t('rp_by_date'))}</span></div>`;
@@ -363,7 +364,23 @@ function _rpPdfLang() {
     const c = f || (typeof currentLang !== 'undefined' ? currentLang : 'en');
     return AVAILABLE_LANGS.includes(c) ? c : 'en';
 }
+// Выбор языка отчёта — тот же список, что в настройках (окно langPickerModal), но выбор относится только к файлу отчёта
+function docRepOpenLangPicker() {
+    const list = document.getElementById('langPickerList'), modal = document.getElementById('langPickerModal');
+    if (!list || !modal) return;
+    const cur = _rpPdfLang();
+    list.innerHTML = AVAILABLE_LANGS.map(code => {
+        const meta = LANG_META[code], selected = code === cur;
+        const draftBadge = meta.draft ? `<span class="lang-draft-badge">${t('lang_draft_badge')}</span>` : '';
+        return `<div class="lang-list-item${selected ? ' selected' : ''}" onclick="docRepSetPdfLang('${code}')">
+            <span>${meta.native} <span class="lang-native-hint">${meta.english}</span>${draftBadge}</span>
+            ${selected ? '<svg class="lang-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>' : ''}
+        </div>`;
+    }).join('');
+    modal.style.display = 'flex';
+}
 function docRepSetPdfLang(l) {
+    const m = document.getElementById('langPickerModal'); if (m) m.style.display = 'none';
     if (!AVAILABLE_LANGS.includes(l)) return;
     try { localStorage.setItem(_RP_PDF_LANG_KEY, l); } catch (e) { /* не критично */ }
     renderDocReport();
