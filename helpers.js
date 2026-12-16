@@ -589,14 +589,14 @@ const PDF_COLORS = {
 // и подключённым кириллическим шрифтом (см. ensureCyrillicFont ниже) —
 // встроенные шрифты jsPDF (Helvetica и т.д.) кириллицу не поддерживают
 // вообще, текст на русском вышел бы нечитаемым набором символов.
-async function createPdfDoc(countryCode) {
+async function createPdfDoc(countryCode, orientation) {   // v1071: orientation 'l' — альбомная (отчёт)
     try { await ensureJsPdf(); } catch (e) { console.error(e); }
     if (!window.jspdf) throw new Error(t('helpers_jspdf_not_loaded'));
     const { jsPDF } = window.jspdf;
     // v1039: бумага по стране (США, Канада — Letter, остальные — A4); без кода — страна текущей пекарни
     let paper = 'a4';
     try { if (typeof paperForCountry === 'function') paper = paperForCountry(countryCode || orgCountryCode()); } catch (e) { paper = 'a4'; }
-    const pdf = new jsPDF('p', 'mm', paper);
+    const pdf = new jsPDF(orientation === 'l' ? 'l' : 'p', 'mm', paper);
     await ensureCyrillicFont(pdf);
     return pdf;
 }

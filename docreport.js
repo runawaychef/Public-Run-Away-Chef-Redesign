@@ -1,4 +1,4 @@
-// ==================== ОТЧЁТ «ВЫСТАВЛЕННЫЕ СЧЕТА ЗА ПЕРИОД» (Программа-30, v1064; строки — вариант 2, v1069) ====================
+// ==================== ОТЧЁТ «ВЫСТАВЛЕННЫЕ СЧЕТА ЗА ПЕРИОД» (Программа-30, v1064; строки — вариант 2, v1069; PDF — v1071) ====================
 // Открывается плиткой «Отчёты» в разделе «Документы». Выборка — по ДАТЕ СЧЁТА (issueDate в снимке).
 // Суммы берутся из ЗАМОРОЖЕННОГО снимка счёта (orders.invoice_snapshot, consolidated_invoices.snapshot),
 // а не из текущего заказа: выставленный счёт после отправки не меняется.
@@ -11,6 +11,7 @@
 // Сводный счёт — одной строкой; заказы внутри него отдельно не считаются (у них нет своего счёта).
 // Предупреждение «заказы периода без счёта» — по дате заказа, как «К выставлению» (orderNeedsInvoice).
 // Зависит от: db, currentOrgId, fetchAllRows (index.html), documentTotals (invoice.js), _formatDocNumber (send-document.js),
+//             createPdfDoc, pdfSaveOrShare, PDF_COLORS (helpers.js), tLang (send-document.js), AVAILABLE_LANGS, ensureLangLoaded (i18n-core.js),
 //             orders, orderNeedsInvoice, orderGrandTotal, formatMoney, formatDateDM, formatDateDMY, getLocalDateStr,
 //             openAppPage, showLoading/hideLoading/showInfo, nWord, escapeHtml, t, docs2Allowed, openDocs2Todo.
 
@@ -305,6 +306,12 @@ function renderDocReport() {
     } else {
         html += `<div class="d2chips">${chip(t('rp_sum'), _rpM(b.tot.grandC))}</div>`;
     }
+    if (b.inc.length) {   // v1071: язык PDF и кнопка «PDF»
+        const pl = _rpPdfLang();
+        html += `<div style="display:flex; align-items:center; gap:8px; margin:0 0 8px;">
+            <div class="cd-seg" style="margin:0; flex:1;" title="${_rpEsc(t('rp_pdf_lang'))}">${AVAILABLE_LANGS.map(l => `<button type="button" class="${l === pl ? 'active' : ''}" onclick="docRepSetPdfLang('${l}')">${l.toUpperCase()}</button>`).join('')}</div>
+            <button type="button" class="d2btn" onclick="docRepPdf()">${_rpEsc(t('rp_pdf_btn'))}</button></div>`;
+    }
     html += `<div class="d2hint" style="display:flex; justify-content:space-between;"><span>${b.inc.length} ${_rpEsc(nWord(b.inc.length, 'rp_inv'))}${(b.vatMode && b.byRate.length === 1) ? ' \u00b7 ' + _rpEsc(t('rp_rate')) + ': ' + _rpEsc(_rpPct(b.byRate[0].rate)) : ''}</span><span>${_rpEsc(t('rp_by_date'))}</span></div>`;
 
     if (b.vatMode && b.byRate.length > 1) {
@@ -344,6 +351,120 @@ function renderDocReport() {
         }
     }
     box.innerHTML = html;
+}
+
+// ---- PDF отчёта (v1071): А4 (или Letter) альбомный; язык выбирается отдельно от языка приложения ----
+const _RP_PDF_LANG_KEY = 'rp_pdf_lang';
+function _rpPdfLang() {
+    let l = null;
+    try { l = localStorage.getItem(_RP_PDF_LANG_KEY); } catch (e) { /* не критично */ }
+    if (l && AVAILABLE_LANGS.includes(l)) return l;
+    const f = (typeof docLangFixed === 'function') ? docLangFixed() : null;   // США, Канада — английский
+    const c = f || (typeof currentLang !== 'undefined' ? currentLang : 'en');
+    return AVAILABLE_LANGS.includes(c) ? c : 'en';
+}
+function docRepSetPdfLang(l) {
+    if (!AVAILABLE_LANGS.includes(l)) return;
+    try { localStorage.setItem(_RP_PDF_LANG_KEY, l); } catch (e) { /* не критично */ }
+    renderDocReport();
+}
+// Имя файла: «Название пекарни - Счета за ноябрь 2026.pdf» (на языке отчёта; без символов, запрещённых в именах файлов)
+function _rpFileName(lang) {
+    const r = _rpRange();
+    let p;
+    if (_RP.mode === 'month') p = new Date(_RP.y, _RP.m - 1, 1).toLocaleDateString(lang, { month: 'long' }) + ' ' + _RP.y;
+    else if (_RP.mode === 'quarter') p = tLang('rp_quarter', lang).replace('{q}', String(Math.floor((_RP.m - 1) / 3) + 1)).replace('{y}', String(_RP.y));
+    else if (_RP.mode === 'year') p = String(_RP.y);
+    else p = formatDateDMY(r.from) + ' - ' + formatDateDMY(r.to);
+    let base = tLang('rp_file', lang).replace('{p}', p);
+    const nm = String(typeof currentOrgName !== 'undefined' ? currentOrgName : '').trim();
+    if (nm) base = nm + ' - ' + base;
+    base = base.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim();
+    return base + '.pdf';
+}
+async function docRepPdf() {
+    if (!_RP.docs) return;
+    const lang = _rpPdfLang();
+    let loading = true;
+    showLoading();
+    try {
+        if (typeof currentLang !== 'undefined' && lang !== currentLang && typeof ensureLangLoaded === 'function') await ensureLangLoaded(lang);
+        const L = k => tLang(k, lang);
+        const b = _rpBuild(), r = _rpRange(), vatMode = b.vatMode;
+        const pdf = await createPdfDoc(typeof orgCountryCode === 'function' ? orgCountryCode() : undefined, 'l');
+        const pageW = pdf.internal.pageSize.getWidth(), pageH = pdf.internal.pageSize.getHeight(), mx = 12;
+        const cur = (typeof CURRENCY_SYMBOLS !== 'undefined' && CURRENCY_SYMBOLS[currentOrgCurrency]) || currentOrgCurrency || '';
+
+        // Шапка: пекарня, название отчёта, период; справа — дата формирования, число счетов, валюта
+        pdf.setFont('Roboto', 'bold'); pdf.setFontSize(16); pdf.setTextColor(...PDF_COLORS.textDark);
+        pdf.text(String(typeof currentOrgName !== 'undefined' ? currentOrgName : ''), mx, 15);
+        pdf.setFontSize(13);
+        pdf.text(L('rp_title'), mx, 23);
+        pdf.setFont('Roboto', 'normal'); pdf.setFontSize(9.5); pdf.setTextColor(...PDF_COLORS.textGray);
+        pdf.text(`${L('rp_pdf_period')}: ${formatDateDMY(r.from)} — ${formatDateDMY(r.to)}  ·  ${L('rp_by_date')}`, mx, 29);
+        pdf.text(`${L('rp_pdf_created')}: ${formatDateDMY(getLocalDateStr(0))}`, pageW - mx, 15, { align: 'right' });
+        pdf.text(L('rp_pdf_count').replace('{n}', String(b.inc.length)), pageW - mx, 21, { align: 'right' });
+        pdf.text(`${L('rp_pdf_cur')}: ${cur}`, pageW - mx, 27, { align: 'right' });
+
+        const sumFill = [244, 241, 232];
+        const sumCell = txt => ({ content: txt, styles: { fontStyle: 'bold', fillColor: sumFill } });
+        const body = [];
+        b.inc.forEach(d => {
+            const num = (d.number || '') + (d.kind === 'cons' ? ' (' + L('rp_cons') + ')' : '');
+            if (!vatMode) { body.push([formatDateDMY(d.date), num, d.custName, _rpN(d.grandC)]); return; }
+            const rs = d.byRate.length ? d.byRate : [{ rate: 0, netC: d.netC, vatC: d.vatC }];
+            rs.forEach((g, i) => body.push([i ? '' : formatDateDMY(d.date), i ? '' : num, i ? '' : d.custName, i ? '' : (d.buyerVat || ''),
+                _rpPct(g.rate), _rpN(g.netC), _rpN(g.vatC), _rpN(g.netC + g.vatC)]));
+            if (rs.length > 1) body.push([sumCell(''), sumCell(''), sumCell(L('rp_sum')), sumCell(''), sumCell(''), sumCell(_rpN(d.netC)), sumCell(_rpN(d.vatC)), sumCell(_rpN(d.grandC))]);
+        });
+        const head = vatMode
+            ? [[L('rp_pdf_date'), L('rp_pdf_number'), L('rp_pdf_client'), L('rp_buyer_vat'), '%', L('rp_net'), L('rp_vat'), L('rp_total')]]
+            : [[L('rp_pdf_date'), L('rp_pdf_number'), L('rp_pdf_client'), L('rp_sum')]];
+        const foot = vatMode
+            ? [['', '', L('rp_sum'), '', '', _rpN(b.tot.netC), _rpN(b.tot.vatC), _rpN(b.tot.grandC)]]
+            : [['', '', L('rp_sum'), _rpN(b.tot.grandC)]];
+        const colStyles = vatMode
+            ? { 0: { cellWidth: 22 }, 1: { cellWidth: 36 }, 3: { cellWidth: 36 }, 4: { cellWidth: 14, halign: 'right' }, 5: { cellWidth: 26, halign: 'right' }, 6: { cellWidth: 24, halign: 'right' }, 7: { cellWidth: 28, halign: 'right' } }
+            : { 0: { cellWidth: 26 }, 1: { cellWidth: 42 }, 3: { cellWidth: 36, halign: 'right' } };
+        pdf.autoTable({
+            startY: 34, margin: { top: 14, bottom: 14, left: mx, right: mx },
+            head, body, foot, showHead: 'everyPage', showFoot: 'lastPage', rowPageBreak: 'avoid',
+            headStyles: { ...PDF_TABLE_HEAD_STYLE, fontSize: 8.5 },
+            footStyles: { ...PDF_TABLE_HEAD_STYLE, fontSize: 9 },
+            columnStyles: colStyles,
+            styles: { fontSize: 8.5, cellPadding: 1.8, font: 'Roboto', textColor: PDF_COLORS.textDark, lineColor: [225, 220, 205], lineWidth: 0.1 },
+        });
+
+        // Итоги по ставкам — только при двух и более ставках
+        if (vatMode && b.byRate.length > 1) {
+            let y = pdf.lastAutoTable.finalY + 9;
+            if (y > pageH - 50) { pdf.addPage(); y = 18; }
+            pdf.setFont('Roboto', 'bold'); pdf.setFontSize(11); pdf.setTextColor(...PDF_COLORS.textDark);
+            pdf.text(L('rp_by_rate'), mx, y);
+            pdf.autoTable({
+                startY: y + 3, margin: { left: mx, right: mx }, tableWidth: 120,
+                head: [['%', L('rp_net'), L('rp_vat'), L('rp_total')]],
+                body: b.byRate.map(g => [_rpPct(g.rate), _rpN(g.netC), _rpN(g.vatC), _rpN(g.netC + g.vatC)]),
+                foot: [[L('rp_sum'), _rpN(b.tot.netC), _rpN(b.tot.vatC), _rpN(b.tot.grandC)]], showFoot: 'lastPage',
+                headStyles: { ...PDF_TABLE_HEAD_STYLE, fontSize: 8.5 }, footStyles: { ...PDF_TABLE_HEAD_STYLE, fontSize: 9 },
+                columnStyles: { 0: { cellWidth: 24 }, 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' } },
+                styles: { fontSize: 8.5, cellPadding: 1.8, font: 'Roboto', textColor: PDF_COLORS.textDark, lineColor: [225, 220, 205], lineWidth: 0.1 },
+            });
+        }
+
+        // Номера страниц
+        const n = pdf.internal.getNumberOfPages();
+        for (let i = 1; i <= n; i++) {
+            pdf.setPage(i); pdf.setFont('Roboto', 'normal'); pdf.setFontSize(8); pdf.setTextColor(...PDF_COLORS.textGray);
+            pdf.text(L('rp_pdf_page').replace('{n}', String(i)).replace('{m}', String(n)), pageW / 2, pageH - 6, { align: 'center' });
+        }
+        hideLoading(); loading = false;
+        await pdfSaveOrShare(pdf, _rpFileName(lang));
+    } catch (e) {
+        console.error('Отчёт по счетам: ошибка PDF', e);
+        if (loading) { hideLoading(); loading = false; }
+        showInfo(String((e && e.message) || t('error_save_check_connection')));
+    } finally { if (loading) hideLoading(); }
 }
 
 async function openDocReport() {
