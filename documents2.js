@@ -292,6 +292,7 @@ function docs2RenderHome() {
 function _d2PinHint() {
     const grid = document.querySelector('#docs2Home .docs2-grid'), page = document.getElementById('docs2HomePage'), home = document.getElementById('docs2Home');
     if (!grid || !page || !grid.offsetParent) return;
+    try { if (typeof dashMeasureGeo === 'function') dashMeasureGeo(); } catch (e) { }   // v1073: свежий замер Дашборда, а не старая запись
     const geo = window._dashGeo || { off: 70, c1: false, c2: false };   // как у Dashboard: компактный вид и отступ от верха
     home.classList.toggle('dash-compact', !!geo.c1); home.classList.toggle('dash-compact2', !!geo.c2);
     grid.style.marginTop = ''; grid.style.height = '';

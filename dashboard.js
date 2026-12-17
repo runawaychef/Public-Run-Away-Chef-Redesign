@@ -296,6 +296,9 @@ function dashMemoPick(custId) { dashMemoClose(); memoBannerOpenCustomer(custId);
 function dashFit() {
     const root = _dashEl('dashboardRoot'), tab = _dashEl('dashboard');
     if (!root || !tab || tab.classList.contains('hidden')) return;
+    // v1073: если Дашборд сейчас не на экране (поверх открыта страница, например «Документы»), его высота равна 0 —
+    // замер тогда ломал компактный вид и запоминаемую геометрию, которую берёт раздел «Документы». Не мерить вслепую.
+    if (!root.offsetParent && !root.getClientRects().length) return;
     root.style.minHeight = '0';
     root.classList.remove('dash-compact', 'dash-compact2');
     const top = root.getBoundingClientRect().top + window.scrollY;
@@ -309,6 +312,23 @@ function dashFit() {
     // v1062: раздел «Документы» повторяет сетку Dashboard — запоминаем отступ сетки от верха и компактность
     const g = root.querySelector('.dashboard-grid');
     if (g) window._dashGeo = { off: g.getBoundingClientRect().top - root.getBoundingClientRect().top, c1: root.classList.contains('dash-compact'), c2: root.classList.contains('dash-compact2') };
+}
+
+// v1073: свежий замер Дашборда для раздела «Документы». Дашборд скрыт, пока открыта страница «Документы»,
+// поэтому на миг (в том же кадре, без перерисовки) показываем его, меряем и возвращаем как было.
+function dashMeasureGeo() {
+    const tab = _dashEl('dashboard'), root = _dashEl('dashboardRoot'), b = document.body;
+    if (!tab || !root) return;
+    const hadPage = b.classList.contains('app-page-open'), hadHidden = tab.classList.contains('hidden');
+    try {
+        if (hadPage) b.classList.remove('app-page-open');
+        if (hadHidden) tab.classList.remove('hidden');
+        dashFit();
+    } catch (e) { console.error('dashboard: measure', e); }
+    finally {
+        if (hadHidden) tab.classList.add('hidden');
+        if (hadPage) b.classList.add('app-page-open');
+    }
 }
 
 // v1049: кольцо «Сегодня» — на треть крупнее, растёт влево и вниз (верх и правый край на месте), толщина линии прежняя.

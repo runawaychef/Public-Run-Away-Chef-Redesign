@@ -2235,6 +2235,7 @@
         #docs2Home { display: flex; flex-direction: column; }
         #docs2Home > .sth-info { margin-top: auto; }
         #docs2Home > .docs2-grid { margin-bottom: 10px; }
+        #docs2Home { margin: 0 -2px; }   /* v1073: обёртка страницы даёт 2 px по бокам, у Дашборда их нет — плитки шире на те же 2 px */
         .d2diffline { display: flex; align-items: center; gap: 9px; width: 100%; margin-top: 10px; padding: 9px 12px; background: #fbf3e0; border: 1px solid #ecd9ad; border-radius: 14px; font-family: inherit; font-size: 13.5px; font-weight: 700; color: #8a6a1f; cursor: pointer; text-align: left; }
         .d2diffline svg { width: 19px; height: 19px; flex-shrink: 0; }
         .d2diffline span { flex: 1; }
@@ -5653,13 +5654,13 @@ function hideSplashScreen() {
 <script src="customers.js?v=98"></script>
 <script src="calendar.js?v=18"></script>
 <script src="orders.js?v=216"></script>
-<script src="dashboard.js?v=41"></script>
+<script src="dashboard.js?v=42"></script>
 <script src="invoice.js?v=68"></script>
 <script src="send-document.js?v=57"></script>
 <script src="confirmation.js?v=14"></script>
 <script src="payments.js?v=59"></script>
 <script src="documents.js?v=21"></script>
-<script src="documents2.js?v=56"></script>
+<script src="documents2.js?v=57"></script>
     <script src="docreport.js?v=7"></script>
 <script src="bank.js?v=17"></script>
 <script src="stats.js?v=50"></script>
