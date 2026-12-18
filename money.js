@@ -70,6 +70,9 @@ function lineOwnVatRate(it) {
     return (v === null || v === undefined || v === '') ? null : (Number(v) || 0);
 }
 
+// v1074: строка «Доставка» (из orders.delivery_price). В заказе — флаг _delivery, в снимке документа — delivery.
+function isDeliveryLine(it) { return !!(it && (it._delivery || it.delivery)); }
+
 // Главная функция. items: [{quantity, price, vat_rate?}], discountPct: число (проценты),
 // vatExempt: bool, vatRate: доля (0.21) — ставка заказа. Возвращает суммы в валюте (не в центах):
 // { lines: [{net, vat, gross, rate}], subtotal, discount, net, vat, grand, byRate: [{rate, net, vat}] }
@@ -80,11 +83,15 @@ function lineOwnVatRate(it) {
 function calcTotals(items, discountPct, vatExempt, vatRate) {
     const list = items || [];
     const lineC = list.map(it => _roundCents(Math.max(0, (Number(it.quantity) || 0) * (Number(it.price) || 0)) * 100));
+    // v1074: доставка (строка с флагом) в долю скидки не входит: скидка считается только от остальных строк.
+    // subtotal — сумма ВСЕХ строк (как раньше: сумма строк − скидка = net), delivery — отдельно, для подписи «Доставка».
+    const goodsC = lineC.map((v, i) => isDeliveryLine(list[i]) ? 0 : v);
     const subtotalC = lineC.reduce((s, v) => s + v, 0);
+    const deliveryC = subtotalC - goodsC.reduce((s, v) => s + v, 0);
     const pct = Math.min(100, Math.max(0, Number(discountPct) || 0));
-    const discountC = _roundCents(subtotalC * pct / 100);
+    const discountC = _roundCents((subtotalC - deliveryC) * pct / 100);
     const netC = subtotalC - discountC;
-    const discShares = _allocateCents(discountC, lineC);
+    const discShares = _allocateCents(discountC, goodsC);
     const lineNetC = lineC.map((v, i) => v - discShares[i]);
     const rate = Number(vatRate) || 0;
     const lineRate = list.map(it => { const r = lineOwnVatRate(it); return r === null ? rate : r; });
@@ -119,6 +126,7 @@ function calcTotals(items, discountPct, vatExempt, vatRate) {
     return {
         lines: lineNetC.map((n, i) => ({ net: n / 100, vat: lineVatC[i] / 100, gross: (n + lineVatC[i]) / 100, rate: vatExempt ? 0 : lineRate[i] })),
         subtotal: subtotalC / 100,
+        delivery: deliveryC / 100,
         discount: discountC / 100,
         net: netC / 100,
         vat: vatC / 100,
@@ -233,15 +241,23 @@ function vatPctText(rate) {
 // Строки заказа для денег и документов: позиции + материалы, добавленные в заказ вручную С ЦЕНОЙ
 // (выставляются в счёт отдельными строками после позиций; без цены материал только в себестоимости).
 // Материалы из рецептов в счёт не попадают никогда. Порядок: сначала order.items — индексы строк
-// расчёта (calcTotals().lines) для позиций не меняются.
-function orderBillItems(order) {
+// расчёта (calcTotals().lines) для позиций не меняются. v1074: последней строкой — доставка (orders.delivery_price).
+function orderBillItems(order, lang) {
     const base = (order && order.items) || [];
     const mats = ((order && order.materials) || []).filter(m => Number(m.price) > 0 && Number(m.quantity) > 0).map(m => {
         const ing = (typeof ingredients !== 'undefined') ? ingredients.find(i => i.id === m.ingredient_id) : null;
         return { id: null, product_id: null, product: ing ? ing.name : '', quantity: Number(m.quantity), price: Number(m.price), unit: ing ? ing.unit : null, _mat: true,
                  vat_kind: m.vat_kind || null, vat_rate: m.vat_rate != null ? Number(m.vat_rate) : null };   // v1031
     });
-    return mats.length ? base.concat(mats) : base;
+    // v1074: доставка клиенту (orders.delivery_price, сумма без НДС) — последней строкой; 0 — в счёт не идёт.
+    // Ставка НДС — ставка заказа (своей ставки у строки нет). lang — язык документа (для названия строки).
+    const dp = Number(order && order.delivery_price) || 0;
+    const delivery = dp > 0 ? [{ id: null, product_id: null, product: deliveryLineName(lang), quantity: 1, price: dp, unit: null, _delivery: true }] : [];
+    return (mats.length || delivery.length) ? base.concat(mats, delivery) : base;
+}
+function deliveryLineName(lang) {
+    const L = lang || (typeof currentLang !== 'undefined' ? currentLang : 'en');
+    return typeof tDoc === 'function' ? tDoc('order_delivery_line', L) : 'Delivery';
 }
 
 function _orderTotals(order) {
@@ -251,6 +267,11 @@ function _orderTotals(order) {
 // Сумма позиций без скидки и НДС
 function orderTotal(order) {
     return _orderTotals(order).subtotal;
+}
+
+// v1074: доставка клиенту, без НДС (0 — нет)
+function orderDeliveryAmount(order) {
+    return _orderTotals(order).delivery;
 }
 
 function orderDiscountAmount(order) {

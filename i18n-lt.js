@@ -795,6 +795,10 @@ I18N.lt = {
         mat_edit_title: 'Redaguoti pakuotę',
         ordmat_title: 'Užsakymo pakuotė',
         ordmat_sum_none: 'nepridėta',
+        // v1074: доставка клиенту в заказе
+        ord_delivery_title: 'Pristatymas',
+        ord_delivery_hint: 'Suma be {tax}. Su {tax} {p}: {sum}',
+        order_delivery_line: 'Pristatymas',
         ordmat_item_one: 'poz.',
         ordmat_item_few: 'poz.',
         ordmat_item_many: 'poz.',

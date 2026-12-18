@@ -805,6 +805,10 @@ I18N.ru = {
         mat_edit_title: 'Редактировать упаковку',
         ordmat_title: 'Упаковка заказа',
         ordmat_sum_none: 'не добавлена',
+        // v1074: доставка клиенту в заказе
+        ord_delivery_title: 'Доставка',
+        ord_delivery_hint: 'Сумма без {tax}. С {tax} {p}: {sum}',
+        order_delivery_line: 'Доставка',
         ordmat_item_one: 'поз.',
         ordmat_item_few: 'поз.',
         ordmat_item_many: 'поз.',

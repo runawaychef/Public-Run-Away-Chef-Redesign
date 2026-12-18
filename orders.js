@@ -1557,6 +1557,7 @@ async function createDraftOrderAndOpen() {
             date: data.order_date, status: data.status, discount: 0,
             vat_exempt: false,
             vat_rate: data.vat_rate != null ? Number(data.vat_rate) : null,   // ставку записала база
+            delivery_price: 0,
             employee_id: data.employee_id || null, employee: emp ? emp.name : '',
             notes: '', order_number: data.order_number || null,
             due_date: null,
@@ -1590,6 +1591,7 @@ async function copyOrder(i) {
             order_date: getLocalDateStr(0),
             status: 'принят',
             discount: o.discount || 0,
+            delivery_price: Number(o.delivery_price) || 0,   // v1074
             vat_exempt: !!o.vat_exempt,
             employee_id: employeeId,
             order_number: null,
@@ -1602,6 +1604,7 @@ async function copyOrder(i) {
         const copy = {
             id: data.id, customer_id: o.customer_id, customer: o.customer,
             date: data.order_date, status: data.status, discount: Number(data.discount || 0),
+            delivery_price: Number(data.delivery_price) || 0,
             vat_exempt: !!data.vat_exempt,
             vat_rate: data.vat_rate != null ? Number(data.vat_rate) : null,   // копия получает текущую ставку от базы
             employee_id: data.employee_id || null, employee: emp ? emp.name : '',
@@ -1757,6 +1760,7 @@ function openOrderDetail(orderId) {
     document.getElementById('detailStatus').value   = order.status;
     renderDetailStatusButton(order.status);
     document.getElementById('detailDiscount').value = (order.discount || 0);
+    { const dEl = document.getElementById('detailDelivery'); if (dEl) dEl.value = Number(order.delivery_price) > 0 ? Number(order.delivery_price).toFixed(2) : ''; }   // v1074
     document.getElementById('detailVatExempt').checked = !!order.vat_exempt;
     document.getElementById('detailVatExemptRow')?.classList.toggle('hidden', !currentOrgProtected);   // «Без НДС» в заказе — только у id1 (30.10.2026)
     document.getElementById('detailNotes').value = order.notes || '';
@@ -2569,6 +2573,9 @@ async function saveDetailHeader() {
     const date     = document.getElementById('detailDate').value;
     const status   = document.getElementById('detailStatus').value;
     const discount = parseFloat(document.getElementById('detailDiscount').value) || 0;
+    // v1074: доставка клиенту (сумма без НДС); пусто или 0 — доставки в счёте нет
+    const _delEl = document.getElementById('detailDelivery');
+    const delivery = _delEl ? Math.min(9999999, Math.max(0, Math.round((parseFloat(_delEl.value) || 0) * 100) / 100)) : (Number(order.delivery_price) || 0);
     const vatExempt = currentOrgProtected ? document.getElementById('detailVatExempt').checked : false;
     const notes = document.getElementById('detailNotes').value;
     const employeeIdRaw = document.getElementById('detailEmployee').value;
@@ -2603,7 +2610,7 @@ async function saveDetailHeader() {
         customer_id: order.customer_id, customer: order.customer, date: order.date, status: order.status,
         discount: order.discount, vat_exempt: order.vat_exempt, employee_id: order.employee_id,
         employee: order.employee, notes: order.notes || '', inventory_pending: order.inventory_pending,
-        vat_rate: order.vat_rate
+        vat_rate: order.vat_rate, delivery_price: Number(order.delivery_price) || 0
     };
 
     // ── Применяем изменения сразу, не дожидаясь ответа сервера ──────────────
@@ -2613,6 +2620,7 @@ async function saveDetailHeader() {
     order.date        = date;
     order.status      = status;
     order.discount    = discount;
+    order.delivery_price = delivery;
     order.vat_exempt  = vatExempt;
     order.employee_id = employeeId;
     order.employee    = emp ? emp.name : '';
@@ -2623,7 +2631,7 @@ async function saveDetailHeader() {
 
     try {
         await updateChecked(db.from('orders').update({
-            customer_id: custId, order_date: date, status, discount, vat_exempt: vatExempt, employee_id: employeeId, notes
+            customer_id: custId, order_date: date, status, discount, delivery_price: delivery, vat_exempt: vatExempt, employee_id: employeeId, notes
         }).eq('id', order.id));
 
         // При смене даты база может изменить ставку заказа — перечитываем её (и при необходимости предупреждаем)
@@ -2656,6 +2664,7 @@ async function saveDetailHeader() {
         if (old.date !== order.date) changes.push(`${t('history_col_date').toLowerCase()} ${formatDateDMY(old.date)} → ${formatDateDMY(order.date)}`);
         if (old.status !== order.status) changes.push(`${t('customers_col_status').toLowerCase()} «${orderStatusLabel(old.status)}» → «${orderStatusLabel(order.status)}»`);
         if (old.discount !== order.discount) changes.push(`${t('customers_discount_word').toLowerCase()} ${old.discount}% → ${order.discount}%`);
+        if (old.delivery_price !== order.delivery_price) changes.push(`${t('ord_delivery_title').toLowerCase()} ${formatMoney(old.delivery_price)} → ${formatMoney(order.delivery_price)}`);   // v1074
         if ((old.employee || '') !== (order.employee || '')) changes.push(`${t('orders_master').toLowerCase()} «${old.employee || '—'}» → «${order.employee || '—'}»`);
         if (old.notes !== order.notes) changes.push(t('log_comment_changed'));
         if (changes.length) logActivity('order', `${t('log_order_changed')} ${orderLogNum(order)}: ${changes.join(', ')}`, order.id);
@@ -2671,6 +2680,7 @@ async function saveDetailHeader() {
         document.getElementById('detailStatus').value = old.status;
         renderDetailStatusButton(old.status);
         document.getElementById('detailDiscount').value = old.discount;
+        if (_delEl) _delEl.value = old.delivery_price > 0 ? old.delivery_price.toFixed(2) : '';   // v1074
         document.getElementById('detailVatExempt').checked = old.vat_exempt;
         document.getElementById('detailNotes').value = old.notes;
         document.getElementById('detailEmployee').value = old.employee_id || '';
@@ -2940,7 +2950,8 @@ function renderDetailItems(order) {
     renderOrderMaterials(order);
     // Итого
     const totQty    = (order.items || []).reduce((s, it) => s + Number(it.quantity || 0), 0);
-    const subtotal  = orderTotal(order);
+    const delAmt    = orderDeliveryAmount(order);   // v1074: доставка отдельной строкой, «Сумма позиций» — без неё
+    const subtotal  = Math.round((orderTotal(order) - delAmt) * 100) / 100;
     const discPct   = order.discount || 0;
     const discAmt   = orderDiscountAmount(order);
     const vatAmt    = orderVatAmount(order);
@@ -2953,6 +2964,17 @@ function renderDetailItems(order) {
     document.getElementById('detailDiscountPct').textContent  = discPct;
     document.getElementById('detailDiscountAmount').textContent = '-' + formatMoney(discAmt);
     document.getElementById('detailVatAmount').textContent    = formatMoney(vatAmt);
+    // v1074: строка «Доставка» (ниже скидки, выше НДС) и подпись под полем «с НДС …»
+    { const r = document.getElementById('detailDeliveryRow'), a = document.getElementById('detailDeliveryAmount'), h = document.getElementById('orderDeliveryHint');
+      if (r) r.style.display = delAmt > 0 ? '' : 'none';
+      if (a) a.textContent = formatMoney(delAmt);
+      if (h) {
+          if (delAmt > 0 && orderShowsVat(order)) {
+              const tl = _orderTotals(order).lines, dl = tl[tl.length - 1] || { gross: delAmt, rate: 0 };
+              h.textContent = t('ord_delivery_hint').replace(/\{tax\}/g, t('customers_vat_word')).replace('{p}', vatPctText(dl.rate)).replace('{sum}', formatMoney(dl.gross));
+              h.style.display = '';
+          } else { h.style.display = 'none'; h.textContent = ''; }
+      } }
     const _vatLbl = document.getElementById('detailVatLabel');
     if (_vatLbl) _vatLbl.textContent = vatWordLabel(order);
     // Строка НДС — только если к заказу применяется НДС (плательщик НДС и дата не раньше «с даты»); у id1 — по ставке, как раньше (v934)

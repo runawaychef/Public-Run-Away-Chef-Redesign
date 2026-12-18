@@ -22,7 +22,7 @@ function _payOrderSnap(order) {
     try {
         return {
             // v1033: строка со своей ставкой (этап 2 налога) — со ставкой строки
-            items: orderBillItems(order).map(it => Object.assign({ product: it.product, quantity: it.quantity, price: it.price }, lineOwnVatRate(it) !== null ? { vat_rate: lineOwnVatRate(it) } : {})),
+            items: orderBillItems(order).map(it => Object.assign({ product: it.product, quantity: it.quantity, price: it.price }, lineOwnVatRate(it) !== null ? { vat_rate: lineOwnVatRate(it) } : {}, it._delivery ? { delivery: true } : {})),   // v1074: флаг доставки (без скидки)
             discount: order.discount || 0,
             vat_exempt: orderVatExempt(order),
             vat_rate: orderVatRate(order),

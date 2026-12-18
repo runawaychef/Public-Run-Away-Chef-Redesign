@@ -79,7 +79,7 @@ function _confData() {
     const multi = vatApplies && (tot.byRate || []).length > 1;
     const salesTax = typeof isSalesTaxCountry === 'function' && isSalesTaxCountry(st.org && st.org.country ? st.org.country : orgCountryCode());
     const items = srcItems.map((it, i) => ({
-        product: (it.product || '') + (multi ? (salesTax ? ((Number(tot.lines[i] && tot.lines[i].rate) > 0) ? ' T' : '') : ` (${docPctLabel(tot.lines[i] && tot.lines[i].rate)})`) : ''),
+        product: ((it.delivery || it._delivery) ? tDoc('order_delivery_line', st.lang) : (it.product || '')) + (multi ? (salesTax ? ((Number(tot.lines[i] && tot.lines[i].rate) > 0) ? ' T' : '') : ` (${docPctLabel(tot.lines[i] && tot.lines[i].rate)})`) : ''),
         quantity: it.quantity, price: it.price,
         sum: _roundCents(Math.max(0, (Number(it.quantity) || 0) * (Number(it.price) || 0)) * 100) / 100,
     }));

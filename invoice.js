@@ -46,6 +46,11 @@ function taxTotalLabel(org, kind, lang, pct) {
     return tDoc(countryTaxKind(org.country) === 'gst' ? 'inv_tax_line_ca' : 'inv_tax_line_us', lang) + (pct ? ` (${pct})` : '');
 }
 
+// v1074: название строки; «Доставка» печатается на языке документа, даже если снимок сохранён на другом
+function docItemName(item, lang) {
+    return (item && item.delivery) ? tDoc('order_delivery_line', lang) : (item && item.product);
+}
+
 // Единица измерения на нужном языке документа (независимо от языка интерфейса).
 function unitAbbrevDoc(code, lang) {
     const map = { g: 'unit_g', kg: 'unit_kg', ml: 'unit_ml', l: 'unit_l', pcs: 'unit_pcs', lb: 'unit_lb', oz: 'unit_oz', fl_oz: 'unit_fl_oz', gal: 'unit_gal' };
@@ -374,8 +379,9 @@ async function freezeDocumentSnapshot(order, docType, existing, opts) {
         orderDate: order.date || null,   // v943: дата заказа на момент выставления (для сравнения «заказ изменён»)
         order: {
             // v1033: у строки со своей ставкой (этап 2 налога) в снимок пишется и ставка строки
-            items: orderBillItems(order).map(it => Object.assign({ product: it.product, quantity: it.quantity, price: it.price, unit: it._mat ? (it.unit || null) : (it.product_id ? (unitById[it.product_id] || null) : null) },
-                lineOwnVatRate(it) !== null ? { vat_rate: lineOwnVatRate(it) } : {})),
+            // v1074: доставка — с флагом delivery (в расчёт скидки не входит) и названием на языке документа
+            items: orderBillItems(order, opts && opts.lang).map(it => Object.assign({ product: it.product, quantity: it.quantity, price: it.price, unit: it._mat ? (it.unit || null) : (it.product_id ? (unitById[it.product_id] || null) : null) },
+                lineOwnVatRate(it) !== null ? { vat_rate: lineOwnVatRate(it) } : {}, it._delivery ? { delivery: true } : {})),
             discount: order.discount,
             vat_exempt: orderVatExempt(order),
         },
@@ -684,7 +690,7 @@ function buildDocumentHtml(docType, snapshot, lang) {
         const lineSubtotal = docLines[idx].gross;
         totalQty += Number(item.quantity);
         itemsHtml += `<tr>
-            <td style="padding:9px 8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(item.product)}${docTaxMark(multi, noCols, docLines[idx])}</td>
+            <td style="padding:9px 8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(docItemName(item, lang))}${docTaxMark(multi, noCols, docLines[idx])}</td>
             <td style="padding:9px 8px;border-bottom:1px solid #e5e7eb;text-align:center;">${item.quantity}</td>
             <td style="padding:9px 8px;border-bottom:1px solid #e5e7eb;text-align:center;">${escapeHtml(unitAbbrevDoc(item.unit, lang))}</td>
             <td style="padding:9px 8px;border-bottom:1px solid #e5e7eb;text-align:right;">${item.price == null ? '—' : money(item.price)}</td>
@@ -829,7 +835,7 @@ async function buildDocumentPdf(docType, snapshot, lang) {
         const lineVat = docLines[idx].vat;
         const lineSubtotal = docLines[idx].gross;
         totalQty += Number(item.quantity);
-        const base = [item.product + docTaxMark(multi, noCols, docLines[idx]), String(item.quantity), unitAbbrevDoc(item.unit, lang), item.price == null ? '—' : money(item.price), money(lineNetAfterDiscount)];
+        const base = [docItemName(item, lang) + docTaxMark(multi, noCols, docLines[idx]), String(item.quantity), unitAbbrevDoc(item.unit, lang), item.price == null ? '—' : money(item.price), money(lineNetAfterDiscount)];
         return noCols ? base : [...base, money(lineVat), item.vatPct || (multi ? docPctLabel(docLines[idx].rate) : vatPctLabel), money(lineSubtotal)];
     });
 
@@ -1072,7 +1078,7 @@ async function freezeConsolidatedInvoice(orderIds, custId, opts) {
     const orderInfos = [];
     list.forEach(o => {
         const { rate: orderRate, exempt: ex, tt } = consOrderCalc(o, lockedRate);
-        const billItems = orderBillItems(o);
+        const billItems = orderBillItems(o, opts && opts.lang);   // v1074: доставка названа на языке документа
         billItems.forEach((it, i) => {
             // v1033: ставка строки (у строки со своей ставкой — её, иначе — ставка заказа)
             const lineRate = ex ? 0 : (Number(tt.lines[i].rate) || 0);
@@ -1080,7 +1086,7 @@ async function freezeConsolidatedInvoice(orderIds, custId, opts) {
             const unit = it._mat ? (it.unit || null) : (it.product_id ? (unitById[it.product_id] || null) : null);
             const price = Number(it.price) || 0;
             const key = (it.product || '') + '|' + (unit || '') + '|' + price + '|' + pct;
-            const g = groups.get(key) || { product: it.product || '', unit, price, vatPct: pct, rate: lineRate, qty: 0, netC: 0, vatC: 0, grossC: 0 };
+            const g = groups.get(key) || { product: it.product || '', unit, price, vatPct: pct, rate: lineRate, qty: 0, netC: 0, vatC: 0, grossC: 0, isDel: !!it._delivery };
             g.qty += Number(it.quantity) || 0;
             g.netC += Math.round(tt.lines[i].net * 100);
             g.vatC += Math.round(tt.lines[i].vat * 100);
@@ -1090,7 +1096,7 @@ async function freezeConsolidatedInvoice(orderIds, custId, opts) {
         orderInfos.push({ id: o.id, number: o.order_number || null, date: o.date || null, dn: dnById[o.id] ? 'DN-' + dnById[o.id] : ((opts && opts.preview) ? 'DN-…' : null), dnDate: dnDateById[o.id] || o.date || null, grossC: Math.round(tt.grand * 100) });
     });
     const rows = [...groups.values()]
-        .sort((a, b) => a.product.localeCompare(b.product) || a.price - b.price)
+        .sort((a, b) => (a.isDel ? 1 : 0) - (b.isDel ? 1 : 0) || a.product.localeCompare(b.product) || a.price - b.price)   // v1074: доставка — после изделий
         .map(g => ({ product: g.product, price: g.price, unit: g.unit, vatPct: g.vatPct, rate: g.rate, qty: Math.round(g.qty * 1000) / 1000, net: g.netC / 100, vat: g.vatC / 100, gross: g.grossC / 100 }));
     const sumC = f => [...groups.values()].reduce((s, g) => s + g[f], 0);
     // v1033: итоги по ставкам (для документа с несколькими ставками)

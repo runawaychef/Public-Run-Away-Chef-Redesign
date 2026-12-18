@@ -795,6 +795,10 @@ I18N.uk = {
         mat_edit_title: 'Редагувати упаковку',
         ordmat_title: 'Упаковка замовлення',
         ordmat_sum_none: 'не додано',
+        // v1074: доставка клиенту в заказе
+        ord_delivery_title: 'Доставка',
+        ord_delivery_hint: 'Сума без {tax}. З {tax} {p}: {sum}',
+        order_delivery_line: 'Доставка',
         ordmat_item_one: 'поз.',
         ordmat_item_few: 'поз.',
         ordmat_item_many: 'поз.',

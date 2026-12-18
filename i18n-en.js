@@ -806,6 +806,10 @@ I18N.en = {
         mat_edit_title: 'Edit packaging',
         ordmat_title: 'Order packaging',
         ordmat_sum_none: 'none added',
+        // v1074: доставка клиенту в заказе
+        ord_delivery_title: 'Delivery',
+        ord_delivery_hint: 'Amount excl. {tax}. Incl. {tax} {p}: {sum}',
+        order_delivery_line: 'Delivery',
         ordmat_item_one: 'item',
         ordmat_item_few: 'items',
         ordmat_item_many: 'items',
