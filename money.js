@@ -251,7 +251,7 @@ function orderBillItems(order, lang) {
     });
     // v1074: доставка клиенту (orders.delivery_price, сумма без НДС) — последней строкой; 0 — в счёт не идёт.
     // Ставка НДС — ставка заказа (своей ставки у строки нет). lang — язык документа (для названия строки).
-    const dp = Number(order && order.delivery_price) || 0;
+    const dp = (order && order.delivery_in_invoice === false) ? 0 : (Number(order && order.delivery_price) || 0);   // v1075: галка «В счёт клиенту» выключена — строки нет
     const delivery = dp > 0 ? [{ id: null, product_id: null, product: deliveryLineName(lang), quantity: 1, price: dp, unit: null, _delivery: true }] : [];
     return (mats.length || delivery.length) ? base.concat(mats, delivery) : base;
 }
@@ -358,5 +358,16 @@ function orderCost(order) {
 // Прибыль по заказу (сумма после скидки и НДС минус себестоимость)
 // Используем сумму "после скидки" (без НДС, т.к. НДС не доход), минус себестоимость
 function orderProfit(order) {
-    return orderAfterDiscount(order) - orderCost(order);
+    return orderAfterDiscount(order) - orderCost(order) - orderDeliveryCost(order);
+}
+
+// v1075: расход пекарни на доставку = введённая сумма «Доставка» (без НДС) — всегда, независимо от галки «В счёт клиенту».
+// Галка включена: доставка есть в выручке и в расходе (прибыль 0); выключена: только в расходе.
+function orderDeliveryCost(order) {
+    const d = Number(order && order.delivery_price) || 0;
+    return d > 0 ? d : 0;
+}
+// Полный расход заказа: себестоимость изделий и материалов + доставка (для показа «Себестоимость» рядом с прибылью)
+function orderTotalCost(order) {
+    return orderCost(order) + orderDeliveryCost(order);
 }

@@ -798,6 +798,10 @@ I18N.lt = {
         // v1074: доставка клиенту в заказе
         ord_delivery_title: 'Pristatymas',
         ord_delivery_hint: 'Suma be {tax}. Su {tax} {p}: {sum}',
+        ord_delivery_in_invoice: 'Į kliento sąskaitą',
+        ord_delivery_cost_hint: 'Į sąskaitą neįtraukiama: kepyklos išlaidos',
+        ord_delivery_log_in: 'į sąskaitą',
+        ord_delivery_log_out: 'ne į sąskaitą',
         order_delivery_line: 'Pristatymas',
         ordmat_item_one: 'poz.',
         ordmat_item_few: 'poz.',

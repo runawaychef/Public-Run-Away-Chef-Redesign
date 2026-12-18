@@ -1,4 +1,4 @@
-const CACHE_NAME = 'runwaychef-public-cache-v1074';
+const CACHE_NAME = 'runwaychef-public-cache-v1075';
 const ASSETS = [
   './index.html',
   './i18n-core.js',

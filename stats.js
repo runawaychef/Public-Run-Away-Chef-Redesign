@@ -569,7 +569,7 @@ let _sm = { range: 'month', from: '', to: '', sort: 'best', all: false, open: nu
 function _smTotals(bd) {
     const list = _stclOrders(bd);
     return {
-        cost: list.reduce((s, o) => s + orderCost(o), 0),
+        cost: list.reduce((s, o) => s + orderTotalCost(o), 0),   // v1075: с расходом на доставку
         profit: list.reduce((s, o) => s + orderProfit(o), 0),
         base: list.reduce((s, o) => s + orderAfterDiscount(o), 0)
     };

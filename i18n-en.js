@@ -809,6 +809,10 @@ I18N.en = {
         // v1074: доставка клиенту в заказе
         ord_delivery_title: 'Delivery',
         ord_delivery_hint: 'Amount excl. {tax}. Incl. {tax} {p}: {sum}',
+        ord_delivery_in_invoice: 'Include in client invoice',
+        ord_delivery_cost_hint: 'Not in the invoice: bakery expense',
+        ord_delivery_log_in: 'in invoice',
+        ord_delivery_log_out: 'not in invoice',
         order_delivery_line: 'Delivery',
         ordmat_item_one: 'item',
         ordmat_item_few: 'items',

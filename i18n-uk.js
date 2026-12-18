@@ -798,6 +798,10 @@ I18N.uk = {
         // v1074: доставка клиенту в заказе
         ord_delivery_title: 'Доставка',
         ord_delivery_hint: 'Сума без {tax}. З {tax} {p}: {sum}',
+        ord_delivery_in_invoice: 'У рахунок клієнту',
+        ord_delivery_cost_hint: 'У рахунок не йде: витрата пекарні',
+        ord_delivery_log_in: 'у рахунок',
+        ord_delivery_log_out: 'не в рахунок',
         order_delivery_line: 'Доставка',
         ordmat_item_one: 'поз.',
         ordmat_item_few: 'поз.',

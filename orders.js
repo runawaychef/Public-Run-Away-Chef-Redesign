@@ -1557,7 +1557,7 @@ async function createDraftOrderAndOpen() {
             date: data.order_date, status: data.status, discount: 0,
             vat_exempt: false,
             vat_rate: data.vat_rate != null ? Number(data.vat_rate) : null,   // ставку записала база
-            delivery_price: 0,
+            delivery_price: 0, delivery_in_invoice: true,
             employee_id: data.employee_id || null, employee: emp ? emp.name : '',
             notes: '', order_number: data.order_number || null,
             due_date: null,
@@ -1592,6 +1592,7 @@ async function copyOrder(i) {
             status: 'принят',
             discount: o.discount || 0,
             delivery_price: Number(o.delivery_price) || 0,   // v1074
+            delivery_in_invoice: o.delivery_in_invoice !== false,   // v1075
             vat_exempt: !!o.vat_exempt,
             employee_id: employeeId,
             order_number: null,
@@ -1605,6 +1606,7 @@ async function copyOrder(i) {
             id: data.id, customer_id: o.customer_id, customer: o.customer,
             date: data.order_date, status: data.status, discount: Number(data.discount || 0),
             delivery_price: Number(data.delivery_price) || 0,
+            delivery_in_invoice: data.delivery_in_invoice !== false,
             vat_exempt: !!data.vat_exempt,
             vat_rate: data.vat_rate != null ? Number(data.vat_rate) : null,   // копия получает текущую ставку от базы
             employee_id: data.employee_id || null, employee: emp ? emp.name : '',
@@ -1760,6 +1762,7 @@ function openOrderDetail(orderId) {
     document.getElementById('detailStatus').value   = order.status;
     renderDetailStatusButton(order.status);
     document.getElementById('detailDiscount').value = (order.discount || 0);
+    { const iEl = document.getElementById('detailDeliveryInInvoice'); if (iEl) iEl.checked = order.delivery_in_invoice !== false; }   // v1075
     { const dEl = document.getElementById('detailDelivery'); if (dEl) dEl.value = Number(order.delivery_price) > 0 ? Number(order.delivery_price).toFixed(2) : ''; }   // v1074
     document.getElementById('detailVatExempt').checked = !!order.vat_exempt;
     document.getElementById('detailVatExemptRow')?.classList.toggle('hidden', !currentOrgProtected);   // «Без НДС» в заказе — только у id1 (30.10.2026)
@@ -2576,6 +2579,8 @@ async function saveDetailHeader() {
     // v1074: доставка клиенту (сумма без НДС); пусто или 0 — доставки в счёте нет
     const _delEl = document.getElementById('detailDelivery');
     const delivery = _delEl ? Math.min(9999999, Math.max(0, Math.round((parseFloat(_delEl.value) || 0) * 100) / 100)) : (Number(order.delivery_price) || 0);
+    const _inEl = document.getElementById('detailDeliveryInInvoice');   // v1075: галка «В счёт клиенту»
+    const deliveryInInvoice = _inEl ? !!_inEl.checked : (order.delivery_in_invoice !== false);
     const vatExempt = currentOrgProtected ? document.getElementById('detailVatExempt').checked : false;
     const notes = document.getElementById('detailNotes').value;
     const employeeIdRaw = document.getElementById('detailEmployee').value;
@@ -2610,7 +2615,7 @@ async function saveDetailHeader() {
         customer_id: order.customer_id, customer: order.customer, date: order.date, status: order.status,
         discount: order.discount, vat_exempt: order.vat_exempt, employee_id: order.employee_id,
         employee: order.employee, notes: order.notes || '', inventory_pending: order.inventory_pending,
-        vat_rate: order.vat_rate, delivery_price: Number(order.delivery_price) || 0
+        vat_rate: order.vat_rate, delivery_price: Number(order.delivery_price) || 0, delivery_in_invoice: order.delivery_in_invoice !== false
     };
 
     // ── Применяем изменения сразу, не дожидаясь ответа сервера ──────────────
@@ -2621,6 +2626,7 @@ async function saveDetailHeader() {
     order.status      = status;
     order.discount    = discount;
     order.delivery_price = delivery;
+    order.delivery_in_invoice = deliveryInInvoice;
     order.vat_exempt  = vatExempt;
     order.employee_id = employeeId;
     order.employee    = emp ? emp.name : '';
@@ -2631,7 +2637,7 @@ async function saveDetailHeader() {
 
     try {
         await updateChecked(db.from('orders').update({
-            customer_id: custId, order_date: date, status, discount, delivery_price: delivery, vat_exempt: vatExempt, employee_id: employeeId, notes
+            customer_id: custId, order_date: date, status, discount, delivery_price: delivery, delivery_in_invoice: deliveryInInvoice, vat_exempt: vatExempt, employee_id: employeeId, notes
         }).eq('id', order.id));
 
         // При смене даты база может изменить ставку заказа — перечитываем её (и при необходимости предупреждаем)
@@ -2665,6 +2671,7 @@ async function saveDetailHeader() {
         if (old.status !== order.status) changes.push(`${t('customers_col_status').toLowerCase()} «${orderStatusLabel(old.status)}» → «${orderStatusLabel(order.status)}»`);
         if (old.discount !== order.discount) changes.push(`${t('customers_discount_word').toLowerCase()} ${old.discount}% → ${order.discount}%`);
         if (old.delivery_price !== order.delivery_price) changes.push(`${t('ord_delivery_title').toLowerCase()} ${formatMoney(old.delivery_price)} → ${formatMoney(order.delivery_price)}`);   // v1074
+        if (old.delivery_in_invoice !== order.delivery_in_invoice) changes.push(`${t('ord_delivery_title').toLowerCase()}: ${order.delivery_in_invoice ? t('ord_delivery_log_in') : t('ord_delivery_log_out')}`);   // v1075
         if ((old.employee || '') !== (order.employee || '')) changes.push(`${t('orders_master').toLowerCase()} «${old.employee || '—'}» → «${order.employee || '—'}»`);
         if (old.notes !== order.notes) changes.push(t('log_comment_changed'));
         if (changes.length) logActivity('order', `${t('log_order_changed')} ${orderLogNum(order)}: ${changes.join(', ')}`, order.id);
@@ -2681,6 +2688,7 @@ async function saveDetailHeader() {
         renderDetailStatusButton(old.status);
         document.getElementById('detailDiscount').value = old.discount;
         if (_delEl) _delEl.value = old.delivery_price > 0 ? old.delivery_price.toFixed(2) : '';   // v1074
+        if (_inEl) _inEl.checked = old.delivery_in_invoice !== false;   // v1075
         document.getElementById('detailVatExempt').checked = old.vat_exempt;
         document.getElementById('detailNotes').value = old.notes;
         document.getElementById('detailEmployee').value = old.employee_id || '';
@@ -2965,13 +2973,18 @@ function renderDetailItems(order) {
     document.getElementById('detailDiscountAmount').textContent = '-' + formatMoney(discAmt);
     document.getElementById('detailVatAmount').textContent    = formatMoney(vatAmt);
     // v1074: строка «Доставка» (ниже скидки, выше НДС) и подпись под полем «с НДС …»
-    { const r = document.getElementById('detailDeliveryRow'), a = document.getElementById('detailDeliveryAmount'), h = document.getElementById('orderDeliveryHint');
+    { const r = document.getElementById('detailDeliveryRow'), a = document.getElementById('detailDeliveryAmount'), h = document.getElementById('orderDeliveryHint'), ir = document.getElementById('orderDeliveryInvRow');
+      const delCost = orderDeliveryCost(order);   // v1075: введённая сумма доставки (идёт в расход всегда)
+      if (ir) ir.style.display = delCost > 0 ? '' : 'none';
       if (r) r.style.display = delAmt > 0 ? '' : 'none';
       if (a) a.textContent = formatMoney(delAmt);
       if (h) {
           if (delAmt > 0 && orderShowsVat(order)) {
               const tl = _orderTotals(order).lines, dl = tl[tl.length - 1] || { gross: delAmt, rate: 0 };
               h.textContent = t('ord_delivery_hint').replace(/\{tax\}/g, t('customers_vat_word')).replace('{p}', vatPctText(dl.rate)).replace('{sum}', formatMoney(dl.gross));
+              h.style.display = '';
+          } else if (delCost > 0 && delAmt <= 0) {   // v1075: галка выключена — в счёт не идёт, это расход
+              h.textContent = t('ord_delivery_cost_hint');
               h.style.display = '';
           } else { h.style.display = 'none'; h.textContent = ''; }
       } }
@@ -2987,7 +3000,7 @@ function renderDetailItems(order) {
     document.getElementById('detailDiscountRow').style.display = discPct > 0 ? '' : 'none';
 
     // Себестоимость и прибыль (от суммы после скидки, без НДС)
-    const cost   = orderCost(order);
+    const cost   = orderTotalCost(order);   // v1075: с расходом на доставку, чтобы выручка − себестоимость = прибыль
     const profit = orderProfit(order);
     const afterDiscount = orderAfterDiscount(order);
     const profitPct = afterDiscount > 0 ? (profit / afterDiscount * 100) : 0;

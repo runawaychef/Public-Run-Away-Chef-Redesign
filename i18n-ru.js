@@ -808,6 +808,10 @@ I18N.ru = {
         // v1074: доставка клиенту в заказе
         ord_delivery_title: 'Доставка',
         ord_delivery_hint: 'Сумма без {tax}. С {tax} {p}: {sum}',
+        ord_delivery_in_invoice: 'В счёт клиенту',
+        ord_delivery_cost_hint: 'В счёт не идёт: расход пекарни',
+        ord_delivery_log_in: 'в счёт',
+        ord_delivery_log_out: 'не в счёт',
         order_delivery_line: 'Доставка',
         ordmat_item_one: 'поз.',
         ordmat_item_few: 'поз.',

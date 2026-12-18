@@ -3895,6 +3895,11 @@ function hideSplashScreen() {
                             </label>
                             <input id="detailDelivery" type="number" autocomplete="off" inputmode="decimal" step="0.01" min="0" placeholder="0.00" onchange="saveDetailHeader()" class="border p-0.5 rounded-xl table-text" style="width:104px; text-align:right;">
                         </div>
+                        <div id="orderDeliveryInvRow" style="display:none; margin:5px 0 0 10px;">
+                            <label class="flex items-center gap-2 text-xs text-gray-700">
+                                <input id="detailDeliveryInInvoice" type="checkbox" onchange="saveDetailHeader()" class="w-4 h-4" style="accent-color:#7c9473;"> <span data-i18n="ord_delivery_in_invoice">В счёт клиенту</span>
+                            </label>
+                        </div>
                         <div id="orderDeliveryHint" class="text-xs text-gray-500" style="display:none; margin:3px 0 0 10px;"></div>
                     </div>
                     <div id="detailStockWarn" class="inv-batch-warn hidden" style="margin:0 0 8px;"></div>
@@ -5647,9 +5652,9 @@ function hideSplashScreen() {
 </div><!-- container -->
 
 <script src="dates.js?v=14"></script>
-    <script src="money.js?v=21"></script>
+    <script src="money.js?v=22"></script>
     <script src="countries.js?v=8"></script>
-    <script src="i18n-core.js?v=294"></script>
+    <script src="i18n-core.js?v=295"></script>
     <script src="supabaseClient.js?v=7"></script>
     <script src="cache.js?v=27"></script>
     <script src="auth.js?v=37"></script>
@@ -5665,7 +5670,7 @@ function hideSplashScreen() {
 <script src="products.js?v=80"></script>
 <script src="customers.js?v=98"></script>
 <script src="calendar.js?v=18"></script>
-<script src="orders.js?v=217"></script>
+<script src="orders.js?v=218"></script>
 <script src="dashboard.js?v=42"></script>
 <script src="invoice.js?v=69"></script>
 <script src="send-document.js?v=57"></script>
@@ -5675,7 +5680,7 @@ function hideSplashScreen() {
 <script src="documents2.js?v=57"></script>
     <script src="docreport.js?v=7"></script>
 <script src="bank.js?v=17"></script>
-<script src="stats.js?v=50"></script>
+<script src="stats.js?v=51"></script>
 <script src="history.js?v=12"></script>
 <script src="modals.js?v=36"></script>
 <script src="demoData.js?v=47"></script>
@@ -5774,7 +5779,7 @@ async function loadAllData(silent) {
             fetchAllRows(() => db.from('customers').select('id, name, contact, email, phone, discount, vat_exempt, notes, address, reg_number, vat_code, personal_code, entity_type, payment_term_days, invoice_mode, archived_at').eq('org_id', currentOrgId).order('name').order('id')),
             // invoice_snapshot / delivery_note_snapshot сюда НЕ входят: это копии документов с логотипом
             // (у большой пекарни ~15 МБ), в списке они не нужны — документы читают свой снимок из базы сами.
-            fetchAllRows(() => db.from('orders').select('id, customer_id, order_date, status, discount, vat_exempt, vat_rate, employee_id, notes, order_number, due_date, inventory_pending, is_confirmed, is_demo, created_by, inv_no, dn_no, invoice_sent_at, invoice_sent_via, delivery_note_sent_at, delivery_note_sent_via, invoice_sent_message_id, delivery_note_sent_message_id, invoice_delivery_status, delivery_note_delivery_status, consolidated_invoice_id, inv_due_date, cons_excluded, cancelled_at, cancelled_by, cancel_retained, delivery_price').eq('org_id', currentOrgId).is('deleted_at', null).order('id')),
+            fetchAllRows(() => db.from('orders').select('id, customer_id, order_date, status, discount, vat_exempt, vat_rate, employee_id, notes, order_number, due_date, inventory_pending, is_confirmed, is_demo, created_by, inv_no, dn_no, invoice_sent_at, invoice_sent_via, delivery_note_sent_at, delivery_note_sent_via, invoice_sent_message_id, delivery_note_sent_message_id, invoice_delivery_status, delivery_note_delivery_status, consolidated_invoice_id, inv_due_date, cons_excluded, cancelled_at, cancelled_by, cancel_retained, delivery_price, delivery_in_invoice').eq('org_id', currentOrgId).is('deleted_at', null).order('id')),
             fetchAllRows(() => db.from('order_items').select('id, order_id, product_id, quantity, price, item_cost, vat_kind, vat_rate').eq('org_id', currentOrgId).order('id')),
             db.from('employees').select('id, name').eq('org_id', currentOrgId).order('name').limit(1000),
             fetchAllRows(() => db.from('ingredients').select('id, name, package_price, package_size, unit, shelf_life_days, kind, sale_price, archived_at, is_rare, cup_amount, vat_kind').eq('org_id', currentOrgId).order('name').order('id')),
@@ -5901,6 +5906,7 @@ async function loadAllData(silent) {
                 vat_exempt: !!o.vat_exempt,
                 vat_rate: o.vat_rate != null ? Number(o.vat_rate) : null,
                 delivery_price: Number(o.delivery_price) || 0,   // v1074: доставка клиенту, без НДС
+                delivery_in_invoice: o.delivery_in_invoice !== false,   // v1075: галка «В счёт клиенту»
                 employee_id: o.employee_id || null,
                 employee: emp ? emp.name : '',
                 notes: o.notes || '',
