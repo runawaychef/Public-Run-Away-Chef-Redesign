@@ -276,7 +276,7 @@ function docs2RenderHome() {
         ...(_d2NewTiles() ? [
             _d2Tile({ color: 'dash-c-stock', icon: 'inbox', label: t('docs2_in_t'), value: '&mdash;', footL: t('docs2_in_sub'), footR: t('docs2_soon'), cls: 'docs2-soon' }),
             _d2Tile({ color: 'dash-c-rev', icon: 'report', label: t('docs2_rep_t'), value: _rpT ? _d2Money(_rpT.cur.c) : '&mdash;', pill: _rpT ? _rpT.cur.n : '',
-                      cap: _rpT ? t('docs2_rep_now').replace('{m}', rpMonthName(_rpT.cur.from)) : '',
+                      mid: _rpT ? t('docs2_rep_now').replace('{m}', rpMonthName(_rpT.cur.from)) : '',
                       lines: _rpLines,
                       footL: _rpT ? '' : t('docs2_rep_sub'), click: "openDocReport()" })
         ] : [
