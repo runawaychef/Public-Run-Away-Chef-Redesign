@@ -255,7 +255,14 @@ function docs2RenderHome() {
     const waitFootL = over.n ? t('docs2_over_short') : (wait.n ? t('docs2_x_inrun') : '');
     const waitFootR = over.n ? plain(over.c) : (wait.n ? plain(wait.c) : '');
 
-    const _rpT = (typeof rpTileData === 'function') ? rpTileData() : null;   // плитка «Отчёты» (docreport.js): итог прошлого месяца
+    const _rpT = (typeof rpTileData === 'function') ? rpTileData() : null;   // плитка «Отчёты» (docreport.js, v1076): текущий месяц «идёт» + прошлый «закрыт»
+    const _rpLines = [];
+    if (_rpT) {
+        _rpLines.push([t('docs2_rep_closed').replace('{m}', rpMonthName(_rpT.prev.from)), plain(_rpT.prev.c)]);
+        if (_rpT.vatMode) _rpLines.push([t('rp_vat'), plain(_rpT.prev.vatC)]);
+        if (_rpT.prev.todo) _rpLines.push([t('docs2_rep_todo'), String(_rpT.prev.todo), true]);
+        if (_rpT.prev.noCode) _rpLines.push([t('docs2_rep_nocode'), String(_rpT.prev.noCode), true]);
+    }
     const tiles = [
         _d2Tile({ color: 'dash-c-day', icon: 'plus', label: t('docs2_todo_t'), value: String(todo.length), click: "openDocs2Todo()", cap: todo.length ? nWord(todo.length, 'word_orders') : '', lines: todoLines,
                   footL: todo.length ? t('docs2_todo_sum') : t('docs2_todo_ok'), footR: todo.length ? plain(todoSumC) : '' }),
@@ -268,9 +275,10 @@ function docs2RenderHome() {
         // «Входящие» и «Отчёты» — пока только рабочая пекарня и тестовая (id34); остальным — прежняя «Выгрузка»
         ...(_d2NewTiles() ? [
             _d2Tile({ color: 'dash-c-stock', icon: 'inbox', label: t('docs2_in_t'), value: '&mdash;', footL: t('docs2_in_sub'), footR: t('docs2_soon'), cls: 'docs2-soon' }),
-            _d2Tile({ color: 'dash-c-rev', icon: 'report', label: t('docs2_rep_t'), value: _rpT ? _d2Money(_rpT.c) : '&mdash;', pill: _rpT ? _rpT.n : '',
-                      lines: (_rpT && _rpT.attn) ? [[t('docs2_rep_attn'), String(_rpT.attn), true]] : [],
-                      footL: _rpT ? rpMonthName(_rpT.from) : t('docs2_rep_sub'), click: "openDocReport()" })
+            _d2Tile({ color: 'dash-c-rev', icon: 'report', label: t('docs2_rep_t'), value: _rpT ? _d2Money(_rpT.cur.c) : '&mdash;', pill: _rpT ? _rpT.cur.n : '',
+                      cap: _rpT ? t('docs2_rep_now').replace('{m}', rpMonthName(_rpT.cur.from)) : '',
+                      lines: _rpLines,
+                      footL: _rpT ? '' : t('docs2_rep_sub'), click: "openDocReport()" })
         ] : [
             _d2Tile({ color: 'dash-c-stock', icon: 'exp', label: t('docs2_export'), value: '&mdash;', footL: t('docs2_export_sub'), footR: t('docs2_soon'), cls: 'docs2-soon sth-wide' })
         ])

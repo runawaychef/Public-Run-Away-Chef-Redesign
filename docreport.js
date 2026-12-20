@@ -494,10 +494,11 @@ async function openDocReport() {
 }
 (window._appPageOnShow = window._appPageOnShow || {}).docRepPage = () => renderDocReport();
 
-// ---- Плитка «Отчёты» в разделе «Документы» (вариант А): итог ПРОШЛОГО месяца, число счетов, «Замечания: N» ----
-// Считается тем же расчётом, что и сам отчёт (_rpFetch + _rpBuild), поэтому число на плитке совпадает с отчётом.
-// Грузится фоном после показа раздела; пока нет данных — прочерк. Замечания: заказы месяца без счёта + юрлица без кода НДС.
-let _rpTile = null;   // { org, from, c, n, attn, at }
+// ---- Плитка «Отчёты» в разделе «Документы» (вариант Б, v1076): текущий месяц «идёт» + прошлый месяц «закрыт» с НДС и замечаниями ----
+// Оба месяца считаются тем же расчётом, что и сам отчёт (_rpFetch + _rpBuild), поэтому числа на плитке совпадают с отчётом.
+// Грузится фоном после показа раздела; пока нет данных — прочерк. Замечания — только по закрытому месяцу: заказы без счёта и юрлица без кода НДС
+// (в текущем месяце заказ без счёта — это обычная работа, он ещё не выставлен).
+let _rpTile = null;   // { org, cur:{from,c,n}, prev:{from,c,vatC,n,todo,noCode}, vatMode, at }
 let _rpTileBusy = false;
 function rpTileData() { return (_rpTile && _rpTile.org === currentOrgId) ? _rpTile : null; }
 function rpInvalidateTile() { if (_rpTile) _rpTile.at = 0; }
@@ -512,13 +513,18 @@ async function rpRefreshTile() {
     try {
         const org = currentOrgId;
         const today = getLocalDateStr(0);
-        let y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)) - 1;
-        if (m < 1) { m = 12; y -= 1; }
-        const r = _rpRangeOf('month', y, m);
-        const docs = await _rpFetch(r.from, r.to);
-        const b = _rpBuild(docs, r);
+        const y = Number(today.slice(0, 4)), mc = Number(today.slice(5, 7));
+        let py = y, pm = mc - 1;
+        if (pm < 1) { pm = 12; py -= 1; }
+        const rCur = _rpRangeOf('month', y, mc), rPrev = _rpRangeOf('month', py, pm);
+        const [docsCur, docsPrev] = await Promise.all([_rpFetch(rCur.from, rCur.to), _rpFetch(rPrev.from, rPrev.to)]);
+        const bCur = _rpBuild(docsCur, rCur), bPrev = _rpBuild(docsPrev, rPrev);
         if (org === currentOrgId) {
-            _rpTile = { org, from: r.from, c: b.tot.grandC, n: b.inc.length, attn: b.todoN + b.noCode.length, at: Date.now() };
+            _rpTile = {
+                org, vatMode: bPrev.vatMode, at: Date.now(),
+                cur: { from: rCur.from, c: bCur.tot.grandC, n: bCur.inc.length },
+                prev: { from: rPrev.from, c: bPrev.tot.grandC, vatC: bPrev.tot.vatC, n: bPrev.inc.length, todo: bPrev.todoN, noCode: bPrev.noCode.length },
+            };
             if (typeof appPageTop === 'function' && appPageTop() === 'docs2HomePage' && typeof docs2RenderHome === 'function') docs2RenderHome();
         }
     } catch (e) {
