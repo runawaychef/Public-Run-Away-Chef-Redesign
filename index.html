@@ -5049,6 +5049,51 @@ function hideSplashScreen() {
                 </div>
             </div>
         </div>
+        <!-- ===== «Расходы» — список категорий (v1080, expenses.js) ===== -->
+        <div id="docs2ExpCatPage" class="app-page">
+            <div style="padding:0 2px;">
+                <div class="flex items-center gap-2 mb-2">
+                    <button onclick="closeAppPage()" class="pill-btn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                        <span data-i18n="common_back">Назад</span>
+                    </button>
+                    <h2 class="text-gray-800" style="font-size:15px; font-weight:600; margin:0 auto 0 8px;" data-i18n="exp_cat_title">Категории расходов</h2>
+                    <button type="button" onclick="openExpCategory(null)" class="pill-btn" style="flex:none;">+ <span data-i18n="exp_cat_new">Новая</span></button>
+                </div>
+                <div id="docs2ExpCatArchRow" class="hidden" style="margin:0 0 8px;"><button type="button" id="docs2ExpCatArchBtn" onclick="expCatToggleArchive()" class="pill-btn-secondary" style="padding:6px 12px; font-size:12px;"></button></div>
+                <div id="docs2ExpCatList" style="padding-bottom:24px;"></div>
+            </div>
+        </div>
+        <!-- ===== «Расходы» — карточка категории (v1080, expenses.js; явная кнопка «Сохранить») ===== -->
+        <div id="docs2ExpCatCardPage" class="app-page">
+            <div style="padding:0 2px;">
+                <div class="flex items-center gap-2 mb-2">
+                    <button onclick="closeAppPage()" class="pill-btn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                        <span data-i18n="common_back">Назад</span>
+                    </button>
+                    <button type="button" onclick="expCatSave()" class="pill-btn" style="margin-left:auto;" data-i18n="common_save">Сохранить</button>
+                </div>
+                <div class="bg-white p-2 rounded-xl shadow-md mb-3" style="padding-bottom:12px;">
+                    <div id="expCatTitle" class="cd-title" style="margin:2px 2px 10px;"></div>
+                    <div class="mb-2">
+                        <label class="table-text text-gray-500" data-i18n="exp_cat_name">Название</label>
+                        <input id="expCatName" type="text" autocomplete="off" maxlength="80" oninput="expCatDirty()" class="border p-0.5 rounded-xl w-full table-text">
+                    </div>
+                    <label class="table-text text-gray-500" data-i18n="exp_cat_mode">НДС по умолчанию</label>
+                    <div class="cd-seg" style="margin-top:4px; margin-bottom:6px;">
+                        <button type="button" id="expCatModeDeductBtn" onclick="expCatSetMode('deduct')" data-i18n="exp_cat_mode_deduct">К вычету</button>
+                        <button type="button" id="expCatModeNodeductBtn" onclick="expCatSetMode('nodeduct')" data-i18n="exp_cat_mode_nodeduct">Без вычета</button>
+                        <button type="button" id="expCatModeNovatBtn" onclick="expCatSetMode('novat')" data-i18n="exp_cat_mode_novat">Без НДС</button>
+                    </div>
+                    <div style="font-size:12px; color:#9a9488; margin:0 2px;" data-i18n="exp_cat_mode_hint">Подставится в новый расход, можно изменить</div>
+                </div>
+                <div class="flex gap-2" style="padding-bottom:24px;">
+                    <button type="button" id="expCatArchiveBtn" onclick="expCatArchive()" class="pill-btn-secondary hidden" data-i18n="cust_archive_btn">В архив</button>
+                    <button type="button" id="expCatRestoreBtn" onclick="expCatRestore()" class="pill-btn-secondary hidden" data-i18n="cust_restore_btn">Восстановить</button>
+                </div>
+            </div>
+        </div>
         <!-- ===== НОВЫЙ РАЗДЕЛ «Документы» — страница «К выставлению» (1.11.2026, documents2.js) ===== -->
         <div id="docs2TodoPage" class="app-page">
             <div style="padding:0 2px;">
@@ -5775,7 +5820,7 @@ function hideSplashScreen() {
 <script src="documents.js?v=21"></script>
 <script src="documents2.js?v=61"></script>
     <script src="docreport.js?v=8"></script>
-<script src="expenses.js?v=1"></script>
+<script src="expenses.js?v=2"></script>
 <script src="bank.js?v=17"></script>
 <script src="stats.js?v=51"></script>
 <script src="history.js?v=12"></script>
@@ -6800,6 +6845,8 @@ const _backHandledDetailScreens = [
     { id: 'docs2ExpPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
     { id: 'docs2ExpSupPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
     { id: 'docs2ExpSupCardPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
+    { id: 'docs2ExpCatPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
+    { id: 'docs2ExpCatCardPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
     { id: 'docs2TodoPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
     { id: 'docs2UnsentPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
     { id: 'docs2DnPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
