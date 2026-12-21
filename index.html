@@ -5111,10 +5111,33 @@ function hideSplashScreen() {
                     <button type="button" onclick="openExpForm(null)" class="pill-btn" style="flex:none;">+ <span data-i18n="exp_new">Новый</span></button>
                 </div>
                 <div class="cd-seg" style="margin-bottom:8px;">
+                    <button type="button" id="expPerMonth" onclick="expSetPeriod('month')" data-i18n="exp_p_month">Месяц</button>
+                    <button type="button" id="expPerQuarter" onclick="expSetPeriod('quarter')" data-i18n="exp_p_quarter">Квартал</button>
+                    <button type="button" id="expPerYear" onclick="expSetPeriod('year')" data-i18n="exp_p_year">Год</button>
+                    <button type="button" id="expPerRange" onclick="expSetPeriod('range')" data-i18n="exp_p_range">Период</button>
+                </div>
+                <div id="docs2ExpNav" class="cd-seg" style="margin-bottom:8px;">
                     <button type="button" onclick="expMonthShift(-1)" aria-label="&lsaquo;" style="max-width:44px;">&lsaquo;</button>
                     <button type="button" id="docs2ExpMonthLabel" style="cursor:default;"></button>
                     <button type="button" onclick="expMonthShift(1)" aria-label="&rsaquo;" style="max-width:44px;">&rsaquo;</button>
                 </div>
+                <div id="docs2ExpRange" class="grid grid-cols-2 gap-1 hidden" style="margin-bottom:8px;">
+                    <div>
+                        <label class="table-text text-gray-500" data-i18n="exp_p_from">С</label>
+                        <input id="expPFrom" type="hidden">
+                        <button type="button" class="field-select-btn" onclick="event.stopPropagation(); toggleCustomCalendar('globalCalendarPopup','expPFrom','expPFromLabel',{onPick:function(){expRangePicked()}})"><span id="expPFromLabel">—</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path stroke-linecap="round" d="M8 3v4M16 3v4M3.5 10h17"/></svg></button>
+                    </div>
+                    <div>
+                        <label class="table-text text-gray-500" data-i18n="exp_p_to">По</label>
+                        <input id="expPTo" type="hidden">
+                        <button type="button" class="field-select-btn" onclick="event.stopPropagation(); toggleCustomCalendar('globalCalendarPopup','expPTo','expPToLabel',{onPick:function(){expRangePicked()}})"><span id="expPToLabel">—</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path stroke-linecap="round" d="M8 3v4M16 3v4M3.5 10h17"/></svg></button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-1" style="margin-bottom:8px;">
+                    <select id="expPFCat" onchange="expFilterChanged()" class="border p-0.5 rounded-xl w-full table-text"></select>
+                    <select id="expPFSup" onchange="expFilterChanged()" class="border p-0.5 rounded-xl w-full table-text"></select>
+                </div>
+                <div id="docs2ExpTotals" style="margin:0 0 8px;"></div>
                 <div style="margin:0 0 8px;"><button type="button" id="docs2ExpListArchBtn" onclick="expListToggleArchive()" class="pill-btn-secondary" style="padding:6px 12px; font-size:12px;"></button></div>
                 <div id="docs2ExpListBody" style="padding-bottom:24px;"></div>
             </div>
@@ -5929,7 +5952,7 @@ function hideSplashScreen() {
 <script src="documents2.js?v=61"></script>
     <script src="docreport.js?v=8"></script>
 <script src="expenses.js?v=4"></script>
-<script src="expenses-form.js?v=1"></script>
+<script src="expenses-form.js?v=2"></script>
 <script src="bank.js?v=17"></script>
 <script src="stats.js?v=51"></script>
 <script src="history.js?v=12"></script>

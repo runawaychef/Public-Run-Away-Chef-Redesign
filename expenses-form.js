@@ -17,6 +17,9 @@
 let _expItems = [];
 let _expMonth = null;            // 'ГГГГ-ММ'
 let _expShowArch = false;
+let _expPeriod = 'month';       // 'month' | 'quarter' | 'year' | 'range'
+let _expFilterCat = null;
+let _expFilterSup = null;
 let _expListLoaded = false;
 let _expListErr = false;
 let _expLoadSeq = 0;
@@ -89,12 +92,67 @@ function _expMonthLabel(ym) {
     return nm.charAt(0).toUpperCase() + nm.slice(1) + ' ' + ym.slice(0, 4);
 }
 
+// ---------- Период (по дате документа) ----------
+function _expNextDay(iso) { const d = new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10) + 1)); return d.toISOString().slice(0, 10); }
+function expPeriodBounds() {
+    const ym = _expMonth || _expCurMonth();
+    const y = ym.slice(0, 4);
+    if (_expPeriod === 'year') return { from: y + '-01-01', to: (+y + 1) + '-01-01' };
+    if (_expPeriod === 'quarter') {
+        const qs = Math.floor((+ym.slice(5, 7) - 1) / 3) * 3 + 1;
+        const f = y + '-' + String(qs).padStart(2, '0');
+        return { from: f + '-01', to: _expMonthFirst(_expMonthShiftYm(f, 3)) };
+    }
+    if (_expPeriod === 'range') {
+        let a = _expV('expPFrom') || _expMonthFirst(ym), b = _expV('expPTo') || getLocalDateStr(0);
+        if (a > b) { const x = a; a = b; b = x; }
+        return { from: a, to: _expNextDay(b) };
+    }
+    return { from: _expMonthFirst(ym), to: _expMonthFirst(_expMonthNext(ym)) };
+}
+function _expPeriodLabel() {
+    const ym = _expMonth || _expCurMonth();
+    if (_expPeriod === 'year') return ym.slice(0, 4);
+    if (_expPeriod === 'quarter') return t('exp_p_quarter_lbl').replace('{q}', String(Math.floor((+ym.slice(5, 7) - 1) / 3) + 1)).replace('{y}', ym.slice(0, 4));
+    return _expMonthLabel(ym);
+}
+async function _expReload() { _expListLoaded = false; expRenderList(); await expLoadMonth(); expRenderList(); }
+async function expSetPeriod(mode) {
+    if (mode === _expPeriod) return;
+    _expPeriod = mode;
+    if (mode === 'range') {
+        const ym = _expMonth || _expCurMonth();
+        calSetFieldValue('expPFrom', 'expPFromLabel', _expMonthFirst(ym));
+        calSetFieldValue('expPTo', 'expPToLabel', getLocalDateStr(0));
+    }
+    await _expReload();
+}
+async function expRangePicked() { await _expReload(); }
+async function expFilterChanged() {
+    _expFilterCat = Number(_expV('expPFCat')) || null;
+    _expFilterSup = Number(_expV('expPFSup')) || null;
+    await _expReload();
+}
+function _expFillFilters() {
+    const c = document.getElementById('expPFCat'), u = document.getElementById('expPFSup');
+    if (c) {
+        c.innerHTML = `<option value="">${_expEsc(t('exp_p_all_cats'))}</option>` + _expCatSorted(false).concat(_expCatSorted(true)).map(x => `<option value="${Number(x.id)}">${_expEsc(x.name)}</option>`).join('');
+        c.value = _expFilterCat ? String(_expFilterCat) : '';
+    }
+    if (u) {
+        u.innerHTML = `<option value="">${_expEsc(t('exp_p_all_sups'))}</option>` + _expSuppliers.slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))).map(x => `<option value="${Number(x.id)}">${_expEsc(x.name)}</option>`).join('');
+        u.value = _expFilterSup ? String(_expFilterSup) : '';
+    }
+}
+
 // ---------- Загрузка списка ----------
 async function expLoadMonth() {
     const seq = ++_expLoadSeq;
     try {
-        const q0 = db.from('expenses').select('*').eq('org_id', currentOrgId)
-            .gte('doc_date', _expMonthFirst(_expMonth)).lt('doc_date', _expMonthFirst(_expMonthNext(_expMonth)));
+        const b = expPeriodBounds();
+        let q0 = db.from('expenses').select('*').eq('org_id', currentOrgId).gte('doc_date', b.from).lt('doc_date', b.to);
+        if (_expFilterCat) q0 = q0.eq('category_id', _expFilterCat);
+        if (_expFilterSup) q0 = q0.eq('supplier_id', _expFilterSup);
         const q1 = _expShowArch ? q0.not('archived_at', 'is', null) : q0.is('archived_at', null);
         const { data, error } = await q1.order('doc_date', { ascending: false }).order('id', { ascending: false });
         if (error) throw error;
@@ -126,23 +184,19 @@ async function openExpList() {
     openAppPage('docs2ExpListPage');
     expRenderList();
     await Promise.all([(_expSupLoaded && !_expSupLoadErr) ? true : expLoadSuppliers(true), (_expCatLoaded && !_expCatLoadErr) ? true : expLoadCategories(true), expLoadMonth()]);
+    _expFillFilters();
     expRenderList();
 }
 
 async function expMonthShift(d) {
-    _expMonth = _expMonthShiftYm(_expMonth || _expCurMonth(), d);
-    _expListLoaded = false;
-    expRenderList();
-    await expLoadMonth();
-    expRenderList();
+    const step = _expPeriod === 'year' ? 12 : _expPeriod === 'quarter' ? 3 : 1;
+    _expMonth = _expMonthShiftYm(_expMonth || _expCurMonth(), d * step);
+    await _expReload();
 }
 
 async function expListToggleArchive() {
     _expShowArch = !_expShowArch;
-    _expListLoaded = false;
-    expRenderList();
-    await expLoadMonth();
-    expRenderList();
+    await _expReload();
 }
 
 function _expSupName(id) { const s = _expSuppliers.find(x => x.id === id); return s ? s.name : ''; }
@@ -156,14 +210,28 @@ function expRenderList() {
     const box = document.getElementById('docs2ExpListBody');
     const lbl = document.getElementById('docs2ExpMonthLabel');
     const btn = document.getElementById('docs2ExpListArchBtn');
-    if (lbl) lbl.textContent = _expMonthLabel(_expMonth || _expCurMonth());
+    if (lbl) lbl.textContent = _expPeriodLabel();
+    [['month', 'expPerMonth'], ['quarter', 'expPerQuarter'], ['year', 'expPerYear'], ['range', 'expPerRange']].forEach(([m, id]) => document.getElementById(id)?.classList.toggle('active', _expPeriod === m));
+    document.getElementById('docs2ExpNav')?.classList.toggle('hidden', _expPeriod === 'range');
+    document.getElementById('docs2ExpRange')?.classList.toggle('hidden', _expPeriod !== 'range');
+    const tot = document.getElementById('docs2ExpTotals');
     if (btn) btn.textContent = _expShowArch ? t('exp_sup_archive_hide') : t('exp_list_arch_show');
     if (!box) return;
-    if (!_expListLoaded) { box.innerHTML = ''; return; }
+    if (!_expListLoaded) { box.innerHTML = ''; if (tot) tot.innerHTML = ''; return; }
+    if (tot) tot.innerHTML = '';
     if (_expListErr) { box.innerHTML = `<p style="font-size:13px; color:#a3493d; margin:24px 0; text-align:center;">${_expEsc(t('exp_list_load_error'))}</p>`; return; }
     if (!_expItems.length) {
         box.innerHTML = `<p style="font-size:13px; color:#9a9488; margin:24px 0; text-align:center;">${_expEsc(t(_expShowArch ? 'exp_list_empty_arch' : 'exp_list_empty'))}</p>`;
         return;
+    }
+    if (tot && !_expShowArch) {
+        let all = 0, ded = 0;
+        _expItems.forEach(it => {
+            all += expItemCents(it);
+            if (it.vat_deduct) (it.lines || []).forEach(l => { ded += _expC(l.vat_amount); });
+        });
+        tot.innerHTML = `<div style="display:flex; justify-content:space-between; font-size:14px; padding:2px 4px;"><span>${_expEsc(t('exp_sum_total'))}</span><b>${_expEsc(formatMoney(all / 100))}</b></div>` +
+            (expTaxMode() === 'recover' ? `<div style="display:flex; justify-content:space-between; font-size:13px; color:#6b675d; padding:2px 4px;"><span>${_expEsc(_expTx('exp_tag_deduct'))}</span><span>${_expEsc(formatMoney(ded / 100))}</span></div>` : '');
     }
     box.innerHTML = _expItems.map(it => {
         const sup = _expSupName(it.supplier_id);
@@ -558,6 +626,7 @@ async function expFormSave() {
         showAutosaveToast();
         // месяц списка — месяц даты документа, чтобы сохранённый расход был виден
         _expMonth = res.row.doc_date.slice(0, 7);
+        _expPeriod = 'month'; _expFilterCat = null; _expFilterSup = null; _expFillFilters();
         await closeAppPage(true);
         _expListLoaded = false;
         expRenderList();
