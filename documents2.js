@@ -268,6 +268,7 @@ function docs2RenderHome() {
     const waitFootL = over.n ? t('docs2_over_short') : (wait.n ? t('docs2_x_inrun') : '');
     const waitFootR = over.n ? plain(over.c) : (wait.n ? plain(wait.c) : '');
 
+    const _exT = (typeof expTileData === 'function') ? expTileData() : null;   // плитка «Расходы» (expenses-form.js, v1086)
     const _rpT = (typeof rpTileData === 'function') ? rpTileData() : null;   // плитка «Отчёты» (docreport.js, v1076): текущий месяц «идёт» + прошлый «закрыт»
     const _rpLines = [];
     if (_rpT) {
@@ -287,7 +288,11 @@ function docs2RenderHome() {
                   lines: [[t('docs2_x_invs'), String(invMonth)], [t('docs2_x_dns'), String(dnMonth)]] }),
         // «Входящие» и «Отчёты» — пока только рабочая пекарня и тестовая (id34); остальным — прежняя «Выгрузка»
         ...(_d2NewTiles() ? [
-            _d2Tile({ color: 'dash-c-stock', icon: 'inbox', label: t('docs2_in_t'), value: '&mdash;', footL: t('docs2_in_sub'), click: "openExpHome()" }),   // v1079: «Расходы» (expenses.js; бывшие «Входящие»)
+            // v1086: «Расходы» — текущий месяц: оплачено по документам и НДС к вычету (expenses-form.js, expTileData; только владелец)
+            _d2Tile({ color: 'dash-c-stock', icon: 'inbox', label: t('docs2_in_t'), value: _exT ? _d2Money(_exT.paidC) : '&mdash;', pill: _exT ? _exT.n : '',
+                      mid: _exT && typeof rpMonthName === 'function' ? rpMonthName(_exT.from) : '',
+                      lines: (_exT && _exT.recover && typeof _expTx === 'function') ? [[_expTx('exp_tag_deduct'), plain(_exT.dedC)]] : [],
+                      footL: _exT ? '' : t('docs2_in_sub'), click: "openExpHome()" }),
             _d2Tile({ color: 'dash-c-rev', icon: 'report', label: t('docs2_rep_t'), value: _rpT ? _d2Money(_rpT.cur.c) : '&mdash;', pill: _rpT ? _rpT.cur.n : '',
                       mid: _rpT ? t('docs2_rep_now').replace('{m}', rpMonthName(_rpT.cur.from)) : '',
                       lines: _rpLines,
@@ -306,6 +311,7 @@ function docs2RenderHome() {
     _d2FitTodoTile();
     _d2RefreshDiffCount();
     if (typeof rpRefreshTile === 'function' && _d2NewTiles()) rpRefreshTile();
+    if (typeof expRefreshTile === 'function' && _d2NewTiles()) expRefreshTile();
 }
 
 // Сетка плиток — точно как на Dashboard (v1061): верх на том же расстоянии от шапки (полоска 50 + отступ 16 + padding 4),

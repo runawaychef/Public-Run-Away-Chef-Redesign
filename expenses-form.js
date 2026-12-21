@@ -133,6 +133,11 @@ function _expMonthShort(ym) {
 }
 function _expPeriodLabel() {
     const ym = _expMonth || _expCurMonth();
+    if (_expPeriod === 'range') {
+        const r = expBoundsFor('range'), a = r.from, b = _expPrevDay(r.to);
+        const f = d => (typeof formatDateDMY === 'function' ? formatDateDMY(d) : d);
+        return f(a) + ' \u2013 ' + f(b);
+    }
     if (_expPeriod === 'year') return ym.slice(0, 4);
     if (_expPeriod === 'quarter') return t('exp_p_quarter_lbl').replace('{q}', String(Math.floor((+ym.slice(5, 7) - 1) / 3) + 1)).replace('{y}', ym.slice(0, 4));
     return _expMonthLabel(ym);
@@ -268,6 +273,9 @@ async function openExpList() {
         _expListOrg = currentOrgId; _expFilterCat = null; _expFilterSup = null; _expPeriod = 'month'; _expMonth = null; _expOpen = new Set();
     }
     if (!_expMonth) _expMonth = _expCurMonth();
+    // справочники другой пекарни не переиспользуем (раньше это делал openExpHome)
+    if (_expSupOrg !== currentOrgId) { _expSuppliers = []; _expSupLoaded = false; }
+    if (_expCatOrg !== currentOrgId) { _expCats = []; _expCatLoaded = false; }
     _expShowArch = false;
     _expListLoaded = false;
     _expAll = []; _expItems = []; _expLoadedBounds = null;
@@ -348,8 +356,8 @@ function expRenderList() {
     if (tot) {
         let ded = 0;
         _expItems.forEach(it => { if (it.vat_deduct) (it.lines || []).forEach(l => { ded += _expC(l.vat_amount); }); });
-        tot.innerHTML = (expTaxMode() === 'recover' && !_expShowArch && _expItems.length)
-            ? `<div style="text-align:right; font-size:12.5px; color:#6b675d; margin:-4px 4px 8px;">${_expEsc(_expTx('exp_tag_deduct'))}: <b>${_expEsc(formatMoney(ded / 100))}</b></div>` : '';
+        const dedTxt = (expTaxMode() === 'recover' && _expItems.length) ? `<span style="font-size:12.5px; color:#6b675d;">${_expEsc(_expTx('exp_tag_deduct'))}: <b>${_expEsc(formatMoney(ded / 100))}</b></span>` : '<span></span>';
+        tot.innerHTML = (_expShowArch || _expListErr) ? '' : `<div style="display:flex; justify-content:space-between; align-items:center; margin:-4px 2px 8px;"><button type="button" class="pill-btn-secondary" style="padding:5px 12px; font-size:12.5px;" onclick="openExpTotals()">${_expEsc(t('exp_t_btn'))} &rsaquo;</button>${dedTxt}</div>`;
     }
     if (!box) return;
     if (_expListErr) { box.innerHTML = `<p style="font-size:13px; color:#a3493d; margin:24px 0; text-align:center;">${_expEsc(t('exp_list_load_error'))}</p>`; return; }
@@ -748,9 +756,9 @@ async function expFormSave() {
         showAutosaveToast();
         // месяц списка — месяц даты документа, чтобы сохранённый расход был виден
         _expMonth = res.row.doc_date.slice(0, 7);
-        _expPeriod = 'month'; _expFilterCat = null; _expFilterSup = null; _expOpen.add(_expGroupKey(res.row.supplier_id)); _expLoadedBounds = null; _expFillFilters();
+        _expPeriod = 'month'; _expFilterCat = null; _expFilterSup = null; _expOpen.add(_expGroupKey(res.row.supplier_id)); _expLoadedBounds = null; _expTile = null; _expFillFilters();
         await closeAppPage(true);
-        _expLoadedBounds = null;
+        _expLoadedBounds = null; _expTile = null;
         await _expSync();
     } catch (e) { showDbError(e, t('error_save_check_connection')); }
     finally { hideLoading(); _expFormSaving = false; }
@@ -765,7 +773,7 @@ async function _expFormSetArchived(archived) {
         await updateChecked(db.from('expenses').update({ archived_at: stamp }).eq('id', _expFormId).eq('org_id', currentOrgId));
         _expFormDirty = false;
         await closeAppPage(true);
-        _expLoadedBounds = null;
+        _expLoadedBounds = null; _expTile = null;
         await _expSync();
     } catch (e) { showDbError(e, t('exp_sup_archive_error')); }
     finally { hideLoading(); }
@@ -779,3 +787,103 @@ const _expFormLeave = async () => {
 };
 _expFormLeave.needed = () => _expFormDirty;
 (window._appPageCanLeave = window._appPageCanLeave || {}).docs2ExpFormPage = _expFormLeave;
+
+// ==================== Итоги за период и плитка «Расходы» (этап 4, v1086) ====================
+// Итоги считаются на клиенте из уже загруженных расходов периода (те же фильтры, что в списке) — новых запросов нет.
+// Три числа, чтобы не путаться: «Оплачено» (сколько ушло по документам: без налога + налог; у обратного начисления только без налога),
+// «НДС к вычету» (налог из оплаченной суммы, принятый к вычету) и «Всего расходов» = оплачено минус этот налог (в прибыль с 2027, этап 6).
+// Блок «Для декларации по НДС» — только в режиме recover: по ставкам (только расходы «к вычету»), обратное начисление отдельной строкой.
+// Плитка на экране «Документы»: текущий месяц, кэш 60 с (как у «Отчётов»), только владелец (expAllowed).
+function expTotalsCalc(items) {
+    const r = { n: items.length, paidC: 0, dedC: 0, dedPaidC: 0, noDedC: 0, expC: 0, invC: 0, rcptC: 0, cats: [], rates: [], rev: { n: 0, netC: 0, vatC: 0 } };
+    const cm = new Map(), rm = new Map();
+    items.forEach(it => {
+        let net = 0, vat = 0;
+        (it.lines || []).forEach(l => { net += _expC(l.net_amount); vat += _expC(l.vat_amount); });
+        const rc = !!it.reverse_charge, ded = !!it.vat_deduct;
+        const paid = rc ? net : net + vat;
+        const exp = rc ? net : net + (ded ? 0 : vat);
+        r.paidC += paid; r.expC += exp;
+        if (ded) r.dedC += vat;
+        if (ded && !rc) r.dedPaidC += vat;
+        if (!ded && !rc) r.noDedC += vat;
+        if (it.doc_type === 'receipt') r.rcptC += exp; else r.invC += exp;
+        cm.set(it.category_id, (cm.get(it.category_id) || 0) + exp);
+        if (rc) { r.rev.n++; r.rev.netC += net; r.rev.vatC += vat; }
+        else if (ded) (it.lines || []).forEach(l => {
+            if (l.rate == null && _expC(l.vat_amount) === 0) return;
+            const k = l.rate == null ? -1 : Number(l.rate);
+            const e = rm.get(k) || { rate: l.rate == null ? null : Number(l.rate), netC: 0, vatC: 0 };
+            e.netC += _expC(l.net_amount); e.vatC += _expC(l.vat_amount); rm.set(k, e);
+        });
+    });
+    r.cats = [...cm.entries()].map(([id, c]) => ({ id, name: _expCatName(id) || '\u2014', c })).sort((a, b) => b.c - a.c);
+    r.rates = [...rm.values()].sort((a, b) => (b.rate || 0) - (a.rate || 0));
+    return r;
+}
+
+function _expPrevDay(iso) { const d = new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10) - 1)); return d.toISOString().slice(0, 10); }
+
+function openExpTotals() {
+    if (!expAllowed() || !_expListLoaded || _expListErr || _expShowArch) return;
+    expRenderTotals();
+    openAppPage('docs2ExpTotalsPage');
+}
+
+function expRenderTotals() {
+    const box = document.getElementById('docs2ExpTotalsBody');
+    if (!box) return;
+    const m = formatMoney;
+    const c = expTotalsCalc(_expItems);
+    const recover = expTaxMode() === 'recover';
+    const row = (label, val, cls) => `<div class="expt-r${cls ? ' ' + cls : ''}"><span>${_expEsc(label)}</span><span>${_expEsc(val)}</span></div>`;
+    let html = `<div class="expt-per">${_expEsc(_expPeriodLabel())}${(_expFilterCat || _expFilterSup) ? ` <small>\u00b7 ${_expEsc(t('exp_t_filtered'))}</small>` : ''}</div>`;
+    if (!c.n) { box.innerHTML = html + `<p style="font-size:13px; color:#9a9488; margin:24px 0; text-align:center;">${_expEsc(t('exp_t_empty'))}</p>`; return; }
+    html += `<div class="expt-card"><div class="expt-h">${_expEsc(t('exp_t_income'))}</div>`
+        + row(t('exp_t_paid'), m(c.paidC / 100))
+        + (recover && c.dedPaidC ? row(_expTx('exp_t_minus_ded'), '\u2212' + m(c.dedPaidC / 100), 'sub') : '')
+        + row(t('exp_t_total'), m(c.expC / 100), 'tot')
+        + row(t(recover ? 'exp_t_by_inv_vat' : 'exp_t_by_inv'), m(c.invC / 100), 'sub')
+        + row(t('exp_t_by_rcpt'), m(c.rcptC / 100), 'sub') + `</div>`;
+    const mx = Math.max.apply(null, c.cats.map(x => x.c).concat([1]));
+    html += `<div class="expt-card"><div class="expt-h">${_expEsc(t('exp_t_cats'))}</div>`
+        + c.cats.map(x => `<div class="expt-cat"><div class="expt-r"><span>${_expEsc(x.name)}</span><span>${_expEsc(m(x.c / 100))}</span></div><div class="expt-bar" style="width:${Math.max(2, Math.round(Math.max(x.c, 0) * 100 / mx))}%"></div></div>`).join('') + `</div>`;
+    if (recover) {
+        html += `<div class="expt-card"><div class="expt-h">${_expEsc(_expTx('exp_t_vat_block'))}</div>`
+            + c.rates.map(x => row(_expTx('exp_t_rate_row').replace('{r}', x.rate == null ? '\u2014' : String(x.rate)).replace('{n}', m(x.netC / 100)), m(x.vatC / 100), 'sub')).join('')
+            + (c.rev.n ? row(_expTx('exp_t_reverse_row').replace('{n}', m(c.rev.netC / 100)), m(c.rev.vatC / 100), 'sub') : '')
+            + row(_expTx('exp_tag_deduct'), m(c.dedC / 100), 'tot')
+            + (c.noDedC ? row(_expTx('exp_t_nodeduct'), m(c.noDedC / 100), 'sub') : '') + `</div>`;
+    }
+    box.innerHTML = html;
+}
+
+// ---------- Плитка «Расходы» на экране «Документы» ----------
+let _expTile = null;
+let _expTileBusy = false;
+function expTileData() { return (_expTile && _expTile.org === currentOrgId) ? _expTile : null; }
+async function expRefreshTile() {
+    if (_expTileBusy || !expAllowed()) return;
+    if (_expTile && _expTile.org === currentOrgId && Date.now() - _expTile.at < 60000) return;
+    _expTileBusy = true;
+    try {
+        const org = currentOrgId;
+        const ym = _expCurMonth();
+        const from = _expMonthFirst(ym), to = _expMonthFirst(_expMonthNext(ym));
+        const { data, error } = await db.from('expenses').select('*').eq('org_id', org).gte('doc_date', from).lt('doc_date', to).is('archived_at', null);
+        if (error) throw error;
+        const items = (data || []).map(x => ({ ...x, lines: [] }));
+        if (items.length) {
+            const { data: ls, error: e2 } = await db.from('expense_lines').select('*').eq('org_id', org).in('expense_id', items.map(x => x.id));
+            if (e2) throw e2;
+            (ls || []).forEach(l => { const it = items.find(x => x.id === l.expense_id); if (it) it.lines.push(l); });
+        }
+        const c = expTotalsCalc(items);
+        if (org === currentOrgId) {
+            _expTile = { org, at: Date.now(), from, n: c.n, paidC: c.paidC, dedC: c.dedC, recover: expTaxMode() === 'recover' };
+            if (typeof appPageTop === 'function' && appPageTop() === 'docs2HomePage' && typeof docs2RenderHome === 'function') docs2RenderHome();
+        }
+    } catch (e) {
+        console.error('Плитка «Расходы»: ошибка загрузки', e);
+    } finally { _expTileBusy = false; }
+}
