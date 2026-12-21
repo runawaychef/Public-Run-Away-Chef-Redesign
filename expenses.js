@@ -66,10 +66,8 @@ async function openExpHome() {
     if (!expAllowed()) { showInfo(t('exp_owner_only')); return; }
     if (_expSupOrg !== currentOrgId) { _expSuppliers = []; _expSupLoaded = false; }
     if (_expCatOrg !== currentOrgId) { _expCats = []; _expCatLoaded = false; }
-    expRenderHome();
-    openAppPage('docs2ExpPage');
-    await Promise.all([expLoadSuppliers(true), expLoadCategories(true)]);
-    expRenderHome();
+    // v1084: промежуточного экрана больше нет — плитка «Расходы» открывает список; контрагенты и категории — в меню «⋯» списка
+    await openExpList();
 }
 
 function expRenderHome() {

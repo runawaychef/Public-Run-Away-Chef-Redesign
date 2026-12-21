@@ -2249,11 +2249,11 @@
         .d2chips.wrap { flex-wrap: wrap; }
         .d2chips.wrap .d2chip { flex: 1 1 30%; }
         .d2chip span { font-size: 12px; color: #6b665a; margin-left: 4px; white-space: nowrap; }
-        #docs2WaitBar { --tb: 34px; display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-        #docs2WaitBar .view-toggle-pill { padding: 3px; gap: 1px; border: 1px solid rgba(90,75,40,0.06); box-shadow: 0 6px 12px -6px rgba(70,58,30,0.35), 0 1px 2px rgba(70,58,30,0.1); }
-        #docs2WaitBar .view-toggle-btn { width: var(--tb); height: var(--tb); }
-        #docs2WaitBar .view-toggle-btn svg { width: 20px; height: 20px; }
-        #docs2WaitBar .view-toggle-btn.active, #docs2WaitBar .view-toggle-btn.is-open { background: #e3ebdf; color: #4f6349; }
+        #docs2WaitBar , #docs2ExpBar { --tb: 34px; display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+        #docs2WaitBar .view-toggle-pill , #docs2ExpBar .view-toggle-pill { padding: 3px; gap: 1px; border: 1px solid rgba(90,75,40,0.06); box-shadow: 0 6px 12px -6px rgba(70,58,30,0.35), 0 1px 2px rgba(70,58,30,0.1); }
+        #docs2WaitBar .view-toggle-btn , #docs2ExpBar .view-toggle-btn { width: var(--tb); height: var(--tb); }
+        #docs2WaitBar .view-toggle-btn svg , #docs2ExpBar .view-toggle-btn svg { width: 20px; height: 20px; }
+        #docs2WaitBar .view-toggle-btn.active, #docs2WaitBar .view-toggle-btn.is-open , #docs2ExpBar .view-toggle-btn.active, #docs2ExpBar .view-toggle-btn.is-open { background: #e3ebdf; color: #4f6349; }
         .d2g { background: #fff; border-radius: 16px; box-shadow: 0 4px 10px rgba(70,58,30,0.10); margin-bottom: 10px; overflow: hidden; }
         .d2gh { display: flex; align-items: center; gap: 8px; padding: 11px 14px; cursor: pointer; }
         .d2gh .ch { color: #9a9488; font-size: 15px; width: 14px; text-align: center; flex-shrink: 0; }
@@ -5099,7 +5099,7 @@ function hideSplashScreen() {
                 </div>
             </div>
         </div>
-        <!-- ===== «Расходы» — список расходов за месяц (v1082, expenses-form.js) ===== -->
+        <!-- ===== «Расходы» — список (v1084, expenses-form.js): вид как у «Ждут оплаты» (d2chips, view-toggle-pill, d2g) ===== -->
         <div id="docs2ExpListPage" class="app-page">
             <div style="padding:0 2px;">
                 <div class="flex items-center gap-2 mb-2">
@@ -5107,19 +5107,14 @@ function hideSplashScreen() {
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
                         <span data-i18n="common_back">Назад</span>
                     </button>
-                    <h2 class="text-gray-800" style="font-size:15px; font-weight:600; margin:0 auto 0 8px;" data-i18n="exp_list_title">Расходы</h2>
-                    <button type="button" onclick="openExpForm(null)" class="pill-btn" style="flex:none;">+ <span data-i18n="exp_new">Новый</span></button>
+                    <h2 class="text-gray-800" style="font-size:15px; font-weight:600; margin:0 0 0 auto;" data-i18n="exp_list_title">Расходы</h2>
+                    <button type="button" id="docs2ExpMenuBtn" onclick="toggleFilterDropdown('docs2ExpDdMenu')" class="pill-btn-secondary" style="width:34px; height:34px; padding:0; display:flex; align-items:center; justify-content:center;" aria-label="Меню"><svg viewBox="0 0 24 24" fill="currentColor" style="width:20px; height:20px;"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></svg></button>
                 </div>
-                <div class="cd-seg" style="margin-bottom:8px;">
-                    <button type="button" id="expPerMonth" onclick="expSetPeriod('month')" data-i18n="exp_p_month">Месяц</button>
-                    <button type="button" id="expPerQuarter" onclick="expSetPeriod('quarter')" data-i18n="exp_p_quarter">Квартал</button>
-                    <button type="button" id="expPerYear" onclick="expSetPeriod('year')" data-i18n="exp_p_year">Год</button>
-                    <button type="button" id="expPerRange" onclick="expSetPeriod('range')" data-i18n="exp_p_range">Период</button>
-                </div>
-                <div id="docs2ExpNav" class="cd-seg" style="margin-bottom:8px;">
-                    <button type="button" onclick="expMonthShift(-1)" aria-label="&lsaquo;" style="max-width:44px;">&lsaquo;</button>
-                    <button type="button" id="docs2ExpMonthLabel" style="cursor:default;"></button>
-                    <button type="button" onclick="expMonthShift(1)" aria-label="&rsaquo;" style="max-width:44px;">&rsaquo;</button>
+                <div id="docs2ExpTiles" class="d2chips"></div>
+                <div id="docs2ExpNav" style="display:flex; align-items:center; justify-content:space-between; margin:-2px 0 8px; color:#6b675d;">
+                    <button type="button" onclick="expMonthShift(-1)" aria-label="&lsaquo;" style="width:44px; height:30px; font-size:20px;">&lsaquo;</button>
+                    <span id="docs2ExpMonthLabel" style="font-size:14px; color:#322f28; font-weight:600;"></span>
+                    <button type="button" onclick="expMonthShift(1)" aria-label="&rsaquo;" style="width:44px; height:30px; font-size:20px;">&rsaquo;</button>
                 </div>
                 <div id="docs2ExpRange" class="grid grid-cols-2 gap-1 hidden" style="margin-bottom:8px;">
                     <div>
@@ -5133,13 +5128,13 @@ function hideSplashScreen() {
                         <button type="button" class="field-select-btn" onclick="event.stopPropagation(); toggleCustomCalendar('globalCalendarPopup','expPTo','expPToLabel',{onPick:function(){expRangePicked()}})"><span id="expPToLabel">—</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path stroke-linecap="round" d="M8 3v4M16 3v4M3.5 10h17"/></svg></button>
                     </div>
                 </div>
-                <div class="grid grid-cols-2 gap-1" style="margin-bottom:8px;">
-                    <select id="expPFCat" onchange="expFilterChanged()" class="border p-0.5 rounded-xl w-full table-text"></select>
-                    <select id="expPFSup" onchange="expFilterChanged()" class="border p-0.5 rounded-xl w-full table-text"></select>
-                </div>
-                <div id="docs2ExpTotals" style="margin:0 0 8px;"></div>
-                <div style="margin:0 0 8px;"><button type="button" id="docs2ExpListArchBtn" onclick="expListToggleArchive()" class="pill-btn-secondary" style="padding:6px 12px; font-size:12px;"></button></div>
+                <div id="docs2ExpBar"></div>
+                <div id="docs2ExpTotals"></div>
                 <div id="docs2ExpListBody" style="padding-bottom:24px;"></div>
+                <div id="docs2ExpDdCat" class="filter-dropdown hidden" style="left:0; right:auto; min-width:230px;"></div>
+                <div id="docs2ExpDdSup" class="filter-dropdown hidden" style="left:0; right:auto; min-width:230px;"></div>
+                <div id="docs2ExpDdSort" class="filter-dropdown hidden" style="left:0; right:auto; min-width:200px;"></div>
+                <div id="docs2ExpDdMenu" class="filter-dropdown hidden" style="left:0; right:auto; min-width:200px;"></div>
             </div>
         </div>
         <!-- ===== «Расходы» — форма расхода (v1082, expenses-form.js; явная кнопка «Сохранить») ===== -->
@@ -5951,8 +5946,8 @@ function hideSplashScreen() {
 <script src="documents.js?v=21"></script>
 <script src="documents2.js?v=61"></script>
     <script src="docreport.js?v=8"></script>
-<script src="expenses.js?v=4"></script>
-<script src="expenses-form.js?v=2"></script>
+<script src="expenses.js?v=5"></script>
+<script src="expenses-form.js?v=3"></script>
 <script src="bank.js?v=17"></script>
 <script src="stats.js?v=51"></script>
 <script src="history.js?v=12"></script>
