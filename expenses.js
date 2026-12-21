@@ -1,6 +1,7 @@
 // ==================== «РАСХОДЫ» — этапы 1–2: контрагенты (бывшие «поставщики») и категории (Программа-33, v1079–v1081) ====================
 // Плитка «Расходы» (бывшая «Входящие») в разделе «Документы». Пока только id1 и id34, только владелец пекарни.
 // Этап 1: главный экран «Расходы» → «Поставщики» (список, поиск, архив, карточка).
+// v1082: карточка «Расходы» на главном экране; список и форма расхода — в expenses-form.js.
 // v1081: слово «Поставщики» заменено на «Контрагенты» (только подписи; таблица и колонки в базе по-прежнему suppliers/supplier_id); в карточке контрагента поле «Категория по умолчанию» (suppliers.default_category_id); в стандартном наборе 11 категорий («Ингредиенты» вместо «Продукты» и «Сырьё»).
 // Этап 2 (v1080): «Категории» (список, карточка, архив, кнопка «Создать стандартные» — 12 штук на языке пользователя).
 // Форма расхода, итоги месяца и файлы — следующими шагами (см. claude/raskhody-karkas-decisions-2026-12-20.md).
@@ -78,7 +79,13 @@ function expRenderHome() {
     const sub = _expSupLoadErr ? t('exp_sup_load_error') : (_expSupLoaded ? t('exp_sup_count').replace('{n}', n) : '\u2026');
     const nc = _expCats.filter(c => !c.archived_at).length;
     const subC = _expCatLoadErr ? t('exp_cat_load_error') : (_expCatLoaded ? t('exp_cat_count').replace('{n}', nc) : '\u2026');
-    box.innerHTML = `<div class="order-card" style="cursor:pointer;" onclick="openExpSuppliers()">
+    box.innerHTML = `<div class="order-card" style="cursor:pointer;" onclick="openExpList()">
+            <div class="order-card-body">
+                <div class="oc-name">${_expEsc(t('exp_list_card'))}</div>
+                <div class="oc-meta" style="margin-top:3px;">${_expEsc(t('exp_list_card_sub'))}</div>
+            </div>
+        </div>
+        <div class="order-card" style="cursor:pointer;" onclick="openExpSuppliers()">
             <div class="order-card-body">
                 <div class="oc-name">${_expEsc(t('exp_suppliers'))}</div>
                 <div class="oc-meta" style="margin-top:3px;">${_expEsc(sub)}</div>
@@ -231,6 +238,7 @@ async function expSupSave() {
             const { data, error } = await db.from('suppliers').insert({ org_id: currentOrgId, ...row }).select().single();
             if (error) throw error;
             _expSuppliers.push(data);
+            _expLastNewSup = data.id;   // форма расхода выберет его при возврате (expenses-form.js)
         } else {
             await updateChecked(db.from('suppliers').update(row).eq('id', _expSupId).eq('org_id', currentOrgId));
             const cur = _expSuppliers.find(x => x.id === _expSupId);

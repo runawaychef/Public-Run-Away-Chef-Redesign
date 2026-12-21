@@ -5099,6 +5099,109 @@ function hideSplashScreen() {
                 </div>
             </div>
         </div>
+        <!-- ===== «Расходы» — список расходов за месяц (v1082, expenses-form.js) ===== -->
+        <div id="docs2ExpListPage" class="app-page">
+            <div style="padding:0 2px;">
+                <div class="flex items-center gap-2 mb-2">
+                    <button onclick="closeAppPage()" class="pill-btn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                        <span data-i18n="common_back">Назад</span>
+                    </button>
+                    <h2 class="text-gray-800" style="font-size:15px; font-weight:600; margin:0 auto 0 8px;" data-i18n="exp_list_title">Расходы</h2>
+                    <button type="button" onclick="openExpForm(null)" class="pill-btn" style="flex:none;">+ <span data-i18n="exp_new">Новый</span></button>
+                </div>
+                <div class="cd-seg" style="margin-bottom:8px;">
+                    <button type="button" onclick="expMonthShift(-1)" aria-label="&lsaquo;" style="max-width:44px;">&lsaquo;</button>
+                    <button type="button" id="docs2ExpMonthLabel" style="cursor:default;"></button>
+                    <button type="button" onclick="expMonthShift(1)" aria-label="&rsaquo;" style="max-width:44px;">&rsaquo;</button>
+                </div>
+                <div style="margin:0 0 8px;"><button type="button" id="docs2ExpListArchBtn" onclick="expListToggleArchive()" class="pill-btn-secondary" style="padding:6px 12px; font-size:12px;"></button></div>
+                <div id="docs2ExpListBody" style="padding-bottom:24px;"></div>
+            </div>
+        </div>
+        <!-- ===== «Расходы» — форма расхода (v1082, expenses-form.js; явная кнопка «Сохранить») ===== -->
+        <div id="docs2ExpFormPage" class="app-page">
+            <div style="padding:0 2px;">
+                <div class="flex items-center gap-2 mb-2">
+                    <button onclick="closeAppPage()" class="pill-btn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                        <span data-i18n="common_back">Назад</span>
+                    </button>
+                    <button type="button" onclick="expFormSave()" class="pill-btn" style="margin-left:auto;" data-i18n="common_save">Сохранить</button>
+                </div>
+                <div class="bg-white p-2 rounded-xl shadow-md mb-3" style="padding-bottom:12px;">
+                    <div id="expFTitle" class="cd-title" style="margin:2px 2px 10px;"></div>
+                    <div class="cd-seg">
+                        <button type="button" id="expFTypeInvoiceBtn" onclick="expFSetType('invoice')">Счёт-фактура</button>
+                        <button type="button" id="expFTypeReceiptBtn" onclick="expFSetType('receipt')" data-i18n="exp_type_receipt">Чек</button>
+                    </div>
+                    <div class="mb-2">
+                        <label id="expFSupLabel" class="table-text text-gray-500" data-i18n="exp_f_supplier">Контрагент</label>
+                        <select id="expFSupplier" onchange="expFSupplierChanged()" class="border p-0.5 rounded-xl w-full table-text"></select>
+                        <button type="button" onclick="expFNewSupplier()" style="font-size:12.5px; color:#4f6349; margin:3px 2px 0;" data-i18n="exp_f_supplier_new">+ Новый контрагент</button>
+                    </div>
+                    <div class="mb-2">
+                        <label class="table-text text-gray-500" data-i18n="exp_f_category">Категория</label>
+                        <select id="expFCategory" onchange="expFCategoryChanged()" class="border p-0.5 rounded-xl w-full table-text"></select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1 mb-2">
+                        <div>
+                            <label id="expFDocDateLbl" class="table-text text-gray-500" data-i18n="exp_f_docdate">Дата документа</label>
+                            <input id="expFDocDate" type="hidden">
+                            <button type="button" class="field-select-btn" onclick="event.stopPropagation(); toggleCustomCalendar('globalCalendarPopup','expFDocDate','expFDocDateLabel',{onPick:function(){expFDateChanged()}})"><span id="expFDocDateLabel">—</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path stroke-linecap="round" d="M8 3v4M16 3v4M3.5 10h17"/></svg></button>
+                        </div>
+                        <div id="expFPurchWrap">
+                            <label class="table-text text-gray-500" data-i18n="exp_f_purchdate">Дата покупки</label>
+                            <input id="expFPurchDate" type="hidden">
+                            <button type="button" class="field-select-btn" onclick="event.stopPropagation(); toggleCustomCalendar('globalCalendarPopup','expFPurchDate','expFPurchDateLabel',{allowClear:true,onPick:function(){expFDirty()}})"><span id="expFPurchDateLabel">—</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path stroke-linecap="round" d="M8 3v4M16 3v4M3.5 10h17"/></svg></button>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label id="expFDocNumLbl" class="table-text text-gray-500" data-i18n="exp_f_docnum">Номер документа контрагента</label>
+                        <input id="expFDocNum" type="text" autocomplete="off" oninput="expFDirty()" class="border p-0.5 rounded-xl w-full table-text">
+                    </div>
+                    <div id="expFLinesWrap" class="mb-2">
+                        <label id="expFLinesLbl" class="table-text text-gray-500">НДС по ставкам</label>
+                        <div style="display:grid; grid-template-columns:54px minmax(0,1fr) minmax(0,1fr); gap:4px; margin:3px 0 2px; font-size:11.5px; color:#9a9488;">
+                            <div data-i18n="exp_f_rate">Ставка %</div><div id="expFHdrNet">Без НДС</div><div id="expFHdrVat">НДС</div>
+                        </div>
+                        <div id="expFLines"></div>
+                        <datalist id="expRateList"></datalist>
+                        <button type="button" onclick="expLineAdd()" style="font-size:12.5px; color:#4f6349; margin:2px 2px 0;" data-i18n="exp_f_add_rate">+ Добавить ставку</button>
+                    </div>
+                    <div id="expFAmountWrap" class="mb-2">
+                        <label class="table-text text-gray-500" data-i18n="exp_f_amount">Сумма всего</label>
+                        <input id="expFAmount" type="text" inputmode="decimal" autocomplete="off" oninput="expFDirty()" class="border p-0.5 rounded-xl w-full table-text">
+                    </div>
+                    <div class="mb-2"><button type="button" id="expFRcptVatBtn" onclick="expFRcptVat()" class="hidden" style="font-size:12.5px; color:#4f6349; margin:0 2px;"></button></div>
+                    <div id="expFTotalsWrap" class="grid grid-cols-2 gap-1 mb-2">
+                        <div>
+                            <label class="table-text text-gray-500" data-i18n="exp_f_total_doc">Итого по документу</label>
+                            <input id="expFDocTotal" type="text" inputmode="decimal" autocomplete="off" oninput="expFDirty(); expUpdateTotals()" class="border p-0.5 rounded-xl w-full table-text">
+                        </div>
+                        <div>
+                            <label class="table-text text-gray-500" data-i18n="exp_f_total_lines">По строкам</label>
+                            <div id="expFSumLines" class="border p-0.5 rounded-xl w-full table-text" style="background:#f7f5ef;">—</div>
+                        </div>
+                        <div id="expFMatch" class="hidden" style="grid-column:1 / -1; font-size:13px; font-weight:600;"></div>
+                    </div>
+                    <div id="expFReverseInfo" class="hidden" style="font-size:12.5px; color:#6b675d; margin:2px 2px 8px; line-height:1.4;"></div>
+                    <label id="expFDeductWrap" class="flex items-start gap-2" style="margin:4px 2px 8px; font-size:14px;">
+                        <input id="expFDeduct" type="checkbox" onchange="expFDeductChanged(this.checked)" style="margin-top:3px;">
+                        <span><span id="expFDeductLbl">НДС к вычету</span><br><span id="expFDeductHint" style="font-size:12px; color:#9a9488;"></span></span>
+                    </label>
+                    <div class="mb-2">
+                        <label class="table-text text-gray-500" data-i18n="exp_sup_notes">Заметка</label>
+                        <textarea id="expFNote" rows="2" oninput="expFDirty()" class="border p-0.5 rounded-xl table-text w-full resize-none"></textarea>
+                    </div>
+                    <div id="expFNumberHint" style="font-size:12px; color:#9a9488; margin:2px;" data-i18n="exp_f_number_hint">Внутренний номер присвоится при сохранении</div>
+                </div>
+                <div class="flex gap-2" style="padding-bottom:24px;">
+                    <button type="button" id="expFArchiveBtn" onclick="expFormArchive()" class="pill-btn-secondary hidden" data-i18n="cust_archive_btn">В архив</button>
+                    <button type="button" id="expFRestoreBtn" onclick="expFormRestore()" class="pill-btn-secondary hidden" data-i18n="cust_restore_btn">Восстановить</button>
+                </div>
+            </div>
+        </div>
         <!-- ===== НОВЫЙ РАЗДЕЛ «Документы» — страница «К выставлению» (1.11.2026, documents2.js) ===== -->
         <div id="docs2TodoPage" class="app-page">
             <div style="padding:0 2px;">
@@ -5825,7 +5928,8 @@ function hideSplashScreen() {
 <script src="documents.js?v=21"></script>
 <script src="documents2.js?v=61"></script>
     <script src="docreport.js?v=8"></script>
-<script src="expenses.js?v=3"></script>
+<script src="expenses.js?v=4"></script>
+<script src="expenses-form.js?v=1"></script>
 <script src="bank.js?v=17"></script>
 <script src="stats.js?v=51"></script>
 <script src="history.js?v=12"></script>
@@ -6852,6 +6956,8 @@ const _backHandledDetailScreens = [
     { id: 'docs2ExpSupCardPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
     { id: 'docs2ExpCatPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
     { id: 'docs2ExpCatCardPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
+    { id: 'docs2ExpListPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
+    { id: 'docs2ExpFormPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
     { id: 'docs2TodoPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
     { id: 'docs2UnsentPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
     { id: 'docs2DnPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
