@@ -1,6 +1,7 @@
-// ==================== «РАСХОДЫ» — этапы 1–2: поставщики и категории (Программа-33, v1079–v1080) ====================
+// ==================== «РАСХОДЫ» — этапы 1–2: контрагенты (бывшие «поставщики») и категории (Программа-33, v1079–v1081) ====================
 // Плитка «Расходы» (бывшая «Входящие») в разделе «Документы». Пока только id1 и id34, только владелец пекарни.
 // Этап 1: главный экран «Расходы» → «Поставщики» (список, поиск, архив, карточка).
+// v1081: слово «Поставщики» заменено на «Контрагенты» (только подписи; таблица и колонки в базе по-прежнему suppliers/supplier_id); в карточке контрагента поле «Категория по умолчанию» (suppliers.default_category_id); в стандартном наборе 11 категорий («Ингредиенты» вместо «Продукты» и «Сырьё»).
 // Этап 2 (v1080): «Категории» (список, карточка, архив, кнопка «Создать стандартные» — 12 штук на языке пользователя).
 // Форма расхода, итоги месяца и файлы — следующими шагами (см. claude/raskhody-karkas-decisions-2026-12-20.md).
 // База: таблицы suppliers и expense_categories (SQL-файл 01, 21.12.2026). Доступ в базе — только владелец (is_org_owner), удалять нельзя, только архив (archived_at).
@@ -165,6 +166,17 @@ function _expFillCountries(selected) {
     sel.value = selected || '';
 }
 
+function _expFillCatSelect(selected) {
+    const sel = document.getElementById('expSupCategory');
+    if (!sel) return;
+    const active = _expCatSorted(false);
+    const cur = (selected != null) ? _expCats.find(c => c.id === selected) : null;
+    let html = `<option value="">${_expEsc(t('exp_sup_cat_none'))}</option>` + active.map(c => `<option value="${Number(c.id)}">${_expEsc(c.name)}</option>`).join('');
+    if (cur && cur.archived_at) html += `<option value="${Number(cur.id)}">${_expEsc(t('exp_sup_cat_arch').replace('{name}', cur.name))}</option>`;
+    sel.innerHTML = html;
+    sel.value = (selected != null && _expCats.some(c => c.id === selected)) ? String(selected) : '';
+}
+
 function openExpSupplier(id) {
     if (!expAllowed()) return;
     const s = (id == null) ? null : _expSuppliers.find(x => x.id === id);
@@ -179,6 +191,7 @@ function openExpSupplier(id) {
     _expSet('expSupPhone', s && s.phone);
     _expSet('expSupNotes', s && s.notes);
     _expFillCountries(s && s.country);
+    _expFillCatSelect(s ? s.default_category_id : null);
     const f = document.getElementById('expSupForeign');
     if (f) f.checked = !!(s && s.is_foreign);
     expSupSetType(s ? s.entity_type : 'company', true);
@@ -210,6 +223,8 @@ async function expSupSave() {
         notes: _expV('expSupNotes') || null,
         is_foreign: !!document.getElementById('expSupForeign')?.checked
     };
+    // Категорию пишем только если список категорий загружен (иначе не затираем сохранённую)
+    if (_expCatLoaded) row.default_category_id = _expV('expSupCategory') ? Number(_expV('expSupCategory')) : null;
     showLoading();
     try {
         if (_expSupId == null) {
@@ -261,10 +276,10 @@ _expSupLeave.needed = () => _expSupDirty;
 (window._appPageOnShow = window._appPageOnShow || {}).docs2ExpSupPage = () => expRenderSupList();
 
 // ==================== Этап 2 (v1080): категории расходов ====================
-// Стандартный набор: [метка, НДС по умолчанию]. Названия берутся из i18n (exp_cat_s_<метка>) на языке пользователя в момент создания и дальше живут в базе как обычный текст.
+// Стандартный набор (11): [метка, НДС по умолчанию]. Названия берутся из i18n (exp_cat_s_<метка>) на языке пользователя в момент создания и дальше живут в базе как обычный текст.
 // «Транспорт и доставка» пока без вычета: ждём ответ бухгалтера (вопрос 41, ограничения вычета на топливо и легковой транспорт).
 const _EXP_STD_CATS = [
-    ['groceries', 'deduct'], ['raw', 'deduct'], ['packaging', 'deduct'], ['rent', 'deduct'], ['utilities', 'deduct'],
+    ['ingredients', 'deduct'], ['packaging', 'deduct'], ['rent', 'deduct'], ['utilities', 'deduct'],
     ['transport', 'nodeduct'], ['equipment', 'deduct'], ['services', 'deduct'], ['advertising', 'deduct'],
     ['banking', 'novat'], ['taxes', 'novat'], ['representation', 'nodeduct']
 ];

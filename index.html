@@ -4974,7 +4974,7 @@ function hideSplashScreen() {
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
                         <span data-i18n="common_back">Назад</span>
                     </button>
-                    <h2 class="text-gray-800" style="font-size:15px; font-weight:600; margin:0 0 0 auto;" data-i18n="exp_suppliers">Поставщики</h2>
+                    <h2 class="text-gray-800" style="font-size:15px; font-weight:600; margin:0 0 0 auto;" data-i18n="exp_suppliers">Контрагенты</h2>
                 </div>
                 <div class="flex items-center gap-2 mb-2">
                     <input id="docs2ExpSupSearch" type="search" autocomplete="off" oninput="expSupSearch(this.value)" placeholder="Поиск по названию" data-i18n-placeholder="exp_sup_search" class="border rounded-xl w-full" style="font-size:13px; padding:7px 10px;">
@@ -5027,6 +5027,11 @@ function hideSplashScreen() {
                         </div>
                     </div>
                     <div class="mb-2">
+                        <label class="table-text text-gray-500" data-i18n="exp_sup_cat">Категория по умолчанию</label>
+                        <select id="expSupCategory" onchange="expSupDirty()" class="border p-0.5 rounded-xl w-full table-text"></select>
+                        <div style="font-size:12px; color:#9a9488; margin:2px 2px 0;" data-i18n="exp_sup_cat_hint">Подставится в расход этого контрагента, можно изменить</div>
+                    </div>
+                    <div class="mb-2">
                         <label class="table-text text-gray-500" data-i18n="company_address_label">Адрес</label>
                         <input id="expSupAddress" type="text" autocomplete="off" oninput="expSupDirty()" class="border p-0.5 rounded-xl w-full table-text">
                     </div>
@@ -5040,7 +5045,7 @@ function hideSplashScreen() {
                     </div>
                     <label class="flex items-start gap-2" style="margin:4px 2px 0; font-size:14px;">
                         <input id="expSupForeign" type="checkbox" onchange="expSupDirty()" style="margin-top:3px;">
-                        <span><span data-i18n="exp_sup_foreign">Иностранный поставщик</span><br><span style="font-size:12px; color:#9a9488;" data-i18n="exp_sup_foreign_hint">НДС начисляю и принимаю к вычету сам</span></span>
+                        <span><span data-i18n="exp_sup_foreign">Иностранный контрагент</span><br><span style="font-size:12px; color:#9a9488;" data-i18n="exp_sup_foreign_hint">НДС начисляю и принимаю к вычету сам</span></span>
                     </label>
                 </div>
                 <div class="flex gap-2" style="padding-bottom:24px;">
@@ -5820,7 +5825,7 @@ function hideSplashScreen() {
 <script src="documents.js?v=21"></script>
 <script src="documents2.js?v=61"></script>
     <script src="docreport.js?v=8"></script>
-<script src="expenses.js?v=2"></script>
+<script src="expenses.js?v=3"></script>
 <script src="bank.js?v=17"></script>
 <script src="stats.js?v=51"></script>
 <script src="history.js?v=12"></script>
