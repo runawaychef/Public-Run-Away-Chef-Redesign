@@ -43,6 +43,11 @@ let _expRcptLines = false;       // чек: налог указан по стр�
 let _expForceLines = false;      // расход с налогом открыт в режиме без налога: строки не схлопываем
 let _expLoadedLineIds = [];
 let _expLastNewSup = null;       // id контрагента, созданного из формы
+let _expFormFiles = [];           // сохранённые файлы документа: { id, path, name, mime, size }
+let _expFormPend = [];            // выбранные, но ещё не загруженные: { blob, name, mime, size, url }
+let _expFormFilesDel = [];        // сохранённые, помеченные на удаление (id), применится при «Сохранить»
+let _expFilesSeq = 0;
+let _expFormArchived = false;
 
 // ---------- Режим и слова ----------
 function expTaxMode() {
@@ -252,6 +257,15 @@ async function expLoadMonth() {
             if (e2) throw e2;
             (ls || []).forEach(l => { const it = items.find(x => x.id === l.expense_id); if (it) it.lines.push(l); });
         }
+        if (items.length) {
+            // число файлов для значка скрепки; сбой не мешает показать список
+            try {
+                const { data: fs, error: e3 } = await db.from('expense_files').select('expense_id').eq('org_id', currentOrgId)
+                    .in('expense_id', items.map(x => x.id));
+                if (e3) throw e3;
+                (fs || []).forEach(f => { const it = items.find(x => x.id === f.expense_id); if (it) it.fileCount = (it.fileCount || 0) + 1; });
+            } catch (e) { console.error('Расходы: не удалось получить число файлов', e); }
+        }
         if (seq !== _expLoadSeq) return false;
         _expAll = items;
         _expLoadedBounds = b;
@@ -306,6 +320,7 @@ function _expTypeLabel(type) {
 }
 
 const _EXP_ICONS = {
+    clip: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.5l-8.5 8.5a5.5 5.5 0 01-7.8-7.8l9-9a3.7 3.7 0 015.2 5.2l-9 9a1.8 1.8 0 01-2.6-2.6l8.3-8.3"/></svg>',
     cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>',
     tag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7a1 1 0 0 1 .7.3l7.6 7.6a1 1 0 0 1 0 1.4l-7.7 7.7a1 1 0 0 1-1.4 0L3.8 12.9a1 1 0 0 1-.3-.7z"/><circle cx="8.2" cy="8.2" r="1.3"/></svg>',
     cust: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.5c2 .7 3.5 2.4 3.5 5.5"/></svg>',
@@ -374,7 +389,7 @@ function expRenderList() {
         const dn = [formatDateDM(it.doc_date, false), it.supplier_doc_number].filter(x => x).join(' \u00b7 ');
         return `<div class="d2o" onclick="openExpForm(${Number(it.id)})"><div class="l">
             <div class="a">${_expEsc(cat)}</div><div class="b">${_expEsc(dn)}</div><div class="c">${_expEsc(tags.join(' \u00b7 '))}</div></div>
-            <div class="r"><b>${_expEsc(formatMoney(expItemCents(it) / 100))}</b></div></div>`;
+            <div class="r">${it.fileCount ? `<span class="expclip" title="${_expEsc(t('exp_file_title'))}">${_EXP_ICONS.clip}${it.fileCount}</span>` : ''}<b>${_expEsc(formatMoney(expItemCents(it) / 100))}</b></div></div>`;
     };
     box.innerHTML = _expGroups().map(g => {
         const open = _expOpen.has(g.key);
@@ -457,6 +472,8 @@ function openExpForm(id) {
     _expForceLines = false;
     _expRcptLines = false;
     _expLoadedLineIds = it ? (it.lines || []).map(l => l.id) : [];
+    _expFormArchived = !!(it && it.archived_at);
+    _expFilesReset();
     _expFillRateList();
     _expFillSupplierSelect(it ? it.supplier_id : null);
     _expFillCategorySelect(it ? it.category_id : null);
@@ -492,6 +509,8 @@ function openExpForm(id) {
     document.getElementById('expFArchiveBtn')?.classList.toggle('hidden', !it || !!it.archived_at);
     document.getElementById('expFRestoreBtn')?.classList.toggle('hidden', !it || !it.archived_at);
     expFormRender();
+    expFilesRender();
+    if (it) _expFilesLoad(it.id);
     openAppPage('docs2ExpFormPage');
 }
 
@@ -752,11 +771,13 @@ async function expFormSave() {
             if (dErr) throw dErr;
         }
         _expLoadedLineIds = (newLines || []).map(l => l.id);
-        _expFormDirty = false;
+        const fr = await _expFilesApply();
+        _expFormDirty = fr.failed > 0;
         showAutosaveToast();
         // месяц списка — месяц даты документа, чтобы сохранённый расход был виден
         _expMonth = res.row.doc_date.slice(0, 7);
         _expPeriod = 'month'; _expFilterCat = null; _expFilterSup = null; _expOpen.add(_expGroupKey(res.row.supplier_id)); _expLoadedBounds = null; _expTile = null; _expFillFilters();
+        if (fr.failed > 0) { expFilesRender(); showInfo(t('exp_file_upload_failed')); return; }   // расход сохранён, остаёмся в форме: файл можно отправить заново
         await closeAppPage(true);
         _expLoadedBounds = null; _expTile = null;
         await _expSync();
@@ -787,6 +808,187 @@ const _expFormLeave = async () => {
 };
 _expFormLeave.needed = () => _expFormDirty;
 (window._appPageCanLeave = window._appPageCanLeave || {}).docs2ExpFormPage = _expFormLeave;
+
+// ==================== Файлы документа (этап 5, v1087) ====================
+// Фото или PDF — необязательная опция для удобства; хранение бумажных оригиналов остаётся на пользователе.
+// До 3 файлов на расход (триггер в базе), закрытый бакет expense-docs: путь <org_id>/<expense_id>/<время-№>.<jpg|pdf>.
+// Фото сжимается в браузере до ~300 КБ (JPEG), PDF грузится как есть, не больше 2 МБ (лимит бакета).
+// Выбор не пишет в базу: файлы грузятся при «Сохранить» после самого расхода; удаление тоже применяется при «Сохранить».
+const EXP_FILE_MAX = 3;
+const EXP_FILE_PDF_LIMIT = 2 * 1024 * 1024;
+const EXP_IMG_TARGET = 300 * 1024;
+const EXP_IMG_SIDE = 1800;
+
+function _expFilesReset() {
+    _expFormPend.forEach(f => { try { URL.revokeObjectURL(f.url); } catch (e) { /* не важно */ } });
+    _expFormFiles = []; _expFormPend = []; _expFormFilesDel = [];
+    _expFilesSeq++;
+}
+function _expFilesShown() { return _expFormFiles.filter(f => !_expFormFilesDel.includes(f.id)); }
+function _expFilesCount() { return _expFilesShown().length + _expFormPend.length; }
+function _expKb(n) { return Math.max(1, Math.round((Number(n) || 0) / 1024)) + ' ' + t('exp_file_kb'); }
+function _expFileExt(mime) { return mime === 'application/pdf' ? 'pdf' : 'jpg'; }
+
+async function _expFilesLoad(expenseId) {
+    const seq = ++_expFilesSeq;
+    try {
+        const { data, error } = await db.from('expense_files').select('*').eq('expense_id', expenseId).eq('org_id', currentOrgId).order('id');
+        if (error) throw error;
+        if (seq !== _expFilesSeq) return;
+        _expFormFiles = (data || []).map(f => ({ id: f.id, path: f.storage_path, name: f.file_name || '', mime: f.mime_type || '', size: f.size_bytes || 0 }));
+        expFilesRender();
+    } catch (e) {
+        console.error('Расходы: не удалось загрузить файлы', e);
+        if (seq === _expFilesSeq) showInfo(t('exp_file_load_error'));
+    }
+}
+
+function expFilesRender() {
+    const box = document.getElementById('expFFiles');
+    const add = document.getElementById('expFFileAdd');
+    if (add) add.classList.toggle('hidden', _expFormArchived || _expFilesCount() >= EXP_FILE_MAX);
+    if (!box) return;
+    const rm = (kind, i) => _expFormArchived ? '' : `<button type="button" onclick="expFileRemove('${kind}', ${i})" aria-label="x" style="font-size:20px; line-height:1; color:#a3493d; padding:2px 8px;">&times;</button>`;
+    const row = (kind, i, f) => {
+        const pdf = f.mime === 'application/pdf';
+        const thumb = (!pdf && f.url) ? `<img src="${f.url}" alt="" style="width:38px; height:38px; object-fit:cover; border-radius:8px;">`
+            : `<span style="width:38px; height:38px; border-radius:8px; background:#eceae2; color:#6b675d; font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center;">${pdf ? 'PDF' : 'JPG'}</span>`;
+        return `<div class="expfile" style="display:flex; align-items:center; gap:8px; margin:4px 0;">${thumb}
+            <div style="min-width:0; flex:1;"><div style="font-size:13.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${_expEsc(f.name || '—')}</div>
+            <div style="font-size:12px; color:#9a9488;">${_expEsc(_expKb(f.size))}</div></div>
+            <button type="button" onclick="expFileOpen('${kind}', ${i})" style="font-size:13px; color:#4f6349; padding:2px 6px;">${_expEsc(t('exp_file_open'))}</button>${rm(kind, i)}</div>`;
+    };
+    let html = '';
+    _expFormFiles.forEach((f, i) => { if (!_expFormFilesDel.includes(f.id)) html += row('s', i, f); });
+    _expFormPend.forEach((f, i) => { html += row('p', i, f); });
+    box.innerHTML = html;
+}
+
+function expFilePick() {
+    if (_expFormArchived) return;
+    if (_expFilesCount() >= EXP_FILE_MAX) { showInfo(t('exp_file_limit')); return; }
+    document.getElementById('expFFileInput')?.click();
+}
+
+// Фото -> JPEG не крупнее EXP_IMG_SIDE по длинной стороне, качество снижается, пока не уложимся в ~300 КБ
+async function _expCompressImage(file) {
+    const url = URL.createObjectURL(file);
+    try {
+        const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('decode')); im.src = url; });
+        let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+        if (!w || !h) throw new Error('size');
+        let k = Math.min(1, EXP_IMG_SIDE / Math.max(w, h));
+        let blob = null;
+        for (let round = 0; round < 4; round++) {
+            const cv = document.createElement('canvas');
+            cv.width = Math.max(1, Math.round(w * k)); cv.height = Math.max(1, Math.round(h * k));
+            const cx = cv.getContext('2d');
+            cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, cv.width, cv.height);   // прозрачный PNG не должен стать чёрным
+            cx.drawImage(img, 0, 0, cv.width, cv.height);
+            for (const q of [0.82, 0.72, 0.62, 0.52, 0.42]) {
+                blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', q));
+                if (!blob) throw new Error('blob');
+                if (blob.size <= EXP_IMG_TARGET) return blob;
+            }
+            k *= 0.8;
+        }
+        return blob;   // самое сжатое, что получилось (для очень «шумных» снимков может чуть превысить цель)
+    } finally { URL.revokeObjectURL(url); }
+}
+
+async function expFileChosen(inp) {
+    const files = Array.from((inp && inp.files) || []);
+    if (inp) inp.value = '';
+    if (!files.length || _expFormArchived) return;
+    showLoading();
+    try {
+        for (const f of files) {
+            if (_expFilesCount() >= EXP_FILE_MAX) { showInfo(t('exp_file_limit')); break; }
+            const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
+            const isImg = /^image\//.test(f.type || '');
+            if (!isPdf && !isImg) { showInfo(t('exp_file_bad_type')); continue; }
+            let blob, mime;
+            if (isPdf) {
+                if (f.size > EXP_FILE_PDF_LIMIT) { showInfo(t('exp_file_too_big')); continue; }
+                blob = f; mime = 'application/pdf';
+            } else {
+                try { blob = await _expCompressImage(f); mime = 'image/jpeg'; }
+                catch (e) { console.error('Расходы: не удалось обработать фото', e); showInfo(t('exp_file_read_error')); continue; }
+                if (blob.size > EXP_FILE_PDF_LIMIT) { showInfo(t('exp_file_read_error')); continue; }
+            }
+            const base = String(f.name || 'file').replace(/\.[^.]+$/, '').slice(0, 80) || 'file';
+            _expFormPend.push({ blob, name: base + '.' + _expFileExt(mime), mime, size: blob.size, url: URL.createObjectURL(blob) });
+            _expFormDirty = true;
+        }
+    } finally { hideLoading(); }
+    expFilesRender();
+}
+
+async function expFileOpen(kind, i) {
+    // окно открываем сразу по нажатию (после await браузер заблокировал бы всплывающее окно)
+    const w = window.open('', '_blank');
+    try {
+        let url;
+        if (kind === 'p') url = (_expFormPend[i] || {}).url;
+        else {
+            const f = _expFormFiles[i];
+            if (!f) throw new Error('no file');
+            const { data, error } = await db.storage.from('expense-docs').createSignedUrl(f.path, 300);
+            if (error) throw error;
+            url = data.signedUrl;
+        }
+        if (!url) throw new Error('no url');
+        if (w) w.location.href = url; else window.location.href = url;
+    } catch (e) {
+        console.error('Расходы: не удалось открыть файл', e);
+        try { if (w) w.close(); } catch (e2) { /* не важно */ }
+        showInfo(t('exp_file_open_error'));
+    }
+}
+
+async function expFileRemove(kind, i) {
+    if (_expFormArchived) return;
+    const f = kind === 'p' ? _expFormPend[i] : _expFormFiles[i];
+    if (!f) return;
+    if (!(await showConfirm(t('exp_file_remove_ask').replace('{name}', f.name || '')))) return;
+    if (kind === 'p') { try { URL.revokeObjectURL(f.url); } catch (e) { /* не важно */ } _expFormPend.splice(i, 1); }
+    else _expFormFilesDel.push(f.id);
+    _expFormDirty = true;
+    expFilesRender();
+}
+
+// Применить изменения файлов к уже сохранённому расходу: удалить помеченные, загрузить новые. Возвращает { failed }.
+async function _expFilesApply() {
+    let failed = 0;
+    if (_expFormFilesDel.length) {
+        const gone = _expFormFiles.filter(f => _expFormFilesDel.includes(f.id));
+        try {
+            const { error } = await db.from('expense_files').delete().in('id', _expFormFilesDel).eq('org_id', currentOrgId);
+            if (error) throw error;
+            _expFormFiles = _expFormFiles.filter(f => !_expFormFilesDel.includes(f.id));
+            _expFormFilesDel = [];
+            try { await db.storage.from('expense-docs').remove(gone.map(f => f.path)); } catch (e) { console.error('Расходы: файл остался в хранилище', e); }
+        } catch (e) { console.error('Расходы: не удалось удалить файл', e); failed++; }
+    }
+    const rest = [];
+    for (let n = 0; n < _expFormPend.length; n++) {
+        const f = _expFormPend[n];
+        const path = `${currentOrgId}/${_expFormId}/${Date.now()}-${n}.${_expFileExt(f.mime)}`;
+        try {
+            const up = await db.storage.from('expense-docs').upload(path, f.blob, { contentType: f.mime, upsert: false });
+            if (up.error) throw up.error;
+            const { data, error } = await db.from('expense_files').insert({ org_id: currentOrgId, expense_id: _expFormId, storage_path: path, file_name: f.name, mime_type: f.mime, size_bytes: f.size }).select().single();
+            if (error) {
+                try { await db.storage.from('expense-docs').remove([path]); } catch (e2) { /* не важно */ }
+                throw error;
+            }
+            _expFormFiles.push({ id: data.id, path, name: f.name, mime: f.mime, size: f.size });
+            try { URL.revokeObjectURL(f.url); } catch (e3) { /* не важно */ }
+        } catch (e) { console.error('Расходы: не удалось загрузить файл', e); failed++; rest.push(f); }
+    }
+    _expFormPend = rest;
+    return { failed };
+}
 
 // ==================== Итоги за период и плитка «Расходы» (этап 4, v1086) ====================
 // Итоги считаются на клиенте из уже загруженных расходов периода (те же фильтры, что в списке) — новых запросов нет.

@@ -2281,6 +2281,7 @@
         .d2o .c { font-size: 11.5px; color: #9a9488; margin-top: 1px; }
         .d2o .r { text-align: right; flex-shrink: 0; }
         .d2o .r b { font-size: 14px; color: #3c3a34; }
+        .d2o .r .expclip { display:inline-flex; align-items:center; gap:2px; font-size:11.5px; font-weight:600; color:#8d887b; margin-right:8px; vertical-align:middle; }
         .d2o .r div { font-size: 11.5px; font-weight: 600; color: #6b675d; }
         .d2o .r div.red { color: #a3493d; }
         .d2o .r div.ok { color: #4f6349; }
@@ -5229,6 +5230,13 @@ function hideSplashScreen() {
                         <label class="table-text text-gray-500" data-i18n="exp_sup_notes">Заметка</label>
                         <textarea id="expFNote" rows="2" oninput="expFDirty()" class="border p-0.5 rounded-xl table-text w-full resize-none"></textarea>
                     </div>
+                    <div id="expFFilesWrap" class="mb-2">
+                        <label class="table-text text-gray-500" data-i18n="exp_file_title">Фото или скан документа</label>
+                        <div id="expFFiles"></div>
+                        <input id="expFFileInput" type="file" accept="image/*,application/pdf" multiple class="hidden" onchange="expFileChosen(this)">
+                        <button type="button" id="expFFileAdd" onclick="expFilePick()" style="font-size:12.5px; color:#4f6349; margin:2px 2px 0;" data-i18n="exp_file_add">+ Добавить фото или PDF</button>
+                        <div style="font-size:12px; color:#9a9488; margin:3px 2px 0; line-height:1.4;" data-i18n="exp_file_hint">Необязательно, для удобства. Хранение бумажных оригиналов остаётся на вас.</div>
+                    </div>
                     <div id="expFNumberHint" style="font-size:12px; color:#9a9488; margin:2px;" data-i18n="exp_f_number_hint">Внутренний номер присвоится при сохранении</div>
                 </div>
                 <div class="flex gap-2" style="padding-bottom:24px;">
@@ -5964,7 +5972,7 @@ function hideSplashScreen() {
 <script src="documents2.js?v=62"></script>
     <script src="docreport.js?v=8"></script>
 <script src="expenses.js?v=5"></script>
-<script src="expenses-form.js?v=5"></script>
+<script src="expenses-form.js?v=6"></script>
 <script src="bank.js?v=17"></script>
 <script src="stats.js?v=51"></script>
 <script src="history.js?v=12"></script>
