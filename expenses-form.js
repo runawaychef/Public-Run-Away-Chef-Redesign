@@ -124,6 +124,13 @@ function _expFetchBounds() {
     if (_expPeriod === 'range') { const r = expBoundsFor('range'); if (r.from < from) from = r.from; if (r.to > to) to = r.to; }
     return { from, to };
 }
+function _expMonthShort(ym) {
+    const loc = ({ ru: 'ru-RU', uk: 'uk-UA', lt: 'lt-LT', en: 'en-GB' })[typeof currentLang !== 'undefined' ? currentLang : 'ru'] || 'en-GB';
+    let nm;
+    try { nm = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1)).toLocaleDateString(loc, { month: 'short', timeZone: 'UTC' }).replace(/\./g, ''); }
+    catch (e) { nm = ym.slice(5, 7); }
+    return nm.charAt(0).toUpperCase() + nm.slice(1) + ' ' + ym.slice(0, 4);
+}
 function _expPeriodLabel() {
     const ym = _expMonth || _expCurMonth();
     if (_expPeriod === 'year') return ym.slice(0, 4);
@@ -210,13 +217,16 @@ function _expFillFilters() {
     const CHK = '<svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg>';
     const opt = (fn, v, label, sel) => `<div class="status-option${sel ? ' selected' : ''}" data-v="${_expEsc(v)}" onclick="${fn}(this.getAttribute('data-v'))"><span>${_expEsc(label)}</span>${CHK}</div>`;
     const c = document.getElementById('docs2ExpDdCat'), u = document.getElementById('docs2ExpDdSup');
-    const s = document.getElementById('docs2ExpDdSort'), m = document.getElementById('docs2ExpDdMenu');
+    const s = document.getElementById('docs2ExpDdSort');
+    // в конце каждого списка — переход к управлению этим справочником (контрагенты и категории)
+    const manage = (v, key) => `<div class="status-option" style="color:#4f6349; border-top:1px solid #f0ebde;" onclick="expMenuPick('${v}')"><span>${_expEsc(t(key))} &rsaquo;</span></div>`;
     if (c) c.innerHTML = opt("expFilterPickCat", '', t('exp_p_all_cats'), !_expFilterCat)
-        + _expCatSorted(false).concat(_expCatSorted(true)).map(x => opt('expFilterPickCat', String(x.id), x.name, x.id === _expFilterCat)).join('');
+        + _expCatSorted(false).concat(_expCatSorted(true)).map(x => opt('expFilterPickCat', String(x.id), x.name, x.id === _expFilterCat)).join('')
+        + manage('cats', 'exp_manage_cats');
     if (u) u.innerHTML = opt('expFilterPickSup', '', t('exp_p_all_sups'), !_expFilterSup)
-        + _expSuppliers.slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))).map(x => opt('expFilterPickSup', String(x.id), x.name, x.id === _expFilterSup)).join('');
+        + _expSuppliers.slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))).map(x => opt('expFilterPickSup', String(x.id), x.name, x.id === _expFilterSup)).join('')
+        + manage('sups', 'exp_manage_sups');
     if (s) s.innerHTML = [['sum', 'exp_sort_sum'], ['name', 'exp_sort_name'], ['date', 'exp_sort_date']].map(([v, k]) => opt('expSortPick', v, t(k), _expSort === v)).join('');
-    if (m) m.innerHTML = opt('expMenuPick', 'sups', t('exp_menu_sups'), false) + opt('expMenuPick', 'cats', t('exp_menu_cats'), false);
 }
 function expFilterPickCat(v) { return expFilterPick('cat', v); }
 function expFilterPickSup(v) { return expFilterPick('sup', v); }
@@ -300,9 +310,6 @@ const _EXP_ICONS = {
 
 function expRenderList() {
     const box = document.getElementById('docs2ExpListBody');
-    const lbl = document.getElementById('docs2ExpMonthLabel');
-    if (lbl) lbl.textContent = _expPeriodLabel();
-    document.getElementById('docs2ExpNav')?.classList.toggle('hidden', _expPeriod === 'range');
     document.getElementById('docs2ExpRange')?.classList.toggle('hidden', _expPeriod !== 'range');
     const tiles = document.getElementById('docs2ExpTiles');
     const bar = document.getElementById('docs2ExpBar');
@@ -322,13 +329,21 @@ function expRenderList() {
     }
     if (!_expListLoaded) { if (box) box.innerHTML = ''; if (tiles) tiles.innerHTML = ''; if (tot) tot.innerHTML = ''; return; }
     if (tiles) {
-        const tile = (mode, key) => {
+        const ym = _expMonth || _expCurMonth();
+        const tile = (mode) => {
             const b = expBoundsFor(mode);
-            let n = 0, s = 0;
-            _expAll.forEach(it => { if (_expPass(it) && _expIn(it, b)) { n++; s += expItemCents(it); } });
-            return `<button type="button" id="expPer${mode}" class="d2chip${_expPeriod === mode ? ' on' : ''}" onclick="expSetPeriod('${mode}')"><small>${_expEsc(t(key))}</small><b>${n}</b><span>${_expEsc(formatMoney(s / 100, 0))}</span></button>`;
+            let n = 0, sm = 0;
+            _expAll.forEach(it => { if (_expPass(it) && _expIn(it, b)) { n++; sm += expItemCents(it); } });
+            const on = _expPeriod === mode;
+            // подпись плитки — сам период; у активной по бокам стрелки (листают на месяц, квартал или год)
+            const lab = mode === 'month' ? _expMonthShort(ym) : mode === 'year' ? ym.slice(0, 4)
+                : t('exp_p_quarter_lbl').replace('{q}', String(Math.floor((+ym.slice(5, 7) - 1) / 3) + 1)).replace('{y}', ym.slice(0, 4));
+            const ar = (d, ch) => `<span class="expar" role="button" aria-label="${ch}" onclick="event.stopPropagation(); expMonthShift(${d})">${ch}</span>`;
+            const head = on ? `<small style="display:flex; align-items:center; justify-content:space-between; white-space:nowrap;">${ar(-1, '&lsaquo;')}<span style="overflow:hidden; text-overflow:ellipsis;">${_expEsc(lab)}</span>${ar(1, '&rsaquo;')}</small>`
+                : `<small style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_expEsc(lab)}</small>`;
+            return `<div id="expPer${mode}" role="button" tabindex="0" class="d2chip${on ? ' on' : ''}" onclick="expSetPeriod('${mode}')">${head}<b>${n}</b><span>${_expEsc(formatMoney(sm / 100, 0))}</span></div>`;
         };
-        tiles.innerHTML = tile('month', 'exp_p_month') + tile('quarter', 'exp_p_quarter') + tile('year', 'exp_p_year');
+        tiles.innerHTML = tile('month') + tile('quarter') + tile('year');
     }
     if (tot) {
         let ded = 0;
