@@ -4953,6 +4953,102 @@ function hideSplashScreen() {
                 <div id="docRepBody" style="padding-top:2px; padding-bottom:24px;"></div>
             </div>
         </div>
+        <!-- ===== «Расходы» (v1079, expenses.js, Программа-33): главный экран; пока только id1/id34 и владелец ===== -->
+        <div id="docs2ExpPage" class="app-page">
+            <div style="padding:0 2px;">
+                <div class="flex items-center gap-2 mb-2">
+                    <button onclick="closeAppPage()" class="pill-btn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                        <span data-i18n="common_back">Назад</span>
+                    </button>
+                    <h2 class="text-gray-800" style="font-size:15px; font-weight:600; margin:0 0 0 auto;" data-i18n="exp_title">Расходы</h2>
+                </div>
+                <div id="docs2ExpHome" style="padding-top:2px; padding-bottom:24px;"></div>
+            </div>
+        </div>
+        <!-- ===== «Расходы» — список поставщиков (v1079, expenses.js) ===== -->
+        <div id="docs2ExpSupPage" class="app-page">
+            <div style="padding:0 2px;">
+                <div class="flex items-center gap-2 mb-2">
+                    <button onclick="closeAppPage()" class="pill-btn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                        <span data-i18n="common_back">Назад</span>
+                    </button>
+                    <h2 class="text-gray-800" style="font-size:15px; font-weight:600; margin:0 0 0 auto;" data-i18n="exp_suppliers">Поставщики</h2>
+                </div>
+                <div class="flex items-center gap-2 mb-2">
+                    <input id="docs2ExpSupSearch" type="search" autocomplete="off" oninput="expSupSearch(this.value)" placeholder="Поиск по названию" data-i18n-placeholder="exp_sup_search" class="border rounded-xl w-full" style="font-size:13px; padding:7px 10px;">
+                    <button type="button" onclick="openExpSupplier(null)" class="pill-btn" style="flex:none;">+ <span data-i18n="exp_sup_new">Новый</span></button>
+                </div>
+                <div id="docs2ExpSupArchRow" class="hidden" style="margin:0 0 8px;"><button type="button" id="docs2ExpSupArchBtn" onclick="expSupToggleArchive()" class="pill-btn-secondary" style="padding:6px 12px; font-size:12px;"></button></div>
+                <div id="docs2ExpSupList" style="padding-bottom:24px;"></div>
+            </div>
+        </div>
+        <!-- ===== «Расходы» — карточка поставщика (v1079, expenses.js; явная кнопка «Сохранить») ===== -->
+        <div id="docs2ExpSupCardPage" class="app-page">
+            <div style="padding:0 2px;">
+                <div class="flex items-center gap-2 mb-2">
+                    <button onclick="closeAppPage()" class="pill-btn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                        <span data-i18n="common_back">Назад</span>
+                    </button>
+                    <button type="button" onclick="expSupSave()" class="pill-btn" style="margin-left:auto;" data-i18n="common_save">Сохранить</button>
+                </div>
+                <div class="bg-white p-2 rounded-xl shadow-md mb-3" style="padding-bottom:12px;">
+                    <div id="expSupTitle" class="cd-title" style="margin:2px 2px 10px;"></div>
+                    <div class="cd-seg">
+                        <button type="button" id="expSupTypeCompanyBtn" onclick="expSupSetType('company')" data-i18n="company_entity_company">Юр. лицо</button>
+                        <button type="button" id="expSupTypeIndividualBtn" onclick="expSupSetType('individual')" data-i18n="company_entity_individual">Физ. лицо</button>
+                    </div>
+                    <div class="mb-2">
+                        <label class="table-text text-gray-500" data-i18n="exp_sup_name">Название</label>
+                        <input id="expSupName" type="text" autocomplete="off" oninput="expSupDirty()" class="border p-0.5 rounded-xl w-full table-text">
+                    </div>
+                    <div class="grid grid-cols-2 gap-1 mb-2">
+                        <div id="expSupRegWrap">
+                            <label class="table-text text-gray-500" data-i18n="exp_sup_reg">Код компании</label>
+                            <input id="expSupReg" type="text" autocomplete="off" oninput="expSupDirty()" class="border p-0.5 rounded-xl w-full table-text">
+                        </div>
+                        <div id="expSupPersonalWrap" class="hidden">
+                            <label class="table-text text-gray-500" data-i18n="exp_sup_personal">Личный код</label>
+                            <input id="expSupPersonal" type="text" autocomplete="off" oninput="expSupDirty()" class="border p-0.5 rounded-xl w-full table-text">
+                        </div>
+                        <div>
+                            <label class="table-text text-gray-500" data-i18n="exp_sup_vat">Код НДС</label>
+                            <input id="expSupVat" type="text" autocomplete="off" oninput="expSupDirty()" class="border p-0.5 rounded-xl w-full table-text">
+                        </div>
+                        <div>
+                            <label class="table-text text-gray-500" data-i18n="exp_sup_country">Страна</label>
+                            <select id="expSupCountry" onchange="expSupDirty()" class="border p-0.5 rounded-xl w-full table-text"></select>
+                        </div>
+                        <div>
+                            <label class="table-text text-gray-500" data-i18n="customers_phone_label">Телефон</label>
+                            <input id="expSupPhone" type="tel" autocomplete="off" inputmode="tel" maxlength="40" oninput="expSupDirty()" class="border p-0.5 rounded-xl w-full table-text">
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="table-text text-gray-500" data-i18n="company_address_label">Адрес</label>
+                        <input id="expSupAddress" type="text" autocomplete="off" oninput="expSupDirty()" class="border p-0.5 rounded-xl w-full table-text">
+                    </div>
+                    <div class="mb-2">
+                        <label class="table-text text-gray-500" data-i18n="customers_email_label">Email</label>
+                        <input id="expSupEmail" type="email" autocomplete="off" oninput="expSupDirty()" class="border p-0.5 rounded-xl w-full table-text">
+                    </div>
+                    <div class="mb-2">
+                        <label class="table-text text-gray-500" data-i18n="exp_sup_notes">Заметка</label>
+                        <textarea id="expSupNotes" rows="2" oninput="expSupDirty()" class="border p-0.5 rounded-xl table-text w-full resize-none"></textarea>
+                    </div>
+                    <label class="flex items-start gap-2" style="margin:4px 2px 0; font-size:14px;">
+                        <input id="expSupForeign" type="checkbox" onchange="expSupDirty()" style="margin-top:3px;">
+                        <span><span data-i18n="exp_sup_foreign">Иностранный поставщик</span><br><span style="font-size:12px; color:#9a9488;" data-i18n="exp_sup_foreign_hint">НДС начисляю и принимаю к вычету сам</span></span>
+                    </label>
+                </div>
+                <div class="flex gap-2" style="padding-bottom:24px;">
+                    <button type="button" id="expSupArchiveBtn" onclick="expSupArchive()" class="pill-btn-secondary hidden" data-i18n="cust_archive_btn">В архив</button>
+                    <button type="button" id="expSupRestoreBtn" onclick="expSupRestore()" class="pill-btn-secondary hidden" data-i18n="cust_restore_btn">Восстановить</button>
+                </div>
+            </div>
+        </div>
         <!-- ===== НОВЫЙ РАЗДЕЛ «Документы» — страница «К выставлению» (1.11.2026, documents2.js) ===== -->
         <div id="docs2TodoPage" class="app-page">
             <div style="padding:0 2px;">
@@ -5654,7 +5750,7 @@ function hideSplashScreen() {
 <script src="dates.js?v=14"></script>
     <script src="money.js?v=22"></script>
     <script src="countries.js?v=8"></script>
-    <script src="i18n-core.js?v=296"></script>
+    <script src="i18n-core.js?v=297"></script>
     <script src="supabaseClient.js?v=7"></script>
     <script src="cache.js?v=27"></script>
     <script src="auth.js?v=37"></script>
@@ -5677,8 +5773,9 @@ function hideSplashScreen() {
 <script src="confirmation.js?v=15"></script>
 <script src="payments.js?v=60"></script>
 <script src="documents.js?v=21"></script>
-<script src="documents2.js?v=60"></script>
+<script src="documents2.js?v=61"></script>
     <script src="docreport.js?v=8"></script>
+<script src="expenses.js?v=1"></script>
 <script src="bank.js?v=17"></script>
 <script src="stats.js?v=51"></script>
 <script src="history.js?v=12"></script>
@@ -6700,6 +6797,9 @@ const _backHandledDetailScreens = [
     { id: 'docs2WaitPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
     { id: 'docs2PaidPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
     { id: 'docRepPage',         close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
+    { id: 'docs2ExpPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
+    { id: 'docs2ExpSupPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
+    { id: 'docs2ExpSupCardPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
     { id: 'docs2TodoPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
     { id: 'docs2UnsentPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
     { id: 'docs2DnPage',      close: () => { if (typeof closeAppPage === 'function') closeAppPage(); } },
