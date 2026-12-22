@@ -271,6 +271,8 @@ function _rpRowHtml(d, vatMode, withYear) {
 function renderDocReport() {
     const box = document.getElementById('docRepBody');
     if (!box) return;
+    const pvSlot = document.getElementById('rpPreview');   // v1100: «Просмотр» в шапке, язык выбирается внутри окна
+    if (pvSlot) pvSlot.innerHTML = '';
     const modes = [['month', 'rp_m_month'], ['quarter', 'rp_m_quarter'], ['year', 'rp_m_year'], ['range', 'rp_m_range']];
     const seg = `<div class="cd-seg" style="margin:4px 0 10px;">${modes.map(([k, key]) =>
         `<button type="button" class="${_RP.mode === k ? 'active' : ''}" onclick="docRepSetMode('${k}')">${_rpEsc(t(key))}</button>`).join('')}</div>`;
@@ -293,6 +295,7 @@ function renderDocReport() {
     if (!_RP.docs) { box.innerHTML = seg + nav + `<div class="d2hint" style="text-align:center; padding:18px 0;">${_rpEsc(t('rp_loading'))}</div>`; return; }
 
     const b = _rpBuild();
+    if (pvSlot && b.inc.length) pvSlot.innerHTML = pvOpenBtnHtml('docRepPdf()');
     const withYear = r.from.slice(0, 4) !== r.to.slice(0, 4);
     const chip = (label, val) => `<div class="d2chip" style="cursor:default; padding:8px 8px;"><small>${_rpEsc(label)}</small><b style="font-size:${b.vatMode ? 14 : 20}px;">${_rpEsc(val)}</b></div>`;
 
@@ -305,13 +308,6 @@ function renderDocReport() {
         html += `<div class="d2chips">${chip(t('rp_net'), _rpM(b.tot.netC))}${chip(t('rp_vat'), _rpM(b.tot.vatC))}${chip(t('rp_total'), _rpM(b.tot.grandC))}</div>`;
     } else {
         html += `<div class="d2chips">${chip(t('rp_sum'), _rpM(b.tot.grandC))}</div>`;
-    }
-    if (b.inc.length) {   // v1071/v1072: кнопка языка (как в настройках) и кнопка «PDF»; справа остаётся место для других форматов
-        html += `<div style="display:flex; align-items:center; gap:8px; margin:0 0 8px;">
-            <button type="button" class="lang-pick-btn" style="min-height:30px; padding:0 12px;" onclick="docRepOpenLangPicker()" title="${_rpEsc(t('rp_pdf_lang'))}">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></svg>
-                <span>${_rpEsc(_rpPdfLang().toUpperCase())}</span></button>
-            <button type="button" class="d2btn" onclick="docRepPdf()">${_rpEsc(t('rp_pdf_btn'))}</button></div>`;
     }
     html += `<div class="d2hint" style="display:flex; justify-content:space-between;"><span>${b.inc.length} ${_rpEsc(nWord(b.inc.length, 'rp_inv'))}${(b.vatMode && b.byRate.length === 1) ? ' \u00b7 ' + _rpEsc(t('rp_rate')) + ': ' + _rpEsc(_rpPct(b.byRate[0].rate)) : ''}</span><span>${_rpEsc(t('rp_by_date'))}</span></div>`;
 
@@ -363,27 +359,6 @@ function _rpPdfLang() {
     const f = (typeof docLangFixed === 'function') ? docLangFixed() : null;   // США, Канада — английский
     const c = f || (typeof currentLang !== 'undefined' ? currentLang : 'en');
     return AVAILABLE_LANGS.includes(c) ? c : 'en';
-}
-// Выбор языка отчёта — тот же список, что в настройках (окно langPickerModal), но выбор относится только к файлу отчёта
-function docRepOpenLangPicker() {
-    const list = document.getElementById('langPickerList'), modal = document.getElementById('langPickerModal');
-    if (!list || !modal) return;
-    const cur = _rpPdfLang();
-    list.innerHTML = AVAILABLE_LANGS.map(code => {
-        const meta = LANG_META[code], selected = code === cur;
-        const draftBadge = meta.draft ? `<span class="lang-draft-badge">${t('lang_draft_badge')}</span>` : '';
-        return `<div class="lang-list-item${selected ? ' selected' : ''}" onclick="docRepSetPdfLang('${code}')">
-            <span>${meta.native} <span class="lang-native-hint">${meta.english}</span>${draftBadge}</span>
-            ${selected ? '<svg class="lang-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>' : ''}
-        </div>`;
-    }).join('');
-    modal.style.display = 'flex';
-}
-function docRepSetPdfLang(l) {
-    const m = document.getElementById('langPickerModal'); if (m) m.style.display = 'none';
-    if (!AVAILABLE_LANGS.includes(l)) return;
-    try { localStorage.setItem(_RP_PDF_LANG_KEY, l); } catch (e) { /* не критично */ }
-    renderDocReport();
 }
 // Имя файла: «Название пекарни - Счета за ноябрь 2026.pdf» (на языке отчёта; без символов, запрещённых в именах файлов)
 function _rpFileName(lang) {
@@ -476,7 +451,7 @@ async function docRepPdf() {
             pdf.text(L('rp_pdf_page').replace('{n}', String(i)).replace('{m}', String(n)), pageW / 2, pageH - 6, { align: 'center' });
         }
         hideLoading(); loading = false;
-        await pdfSaveOrShare(pdf, _rpFileName(lang));
+        await openPdfPreview(pdf, _rpFileName(lang), { rebuild: docRepPdf });
     } catch (e) {
         console.error('Отчёт по счетам: ошибка PDF', e);
         if (loading) { hideLoading(); loading = false; }
