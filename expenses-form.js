@@ -358,7 +358,8 @@ function expRenderList() {
             ${btn('', _expShowArch, 'expListToggleArchive()', t(_expShowArch ? 'exp_sup_archive_hide' : 'exp_list_arch_show'), _EXP_ICONS.arch)}</div>
             <div class="view-toggle-pill">
             ${btn('', allOpen, 'expToggleAll()', t(allOpen ? 'docs2_collapse' : 'docs2_expand'), allOpen ? _EXP_ICONS.col : _EXP_ICONS.exp)}
-            ${btn('', _expSort !== 'sum', "toggleFilterDropdown('docs2ExpDdSort')", t('exp_sort_title'), _EXP_ICONS.sort)}</div>`;
+            ${btn('', _expSort !== 'sum', "toggleFilterDropdown('docs2ExpDdSort')", t('exp_sort_title'), _EXP_ICONS.sort)}</div>
+            ${(_expListLoaded && !_expShowArch && !_expListErr) ? `<button type="button" class="pill-btn-secondary" style="margin-left:auto; align-self:center; flex:none; white-space:nowrap; padding:5px 12px; font-size:12.5px;" onclick="openExpTotals()">${_expEsc(t('exp_t_btn'))} &rsaquo;</button>` : ''}`;
     }
     document.getElementById('expFab')?.classList.toggle('hidden', _expShowArch || _expListErr);
     if (!_expListLoaded) { if (box) box.innerHTML = ''; if (tiles) tiles.innerHTML = ''; if (tot) tot.innerHTML = ''; return; }
@@ -386,8 +387,8 @@ function expRenderList() {
     if (tot) {
         let ded = 0;
         _expItems.forEach(it => { if (it.vat_deduct) (it.lines || []).forEach(l => { ded += _expC(l.vat_amount); }); });
-        const dedTxt = (expTaxMode() === 'recover' && _expItems.length) ? `<span style="font-size:12.5px; color:#6b675d;">${_expEsc(_expTx('exp_tag_deduct'))}: <b>${_expEsc(formatMoney(ded / 100))}</b></span>` : '<span></span>';
-        tot.innerHTML = (_expShowArch || _expListErr) ? '' : `<div style="display:flex; justify-content:space-between; align-items:center; margin:-4px 2px 8px;"><button type="button" class="pill-btn-secondary" style="padding:5px 12px; font-size:12.5px;" onclick="openExpTotals()">${_expEsc(t('exp_t_btn'))} &rsaquo;</button>${dedTxt}</div>`;
+        const dedTxt = (expTaxMode() === 'recover' && _expItems.length) ? `<span style="font-size:12.5px; color:#6b675d;">${_expEsc(_expTx('exp_tag_deduct'))}: <b>${_expEsc(formatMoney(ded / 100))}</b></span>` : '';
+        tot.innerHTML = (_expShowArch || _expListErr || !dedTxt) ? '' : `<div style="display:flex; justify-content:flex-end; margin:-4px 2px 8px;">${dedTxt}</div>`;
     }
     if (!box) return;
     if (_expListErr) { box.innerHTML = `<p style="font-size:13px; color:#a3493d; margin:24px 0; text-align:center;">${_expEsc(t('exp_list_load_error'))}</p>`; return; }
