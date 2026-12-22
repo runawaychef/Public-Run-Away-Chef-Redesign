@@ -3,7 +3,7 @@
 // Таблица по датам: дата + наш номер EXP · контрагент + номер документа и тип · без налога · налог · всего · к вычету; итоговая строка.
 // Под таблицей справочно: по категориям и блок налога (только у пекарен с возвратом налога). Категории — не колонка таблицы.
 // Язык PDF — общий с отчётом по счетам (ключ rp_pdf_lang, выбор — кнопка рядом). Книжная страница A4 (Letter для США и Канады), шапка таблицы на каждой странице.
-// Зависит от: expenses-form.js (_expItems, expTotalsCalc, expTaxMode, _expPeriod…), docreport.js (_rpPdfLang), helpers.js (createPdfDoc, pdfSaveOrShare), send-document.js (tLang).
+// Зависит от: expenses-form.js (_expItems, expTotalsCalc, expTaxMode, _expPeriod…), docreport.js (_rpPdfLang), helpers.js (createPdfDoc), pdf-preview.js (openPdfPreview), send-document.js (tLang).
 
 function _erN(c) { return ((c || 0) / 100).toFixed(2); }
 function _erLang() { try { return (typeof _rpPdfLang === 'function') ? _rpPdfLang() : 'en'; } catch (e) { return 'en'; } }
@@ -181,7 +181,7 @@ async function expRepPdf() {
             pdf.text(L('rp_pdf_page').replace('{n}', String(i)).replace('{m}', String(n)), pageW / 2, pageH - 6, { align: 'center' });
         }
         hideLoading(); loading = false;
-        await pdfSaveOrShare(pdf, _erFileName(lang));
+        await openPdfPreview(pdf, _erFileName(lang));   // v1094: сначала просмотр
     } catch (e) {
         console.error('Расходы: ошибка PDF', e);
         if (loading) { hideLoading(); loading = false; }

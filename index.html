@@ -2261,6 +2261,32 @@
         .d2chip b { font-size: 20px; font-weight: 800; color: #3c3a34; }
         .d2chip.red b { color: #a3493d; }
         .d2chip .expar { display: inline-block; width: 22px; margin: -3px -4px; padding: 3px 0; text-align: center; font-size: 19px; line-height: 1; color: #4f6349; }
+        /* v1094: общий экран «Просмотр и печать PDF» (pdf-preview.js) */
+        #pdfPreview { position: fixed; inset: 0; z-index: 200; background: #dcd8cf; display: flex; flex-direction: column; }
+        body.pv-open { overflow: hidden; }
+        .d2btn.pv-openbtn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; background: #eef2ea; border: 1.5px solid #7c9473; }
+        .pv-openbtn svg { width: 15px; height: 15px; }
+        .pv-top { display: flex; align-items: center; gap: 10px; padding: calc(12px + env(safe-area-inset-top)) 12px 10px; background: #f4f1ea; }
+        .pv-top b { font-size: 16px; color: #322f28; }
+        .pv-area { flex: 1; overflow: auto; padding: 12px; }
+        .pv-page { display: block; width: 100%; height: auto; margin: 0 auto; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.18); }
+        .pv-page.zoom { width: 230%; max-width: none; }
+        .pv-num { text-align: center; font-size: 12px; color: #6d685f; margin: 8px 0 14px; }
+        .pv-bar { background: #fff; border-top: 1px solid #e3dfd6; padding: 12px 12px calc(14px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 9px; }
+        .pv-main, .pv-sec { display: flex; align-items: center; justify-content: center; gap: 9px; font-weight: 700; }
+        .pv-main { background: #7c9473; color: #fff; border: 0; border-radius: 14px; height: 50px; font-size: 16px; }
+        .pv-two { display: flex; gap: 9px; }
+        .pv-sec { flex: 1; height: 44px; border-radius: 12px; border: 1.5px solid #7c9473; background: #fff; color: #4f6349; font-size: 14px; }
+        .pv-main svg, .pv-sec svg { width: 18px; height: 18px; }
+        @media print {
+            body.pv-open { overflow: visible; padding: 0 !important; margin: 0 !important; background: #fff !important; min-height: 0 !important; max-width: none; }
+            body.pv-open > *:not(#pdfPreview) { display: none !important; }
+            body.pv-open #pdfPreview { position: static; display: block; background: #fff; }
+            body.pv-open .pv-top, body.pv-open .pv-bar, body.pv-open .pv-num { display: none !important; }
+            body.pv-open .pv-area { overflow: visible; padding: 0; }
+            body.pv-open .pv-page, body.pv-open .pv-page.zoom { width: 100%; box-shadow: none; break-inside: avoid; break-after: page; }
+            body.pv-open .pv-page:last-of-type { break-after: auto; }
+        }
         .expt-per { font-size: 14px; font-weight: 600; color: #322f28; margin: 2px 4px 8px; }
         .expt-per small { font-weight: 400; color: #8d887b; }
         .expt-card { background: #fff; border-radius: 16px; box-shadow: 0 4px 10px rgba(70,58,30,0.10); padding: 10px 14px; margin-bottom: 10px; }
@@ -5991,7 +6017,7 @@ function hideSplashScreen() {
 <script src="dates.js?v=14"></script>
     <script src="money.js?v=22"></script>
     <script src="countries.js?v=8"></script>
-    <script src="i18n-core.js?v=298"></script>
+    <script src="i18n-core.js?v=299"></script>
     <script src="supabaseClient.js?v=7"></script>
     <script src="cache.js?v=27"></script>
     <script src="auth.js?v=37"></script>
@@ -6017,8 +6043,9 @@ function hideSplashScreen() {
 <script src="documents2.js?v=62"></script>
     <script src="docreport.js?v=8"></script>
 <script src="expenses.js?v=5"></script>
-<script src="expenses-form.js?v=12"></script>
-<script src="expenses-report.js?v=1"></script>
+<script src="expenses-form.js?v=13"></script>
+<script src="pdf-preview.js?v=1"></script>
+    <script src="expenses-report.js?v=2"></script>
 <script src="bank.js?v=17"></script>
 <script src="stats.js?v=51"></script>
 <script src="history.js?v=12"></script>
@@ -7088,6 +7115,7 @@ function _isReallyVisible(el) {
 function _hasOpenOverlay() {
     if (typeof tourAskOpen === 'function' && tourAskOpen()) return true; // окно-вопрос тура (demoData.js)
     if (document.querySelector('.calendar-popup.open')) return true;
+    if (typeof pvIsOpen === 'function' && pvIsOpen()) return true; // v1094: просмотр PDF
     if (_getOpenModalEl()) return true;
     if (_backHandledDetailScreens.some(s => {
         const el = document.getElementById(s.id);
@@ -7105,6 +7133,8 @@ function _closeTopOverlay() {
         if (typeof closeAllCalendarPopups === 'function') closeAllCalendarPopups();
         return;
     }
+    // v1094: просмотр PDF лежит поверх всего, кроме окна сообщения — «назад» закрывает сначала окно, потом просмотр
+    if (typeof pvIsOpen === 'function' && pvIsOpen() && document.getElementById('confirmModal')?.style.display !== 'flex') { pvClose(); return; }
     if (_getOpenModalEl()) { closeModal(); return; }
     const openDetail = _backHandledDetailScreens.find(s => {
         const el = document.getElementById(s.id);
