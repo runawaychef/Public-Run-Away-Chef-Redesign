@@ -2279,12 +2279,15 @@
         .pv-sec { flex: 1; height: 44px; border-radius: 12px; border: 1.5px solid #7c9473; background: #fff; color: #4f6349; font-size: 14px; }
         .pv-main svg, .pv-sec svg { width: 18px; height: 18px; }
         @media print {
+            html:has(body.pv-open) { background: #fff !important; }
+            body.pv-open::before, body.pv-open::after { display: none !important; }
             body.pv-open { overflow: visible; padding: 0 !important; margin: 0 !important; background: #fff !important; min-height: 0 !important; max-width: none; }
             body.pv-open > *:not(#pdfPreview) { display: none !important; }
             body.pv-open #pdfPreview { position: static; display: block; background: #fff; }
             body.pv-open .pv-top, body.pv-open .pv-bar, body.pv-open .pv-num { display: none !important; }
             body.pv-open .pv-area { overflow: visible; padding: 0; }
             body.pv-open .pv-page, body.pv-open .pv-page.zoom { width: 100%; box-shadow: none; break-inside: avoid; break-after: page; }
+            body.pv-open .pv-img, body.pv-open .pv-img.zoom { height: 100vh; object-fit: contain; }
             body.pv-open .pv-page:last-of-type { break-after: auto; }
         }
         .expt-per { font-size: 14px; font-weight: 600; color: #322f28; margin: 2px 4px 8px; }
@@ -5231,7 +5234,8 @@ function hideSplashScreen() {
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
                         <span data-i18n="common_back">Назад</span>
                     </button>
-                    <button type="button" onclick="expFormSave()" class="pill-btn" style="margin-left:auto;" data-i18n="common_save">Сохранить</button>
+                    <span id="expFPreview" style="margin-left:auto; display:flex;"></span>
+                    <button type="button" onclick="expFormSave()" class="pill-btn" data-i18n="common_save">Сохранить</button>
                 </div>
                 <div class="bg-white p-2 rounded-xl shadow-md mb-3" style="padding-bottom:12px;">
                     <div id="expFTitle" class="cd-title" style="margin:2px 2px 10px;"></div>
@@ -6043,8 +6047,8 @@ function hideSplashScreen() {
 <script src="documents2.js?v=62"></script>
     <script src="docreport.js?v=8"></script>
 <script src="expenses.js?v=5"></script>
-<script src="expenses-form.js?v=13"></script>
-<script src="pdf-preview.js?v=1"></script>
+<script src="expenses-form.js?v=14"></script>
+<script src="pdf-preview.js?v=2"></script>
     <script src="expenses-report.js?v=2"></script>
 <script src="bank.js?v=17"></script>
 <script src="stats.js?v=51"></script>

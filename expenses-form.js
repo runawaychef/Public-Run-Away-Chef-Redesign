@@ -383,14 +383,11 @@ function expRenderList() {
     if (tot) {
         let ded = 0;
         _expItems.forEach(it => { if (it.vat_deduct) (it.lines || []).forEach(l => { ded += _expC(l.vat_amount); }); });
-        const dedTxt = (expTaxMode() === 'recover' && _expItems.length) ? `<span style="font-size:12.5px; color:#6b675d;">${_expEsc(_expTx('exp_tag_deduct'))}: <b>${_expEsc(formatMoney(ded / 100))}</b></span>` : '<span></span>';
-        tot.innerHTML = (_expShowArch || _expListErr) ? '' : `<div style="display:flex; justify-content:space-between; align-items:center; margin:-4px 2px 8px;"><button type="button" class="pill-btn-secondary" style="padding:5px 12px; font-size:12.5px;" onclick="openExpTotals()">${_expEsc(t('exp_t_btn'))} &rsaquo;</button>${dedTxt}</div>`;
-        if (tot.innerHTML && _expItems.length) {
-            const lg = (typeof _rpPdfLang === 'function') ? _rpPdfLang().toUpperCase() : '';
-            tot.innerHTML += `<div style="display:flex; align-items:center; gap:8px; margin:0 0 10px;">
-                ${pvOpenBtnHtml('expRepPdf()', 'flex:1;')}
-                ${lg ? `<button type="button" class="lang-pick-btn" style="min-height:30px; padding:0 12px;" onclick="expRepOpenLangPicker()" title="${_expEsc(t('rp_pdf_lang'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></svg><span>${_expEsc(lg)}</span></button>` : ''}</div>`;
-        }
+        const dedTxt = (expTaxMode() === 'recover' && _expItems.length) ? `<div style="text-align:right; font-size:12.5px; color:#6b675d; margin:0 2px 10px;">${_expEsc(_expTx('exp_tag_deduct'))}: <b>${_expEsc(formatMoney(ded / 100))}</b></div>` : '';
+        // v1095: «Итоги», «Просмотр» и язык отчёта — одной строкой
+        const lg = (typeof _rpPdfLang === 'function') ? _rpPdfLang().toUpperCase() : '';
+        const rep = !_expItems.length ? '' : pvOpenBtnHtml('expRepPdf()') + (lg ? `<button type="button" class="lang-pick-btn" style="min-height:30px; padding:0 12px;" onclick="expRepOpenLangPicker()" title="${_expEsc(t('rp_pdf_lang'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></svg><span>${_expEsc(lg)}</span></button>` : '');
+        tot.innerHTML = (_expShowArch || _expListErr) ? '' : `<div style="display:flex; align-items:center; gap:8px; margin:-4px 2px 8px;"><button type="button" class="pill-btn-secondary" style="padding:5px 12px; font-size:12.5px;" onclick="openExpTotals()">${_expEsc(t('exp_t_btn'))} &rsaquo;</button>${rep}</div>${dedTxt}`;
     }
     if (!box) return;
     if (_expListErr) { box.innerHTML = `<p style="font-size:13px; color:#a3493d; margin:24px 0; text-align:center;">${_expEsc(t('exp_list_load_error'))}</p>`; return; }
@@ -938,17 +935,19 @@ function expFilesRender() {
     const box = document.getElementById('expFFiles');
     const add = document.getElementById('expFFileAdd');
     if (add) add.classList.toggle('hidden', _expFormArchived || _expFilesCount() >= EXP_FILE_MAX);
+    // v1095: «Просмотр» вверху расхода — только когда есть что смотреть
+    const slot = document.getElementById('expFPreview');
+    if (slot) slot.innerHTML = _expFilesCount() ? pvOpenBtnHtml('expFilesPreview()') : '';
     if (!box) return;
     const rm = (kind, i) => _expFormArchived ? '' : `<button type="button" onclick="expFileRemove('${kind}', ${i})" aria-label="x" style="font-size:20px; line-height:1; color:#a3493d; padding:2px 8px;">&times;</button>`;
-    const act = (kind, i, fn, key) => `<button type="button" onclick="${fn}('${kind}', ${i})" style="font-size:13px; color:#4f6349; padding:2px 0;">${_expEsc(t(key))}</button>`;
     const row = (kind, i, f) => {
         const pdf = f.mime === 'application/pdf';
         const thumb = (!pdf && f.url) ? `<img src="${f.url}" alt="" style="width:38px; height:38px; object-fit:cover; border-radius:8px;">`
             : `<span style="width:38px; height:38px; border-radius:8px; background:#eceae2; color:#6b675d; font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center;">${pdf ? 'PDF' : 'JPG'}</span>`;
-        return `<div class="expfile" style="display:flex; align-items:center; gap:8px; margin:4px 0;">${thumb}
+        return `<div class="expfile" style="display:flex; align-items:center; gap:8px; margin:4px 0;">
+            <div role="button" tabindex="0" onclick="expFilesPreview()" style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">${thumb}
             <div style="min-width:0; flex:1;"><div style="font-size:13.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${_expEsc(f.name || '—')}</div>
-            <div style="font-size:12px; color:#9a9488;">${_expEsc(_expKb(f.size))}</div>
-            <div style="display:flex; flex-wrap:wrap; gap:2px 14px; margin-top:2px;">${act(kind, i, 'expFileOpen', 'exp_file_open')}${act(kind, i, 'expFileDownload', 'exp_file_download')}${act(kind, i, 'expFileShare', 'exp_file_share')}</div></div>${rm(kind, i)}</div>`;
+            <div style="font-size:12px; color:#9a9488;">${_expEsc(_expKb(f.size))}</div></div></div>${rm(kind, i)}</div>`;
     };
     let html = '';
     _expFormFiles.forEach((f, i) => { if (!_expFormFilesDel.includes(f.id)) html += row('s', i, f); });
@@ -1046,28 +1045,6 @@ async function expFileChosen(inp) {
     expFilesRender();
 }
 
-async function expFileOpen(kind, i) {
-    // окно открываем сразу по нажатию (после await браузер заблокировал бы всплывающее окно)
-    const w = window.open('', '_blank');
-    try {
-        let url;
-        if (kind === 'p') url = (_expFormPend[i] || {}).url;
-        else {
-            const f = _expFormFiles[i];
-            if (!f) throw new Error('no file');
-            const { data, error } = await db.storage.from('expense-docs').createSignedUrl(f.path, 300);
-            if (error) throw error;
-            url = data.signedUrl;
-        }
-        if (!url) throw new Error('no url');
-        if (w) w.location.href = url; else window.location.href = url;
-    } catch (e) {
-        console.error('Расходы: не удалось открыть файл', e);
-        try { if (w) w.close(); } catch (e2) { /* не важно */ }
-        showInfo(t('exp_file_open_error'));
-    }
-}
-
 // Сам файл (не ссылка): несохранённый берём из памяти, сохранённый скачиваем из закрытого бакета правами владельца
 async function _expFileData(kind, i) {
     const f = kind === 'p' ? _expFormPend[i] : _expFormFiles[i];
@@ -1080,36 +1057,20 @@ async function _expFileData(kind, i) {
     }
     return { blob, name: f.name || ('file.' + _expFileExt(f.mime)), mime: f.mime || blob.type || 'application/octet-stream' };
 }
-function _expSaveBlob(blob, name) {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = name;
-    a.click();
-    setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { /* не важно */ } }, 30000);
-}
-async function expFileDownload(kind, i) {
+// Все файлы расхода на общий экран «Просмотр»
+async function expFilesPreview() {
+    const form = _expFilesSeq;
+    const list = [];
+    _expFormFiles.forEach((f, i) => { if (!_expFormFilesDel.includes(f.id)) list.push(['s', i]); });
+    _expFormPend.forEach((f, i) => list.push(['p', i]));
+    if (!list.length) return;
     showLoading();
-    try { const d = await _expFileData(kind, i); _expSaveBlob(d.blob, d.name); }
-    catch (e) { console.error('Расходы: не удалось скачать файл', e); showInfo(t('exp_file_dl_error')); }
-    finally { hideLoading(); }
-}
-// «Поделиться»: системное меню телефона с самим файлом; если оно недоступно — файл скачивается
-async function expFileShare(kind, i) {
-    showLoading();
-    let d;
-    try { d = await _expFileData(kind, i); }
-    catch (e) { hideLoading(); console.error('Расходы: не удалось получить файл', e); showInfo(t('exp_file_share_error')); return; }
+    let files;
+    try { files = await Promise.all(list.map(([kind, i]) => _expFileData(kind, i))); }
+    catch (e) { hideLoading(); console.error('Расходы: не удалось получить файл', e); showInfo(t('exp_file_open_error')); return; }
     hideLoading();
-    try {
-        const file = new File([d.blob], d.name, { type: d.mime });
-        if (typeof navigator !== 'undefined' && navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({ files: [file], title: d.name });
-        } else _expSaveBlob(d.blob, d.name);
-    } catch (e) {
-        if (e && e.name === 'AbortError') return;    // человек закрыл меню — не ошибка
-        console.error('Расходы: не удалось поделиться файлом', e);
-        showInfo(t('exp_file_share_error'));
-    }
+    if (form !== _expFilesSeq) return;   // пока грузилось, открыли другой расход
+    if (!(await openFilesPreview(files))) showInfo(t('exp_file_open_error'));
 }
 
 async function expFileRemove(kind, i) {

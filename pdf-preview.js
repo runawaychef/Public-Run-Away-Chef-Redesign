@@ -1,40 +1,60 @@
-// ==================== ПРОСМОТР И ПЕЧАТЬ PDF (Программа-34, v1094) ====================
-// ОДИН экран на всю программу: страницы готового PDF + «Печать», «Отправить», «Сохранить».
-// Использование: await openPdfPreview(pdf, filename)  — pdf это документ jsPDF.
-// Страницы рисует PDF.js (подгружается при первом открытии), на печать уходят те же картинки.
-// Если PDF.js не загрузился, файл отдаётся по-старому (pdfSaveOrShare).
-// Зависит от: helpers.js (pdfSaveOrShare, showLoading, hideLoading, showInfo).
+// ==================== ПРОСМОТР И ПЕЧАТЬ (Программа-34, v1094–v1095) ====================
+// ОДИН экран на всю программу: страницы документа + «Печать», «Отправить», «Сохранить».
+//   openPdfPreview(pdf, filename)          — pdf это документ jsPDF (отчёты и наши документы)
+//   openFilesPreview([{blob,name,mime}])   — готовые файлы: фото и PDF (приложения к расходу)
+// Страницы PDF рисует PDF.js (подгружается при первом открытии), на печать уходят те же картинки.
+// Зависит от: helpers.js (pdfSaveOrShare, showLoading, hideLoading, showInfo, paperForCountry).
 
-const PV_PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/legacy/build/';
+const PV_PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/';
 let _pvLib = null;
-let _pv = null; // { pdf, filename }
+let _pv = null; // { items: [{blob,name,mime}], urls: [] }
 
 async function _pvLoadLib() {
     if (_pvLib) return _pvLib;
-    const lib = await import(PV_PDFJS + 'pdf.min.mjs');
-    lib.GlobalWorkerOptions.workerSrc = PV_PDFJS + 'pdf.worker.min.mjs';
+    const lib = await import(PV_PDFJS + 'legacy/build/pdf.min.mjs');
+    lib.GlobalWorkerOptions.workerSrc = PV_PDFJS + 'legacy/build/pdf.worker.min.mjs';
     _pvLib = lib;
     return lib;
 }
 
 // Все страницы PDF в картинки (~190 точек на дюйм — для принтера хватает)
-async function _pvRender(pdf) {
+async function _pvRenderPdf(blob) {
     const lib = await _pvLoadLib();
-    const task = lib.getDocument({ data: new Uint8Array(pdf.output('arraybuffer')) });
-    const doc = await task.promise;
+    // cMaps, шрифты и wasm нужны чужим PDF (сканы, счета поставщиков)
+    const task = lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()),
+        cMapUrl: PV_PDFJS + 'cmaps/', cMapPacked: true, standardFontDataUrl: PV_PDFJS + 'standard_fonts/', wasmUrl: PV_PDFJS + 'wasm/' });
     const pages = [];
     try {
+        const doc = await task.promise;
         for (let i = 1; i <= doc.numPages; i++) {
             const page = await doc.getPage(i);
-            const vp = page.getViewport({ scale: 2.6 });
+            const size = page.getViewport({ scale: 1 });
+            // не крупнее ~2200 точек по длинной стороне: сканы бывают огромными, память телефона не резиновая
+            const vp = page.getViewport({ scale: Math.min(2.6, 2200 / Math.max(size.width, size.height)) });
             const canvas = document.createElement('canvas');
             canvas.width = Math.round(vp.width); canvas.height = Math.round(vp.height);
             await page.render({ canvas, viewport: vp, intent: 'print' }).promise;
-            const size = page.getViewport({ scale: 1 });
             pages.push({ src: canvas.toDataURL('image/png'), w: size.width, h: size.height });
             canvas.width = canvas.height = 0; // освобождаем память телефона
         }
     } finally { task.destroy(); }
+    return pages;
+}
+
+// Фото печатается на листе бумаги пекарни целиком, без обрезки
+function _pvPaper() {
+    let p = 'a4';
+    try { if (typeof paperForCountry === 'function') p = paperForCountry(orgCountryCode()); } catch (e) { p = 'a4'; }
+    return String(p).toLowerCase() === 'letter' ? { w: 612, h: 792 } : { w: 595, h: 842 };
+}
+
+async function _pvPages(items, urls) {
+    const pages = [];
+    for (const it of items) {
+        if (it.mime === 'application/pdf') { pages.push(...await _pvRenderPdf(it.blob)); continue; }
+        const src = URL.createObjectURL(it.blob); urls.push(src);
+        pages.push({ src, ..._pvPaper(), img: true });
+    }
     return pages;
 }
 
@@ -54,7 +74,7 @@ function _pvBuild(pages) {
             <b>${t('pv_title')}</b>
         </div>
         <div class="pv-area">${pages.map((p, i) => `
-            <img class="pv-page" src="${p.src}" alt="" onclick="this.classList.toggle('zoom')">
+            <img class="pv-page${p.img ? ' pv-img' : ''}" src="${p.src}" alt="" onclick="this.classList.toggle('zoom')">
             <div class="pv-num">${t('pv_page').replace('{n}', String(i + 1)).replace('{m}', String(total))}</div>`).join('')}
         </div>
         <div class="pv-bar">
@@ -67,16 +87,25 @@ function _pvBuild(pages) {
     document.body.classList.add('pv-open');
 }
 
-async function openPdfPreview(pdf, filename) {
+async function _pvOpen(items) {
     showLoading(t('customers_pdf_generating'));
+    const urls = [];
     let pages = null;
-    try { pages = await _pvRender(pdf); }
-    catch (e) { console.error('Просмотр PDF:', e); }
+    try { pages = await _pvPages(items, urls); }
+    catch (e) { console.error('Просмотр:', e); }
     hideLoading();
-    if (!pages || !pages.length) { await pdfSaveOrShare(pdf, filename); return; }
-    _pv = { pdf, filename };
+    if (!pages || !pages.length) { urls.forEach(u => URL.revokeObjectURL(u)); return false; }
+    if (_pv) pvClose();
+    _pv = { items, urls };
     _pvBuild(pages);
+    return true;
 }
+// Если PDF.js не загрузился, отчёт отдаётся по-старому (pdfSaveOrShare)
+async function openPdfPreview(pdf, filename) {
+    const ok = await _pvOpen([{ blob: pdf.output('blob'), name: filename, mime: 'application/pdf' }]);
+    if (!ok) await pdfSaveOrShare(pdf, filename);
+}
+function openFilesPreview(files) { return _pvOpen(files); }
 
 // Кнопка, открывающая этот экран: одинаковая во всех разделах
 function pvOpenBtnHtml(onclick, style) {
@@ -85,6 +114,7 @@ function pvOpenBtnHtml(onclick, style) {
 
 function pvIsOpen() { return !!_pv; }
 function pvClose() {
+    if (_pv) _pv.urls.forEach(u => URL.revokeObjectURL(u));
     _pv = null;
     document.body.classList.remove('pv-open');
     const el = document.getElementById('pdfPreview'); if (el) el.remove();
@@ -92,20 +122,24 @@ function pvClose() {
 }
 function pvPrint() { if (_pv) window.print(); }
 
-// «Отправить» — меню телефона. Закрыли меню — ничего не происходит. Меню нет (компьютер) — файл сохраняется.
+// «Отправить» — меню телефона. Закрыли меню — ничего не происходит. Меню нет (компьютер) — файлы сохраняются.
 async function pvShare() {
     if (!_pv) return;
-    const { pdf, filename } = _pv;
-    const file = new File([pdf.output('blob')], filename, { type: 'application/pdf' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: filename }); return; }
+    const files = _pv.items.map(it => new File([it.blob], it.name, { type: it.mime }));
+    if (navigator.canShare && navigator.canShare({ files })) {
+        try { await navigator.share({ files, title: files[0].name }); return; }
         catch (e) { if (e && e.name === 'AbortError') return; }
     }
     await pvDownload();
 }
 async function pvDownload() {
     if (!_pv) return;
-    const { pdf, filename } = _pv;
-    pdf.save(filename);
-    await showInfo(`${t('common_done')}: ${t('backup_file_saved_prefix')} «${filename}» ${t('backup_file_saved_suffix')}.`);
+    const items = _pv.items;
+    items.forEach(it => {
+        const url = URL.createObjectURL(it.blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = it.name; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+    });
+    await showInfo(`${t('common_done')}: ${t('backup_file_saved_prefix')} «${items.map(i => i.name).join('», «')}» ${t('backup_file_saved_suffix')}.`);
 }
