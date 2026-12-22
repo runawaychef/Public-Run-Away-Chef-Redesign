@@ -189,42 +189,114 @@ async function expSheetPdf(row, lines, number, lang) {
     const recover = expTaxMode() === 'recover';
     const taxW = _erTaxWord(lang);
     const L = k => tLang(k, lang).split('{tax}').join(taxW).split('\n').join(' ');
-    const cur = (typeof CURRENCY_SYMBOLS !== 'undefined' && CURRENCY_SYMBOLS[currentOrgCurrency]) || currentOrgCurrency || '';
-    const money = c => _erN(c) + ' ' + cur;
+    const money = c => moneyWithSym(_erN(c), currentOrgCurrency || 'EUR');
     const receipt = row.doc_type === 'receipt';
     const rc = !!row.reverse_charge;
     let net = 0, vat = 0;
     lines.forEach(l => { net += _expC(l.net_amount); vat += _expC(l.vat_amount); });
+    const total = rc ? net : net + vat;
+    const taxed = recover && (!!vat || lines.some(l => l.rate != null));
 
-    const body = [];
-    const add = (k, v) => { if (v !== '' && v != null) body.push([k, String(v)]); };
-    add(L('exp_sheet_type'), _erType({ ...row, lines }, L, recover) + (rc ? ' \u00b7 ' + L('exp_tag_reverse') : ''));
-    add(L('exp_f_supplier'), row.supplier_id == null ? '' : _expSupName(row.supplier_id));
-    add(L(receipt ? 'exp_f_docnum_receipt' : 'exp_f_docnum'), row.supplier_doc_number);
-    add(L(receipt ? 'exp_f_docdate_receipt' : 'exp_f_docdate'), formatDateDMY(row.doc_date));
-    add(L('exp_f_purchdate'), row.purchase_date ? formatDateDMY(row.purchase_date) : '');
-    add(L('exp_f_category'), _erCatName(row.category_id, lang));
-    if (recover && (vat || lines.some(l => l.rate != null))) {
-        lines.forEach(l => {
-            const rate = l.rate == null ? '' : ' ' + Number(l.rate) + ' %';
-            add(L('exp_f_net') + (lines.length > 1 ? ',' + rate : ''), money(_expC(l.net_amount)));
-            add(L('exp_rep_c_vat') + rate, money(_expC(l.vat_amount)));
-        });
-        if (row.vat_deduct) add(L('exp_tag_deduct'), money(vat));
-    }
-    add(L('exp_rep_c_total'), money(rc ? net : net + vat));
-    add(L('exp_sheet_note'), row.note);
+    // Реквизиты пекарни — как в наших счетах; не загрузились — остаётся название
+    let org = null;
+    try {
+        const { data, error } = await db.from('organizations').select('*').eq('id', currentOrgId).single();
+        if (error) throw error;
+        org = data;
+    } catch (e) { console.error('Расходы: реквизиты пекарни не загрузились', e); }
+    org = org || { name: typeof currentOrgName !== 'undefined' ? currentOrgName : '' };
+    const personalLabel = tDoc(((countryCard(org.country) || {}).doc || {}).personalCodeKey || 'inv_personal_code', lang);
+    const partyLines = p => [
+        p.entity_type === 'individual'
+            ? (p.personal_code ? `${personalLabel}: ${p.personal_code}` : '')
+            : (p.reg_number ? `${tDoc('inv_reg_number', lang)}: ${p.reg_number}` : ''),
+        p.vat_code ? `${vatCodeLabelDoc(org, lang)}: ${p.vat_code}` : '',
+        p.address || '',
+    ].filter(Boolean);
+    const sup = row.supplier_id == null ? null : _expSuppliers.find(x => x.id === row.supplier_id);
 
     const pdf = await createPdfDoc(typeof orgCountryCode === 'function' ? orgCountryCode() : undefined, 'p');
-    const pageW = pdf.internal.pageSize.getWidth(), mx = 12;
-    pdf.setFont('Roboto', 'bold'); pdf.setFontSize(16); pdf.setTextColor(...PDF_COLORS.textDark);
-    pdf.text(String(typeof currentOrgName !== 'undefined' ? currentOrgName : ''), mx, 15);
-    pdf.setFontSize(13);
-    pdf.text(L('exp_sheet_title').replace('{n}', 'EXP-' + number), mx, 23);
+    const pageW = pdf.internal.pageSize.getWidth(), pageH = pdf.internal.pageSize.getHeight(), mx = 14;
+    const font = (size, bold, color) => { pdf.setFontSize(size); pdf.setFont('Roboto', bold ? 'bold' : 'normal'); pdf.setTextColor(...color); };
+    const right = (txt, yy) => pdf.text(txt, pageW - mx, yy, { align: 'right' });
+
+    // Заголовок слева, номер и даты справа
+    font(18, true, PDF_COLORS.textDark);
+    pdf.text(L('exp_sheet_head'), mx, 20);
+    font(9.5, false, PDF_COLORS.textGray);
+    pdf.text(pdf.splitTextToSize(L('exp_sheet_sub'), 95), mx, 26);
+    font(10, false, PDF_COLORS.textGray);
+    right(`${tDoc('inv_number', lang)}: EXP-${number}`, 14);
+    right(`${L(receipt ? 'exp_f_docdate_receipt' : 'exp_f_docdate')}: ${formatDateDMY(row.doc_date)}`, 19);
+    if (row.purchase_date) right(`${L('exp_f_purchdate')}: ${formatDateDMY(row.purchase_date)}`, 24);
+
+    // Продавец (контрагент) и покупатель (пекарня) — две колонки
+    const colW = (pageW - mx * 2 - 10) / 2;
+    const party = (label, name, list, x) => {
+        font(9, true, PDF_COLORS.textGray); pdf.text(label, x, 38);
+        font(11, true, PDF_COLORS.textDark);
+        const nm = pdf.splitTextToSize(name || '\u2014', colW);
+        pdf.text(nm, x, 43);
+        font(9.5, false, PDF_COLORS.textGray);
+        let ly = 43 + 5 * nm.length;
+        list.forEach(line => { const sp = pdf.splitTextToSize(line, colW); pdf.text(sp, x, ly); ly += 4.5 * sp.length; });
+        return ly;
+    };
+    let y = Math.max(
+        party(tDoc('inv_seller', lang), sup ? sup.name : '', sup ? partyLines(sup) : [], mx),
+        party(tDoc('inv_buyer', lang), org.legal_name || org.name || '', partyLines(org), mx + colW + 10));
+
+    // Какой документ контрагента записан
+    y += 5;
+    font(9.5, false, PDF_COLORS.textGray);
+    const ref = _erType({ ...row, lines }, L, recover)
+        + (row.supplier_doc_number ? ' \u00b7 ' + L(receipt ? 'exp_f_docnum_receipt' : 'exp_f_docnum') + ': ' + row.supplier_doc_number : '')
+        + (rc ? ' \u00b7 ' + L('exp_tag_reverse') : '');
+    const refSplit = pdf.splitTextToSize(ref, pageW - mx * 2);
+    pdf.text(refSplit, mx, y);
+    y += 4.5 * refSplit.length + 2;
+
+    // Таблица: по строке на ставку
+    const cat = _erCatName(row.category_id, lang) || '\u2014';
+    const pct = l => l.rate == null ? '\u2014' : Number(l.rate) + ' %';
+    const head = taxed
+        ? [L('exp_sheet_desc'), L('exp_f_net'), taxW + ' %', taxW, L('exp_rep_c_total')]
+        : [L('exp_sheet_desc'), L('exp_rep_c_total')];
+    const body = taxed
+        ? lines.map(l => [cat, money(_expC(l.net_amount)), pct(l), money(_expC(l.vat_amount)), money(_expC(l.net_amount) + (rc ? 0 : _expC(l.vat_amount)))])
+        : [[cat, money(total)]];
     pdf.autoTable({
-        startY: 30, margin: { top: 14, bottom: 14, left: mx, right: mx }, tableWidth: pageW - 2 * mx, body,
-        styles: { fontSize: 10, cellPadding: 2.6, font: 'Roboto', textColor: PDF_COLORS.textDark, lineColor: [225, 220, 205], lineWidth: 0.1 },
-        columnStyles: { 0: { cellWidth: 70, textColor: PDF_COLORS.textGray }, 1: { halign: 'right' } },
+        startY: y, margin: { top: 14, bottom: 14, left: mx, right: mx }, head: [head], body,
+        headStyles: { ...PDF_TABLE_HEAD_STYLE, fontSize: 9 },
+        styles: { fontSize: 9, cellPadding: 2.4, font: 'Roboto', textColor: PDF_COLORS.textDark },
+        columnStyles: taxed ? { 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' } } : { 1: { halign: 'right' } },
+        didParseCell: d => { if (d.section === 'head' && d.column.index) d.cell.styles.halign = 'right'; },
+    });
+
+    // Итоги справа
+    y = pdf.lastAutoTable.finalY + 8;
+    const need = n => { if (y + n > pageH - 14) { pdf.addPage(); y = 20; } };
+    need(30);
+    font(10, false, PDF_COLORS.textGray);
+    if (taxed) {
+        const rows = [[L('exp_f_net'), money(net)], [L('exp_rep_c_vat'), money(vat)]];
+        if (row.vat_deduct) rows.push([L('exp_tag_deduct'), money(vat)]);
+        rows.forEach(r => { right(`${r[0]}: ${r[1]}`, y); y += 5; });
+        y += 2;
+    }
+    font(13, true, PDF_COLORS.textDark);
+    right(`${L('exp_rep_c_total')}: ${money(total)}`, y);
+
+    // Сумма прописью и заметка
+    y += 10;
+    const tail = [`${tDoc('inv_amount_in_words', lang)}: ${amountInWords(total / 100, currentOrgCurrency || 'EUR', lang)}`];
+    if (row.note) tail.push(`${L('exp_sheet_note')}: ${row.note}`);
+    font(9, false, PDF_COLORS.textGray);
+    tail.forEach(txt => {
+        const sp = pdf.splitTextToSize(txt, pageW - mx * 2);
+        need(4.5 * sp.length);
+        pdf.text(sp, mx, y);
+        y += 4.5 * sp.length + 2;
     });
     return pdf;
 }
