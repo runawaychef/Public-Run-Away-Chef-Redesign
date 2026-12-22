@@ -5210,16 +5210,17 @@ function hideSplashScreen() {
                         <input id="expFAmount" type="text" inputmode="decimal" autocomplete="off" oninput="expFDirty()" class="border p-0.5 rounded-xl w-full table-text">
                     </div>
                     <div class="mb-2"><button type="button" id="expFRcptVatBtn" onclick="expFRcptVat()" class="hidden" style="font-size:12.5px; color:#4f6349; margin:0 2px;"></button></div>
-                    <div id="expFTotalsWrap" class="grid grid-cols-2 gap-1 mb-2">
-                        <div>
-                            <label class="table-text text-gray-500" data-i18n="exp_f_total_doc">Итого по документу</label>
+                    <div id="expFTotalsWrap" class="mb-2">
+                        <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; padding:2px;">
+                            <span id="expFSumLbl" class="table-text text-gray-500">Всего</span>
+                            <b id="expFSumLines" style="font-size:16px; color:#3c3a34;">—</b>
+                        </div>
+                        <button type="button" id="expFCheckBtn" onclick="expFCheckOpen()" style="font-size:12.5px; color:#4f6349; margin:2px 2px 0;" data-i18n="exp_f_check_btn">+ Сверить с итогом документа</button>
+                        <div id="expFCheckWrap" class="hidden" style="margin-top:4px;">
+                            <label class="table-text text-gray-500" data-i18n="exp_f_total_doc">Итого по документу (для сверки)</label>
                             <input id="expFDocTotal" type="text" inputmode="decimal" autocomplete="off" oninput="expFDirty(); expUpdateTotals()" class="border p-0.5 rounded-xl w-full table-text">
+                            <div id="expFMatch" class="hidden" style="font-size:13px; font-weight:600; margin:3px 2px 0;"></div>
                         </div>
-                        <div>
-                            <label class="table-text text-gray-500" data-i18n="exp_f_total_lines">По строкам</label>
-                            <div id="expFSumLines" class="border p-0.5 rounded-xl w-full table-text" style="background:#f7f5ef;">—</div>
-                        </div>
-                        <div id="expFMatch" class="hidden" style="grid-column:1 / -1; font-size:13px; font-weight:600;"></div>
                     </div>
                     <div id="expFReverseInfo" class="hidden" style="font-size:12.5px; color:#6b675d; margin:2px 2px 8px; line-height:1.4;"></div>
                     <label id="expFDeductWrap" class="flex items-start gap-2" style="margin:4px 2px 8px; font-size:14px;">
@@ -5972,7 +5973,7 @@ function hideSplashScreen() {
 <script src="documents2.js?v=62"></script>
     <script src="docreport.js?v=8"></script>
 <script src="expenses.js?v=5"></script>
-<script src="expenses-form.js?v=6"></script>
+<script src="expenses-form.js?v=8"></script>
 <script src="bank.js?v=17"></script>
 <script src="stats.js?v=51"></script>
 <script src="history.js?v=12"></script>

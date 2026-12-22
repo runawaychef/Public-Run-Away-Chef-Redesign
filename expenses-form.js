@@ -45,6 +45,7 @@ let _expLoadedLineIds = [];
 let _expLastNewSup = null;       // id контрагента, созданного из формы
 let _expFormFiles = [];           // сохранённые файлы документа: { id, path, name, mime, size }
 let _expFormPend = [];            // выбранные, но ещё не загруженные: { blob, name, mime, size, url }
+let _expCheckOpen = false;        // открыто поле «Итого по документу» (сверка)
 let _expFormFilesDel = [];        // сохранённые, помеченные на удаление (id), применится при «Сохранить»
 let _expFilesSeq = 0;
 let _expFormArchived = false;
@@ -357,6 +358,7 @@ function expRenderList() {
             const b = expBoundsFor(mode);
             let n = 0, sm = 0;
             _expAll.forEach(it => { if (_expPass(it) && _expIn(it, b)) { n++; sm += expItemCents(it); } });
+            const sTxt = formatMoney(sm / 100);
             const on = _expPeriod === mode;
             // подпись плитки — сам период; у активной по бокам стрелки (листают на месяц, квартал или год)
             const lab = mode === 'month' ? _expMonthShort(ym) : mode === 'year' ? ym.slice(0, 4)
@@ -364,7 +366,7 @@ function expRenderList() {
             const ar = (d, ch) => `<span class="expar" role="button" aria-label="${ch}" onclick="event.stopPropagation(); expMonthShift(${d})">${ch}</span>`;
             const head = on ? `<small style="display:flex; align-items:center; justify-content:space-between; white-space:nowrap;">${ar(-1, '&lsaquo;')}<span style="overflow:hidden; text-overflow:ellipsis;">${_expEsc(lab)}</span>${ar(1, '&rsaquo;')}</small>`
                 : `<small style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_expEsc(lab)}</small>`;
-            return `<div id="expPer${mode}" role="button" tabindex="0" class="d2chip${on ? ' on' : ''}" onclick="expSetPeriod('${mode}')">${head}<b>${n}</b><span>${_expEsc(formatMoney(sm / 100, 0))}</span></div>`;
+            return `<div id="expPer${mode}" role="button" tabindex="0" class="d2chip${on ? ' on' : ''}" onclick="expSetPeriod('${mode}')">${head}<b>${n}</b><span${sTxt.length > 10 ? ' style="font-size:12px;"' : ''}>${_expEsc(sTxt)}</span></div>`;
         };
         tiles.innerHTML = tile('month') + tile('quarter') + tile('year');
     }
@@ -383,7 +385,7 @@ function expRenderList() {
     const row = it => {
         const cat = _expCatName(it.category_id) || '\u2014';
         const vatSum = (it.lines || []).reduce((s, l) => s + _expC(l.vat_amount), 0);
-        const tags = [_expTypeLabel(it.doc_type)];
+        const tags = ['EXP-' + it.internal_number, _expTypeLabel(it.doc_type)];
         if (it.reverse_charge) tags.push(t('exp_tag_reverse'));
         else if (it.vat_deduct && vatSum > 0) tags.push(_expTx('exp_tag_deduct'));
         const dn = [formatDateDM(it.doc_date, false), it.supplier_doc_number].filter(x => x).join(' \u00b7 ');
@@ -473,6 +475,7 @@ function openExpForm(id) {
     _expRcptLines = false;
     _expLoadedLineIds = it ? (it.lines || []).map(l => l.id) : [];
     _expFormArchived = !!(it && it.archived_at);
+    _expCheckOpen = !!(it && it.doc_type === 'invoice' && it.doc_total != null);
     _expFilesReset();
     _expFillRateList();
     _expFillSupplierSelect(it ? it.supplier_id : null);
@@ -546,6 +549,11 @@ function expFormRender() {
     document.getElementById('expFDeductWrap')?.classList.toggle('hidden', !(mode === 'recover'));
     const rcptBtn = document.getElementById('expFRcptVatBtn');
     if (rcptBtn) rcptBtn.textContent = _expTx('exp_f_rcpt_vat');
+    const sl = document.getElementById('expFSumLbl');
+    if (sl) sl.textContent = _expTx(_expIsReverse() ? 'exp_f_total_rev' : 'exp_f_total_all');
+    document.getElementById('expFCheckWrap')?.classList.toggle('hidden', !_expCheckOpen);
+    document.getElementById('expFCheckBtn')?.classList.toggle('hidden', _expCheckOpen);
+    const cb2 = document.getElementById('expFCheckBtn'); if (cb2) cb2.textContent = t('exp_f_check_btn');
     const lt = document.getElementById('expFLinesLbl');
     if (lt) lt.textContent = _expTx('exp_f_lines');
     const hn = document.getElementById('expFHdrNet'); if (hn) hn.textContent = _expTx('exp_f_net');
@@ -627,6 +635,11 @@ function expUpdateTotals() {
 
 // ---------- Форма: события ----------
 function expFDirty() { _expFormDirty = true; }
+function expFCheckOpen() {
+    _expCheckOpen = true;
+    expFormRender();
+    document.getElementById('expFDocTotal')?.focus();
+}
 
 function expFSetType(type) {
     _expFormType = type === 'receipt' ? 'receipt' : 'invoice';
@@ -712,7 +725,7 @@ function expFormCollect() {
     const expected = netC + (reverse ? 0 : vatC);
     let docTotal;
     if (usesLines && inv) {
-        const raw = _expV('expFDocTotal');
+        const raw = _expCheckOpen ? _expV('expFDocTotal') : '';
         if (raw === '') docTotal = null;
         else {
             const d = expNum(raw);
@@ -849,14 +862,15 @@ function expFilesRender() {
     if (add) add.classList.toggle('hidden', _expFormArchived || _expFilesCount() >= EXP_FILE_MAX);
     if (!box) return;
     const rm = (kind, i) => _expFormArchived ? '' : `<button type="button" onclick="expFileRemove('${kind}', ${i})" aria-label="x" style="font-size:20px; line-height:1; color:#a3493d; padding:2px 8px;">&times;</button>`;
+    const act = (kind, i, fn, key) => `<button type="button" onclick="${fn}('${kind}', ${i})" style="font-size:13px; color:#4f6349; padding:2px 0;">${_expEsc(t(key))}</button>`;
     const row = (kind, i, f) => {
         const pdf = f.mime === 'application/pdf';
         const thumb = (!pdf && f.url) ? `<img src="${f.url}" alt="" style="width:38px; height:38px; object-fit:cover; border-radius:8px;">`
             : `<span style="width:38px; height:38px; border-radius:8px; background:#eceae2; color:#6b675d; font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center;">${pdf ? 'PDF' : 'JPG'}</span>`;
         return `<div class="expfile" style="display:flex; align-items:center; gap:8px; margin:4px 0;">${thumb}
             <div style="min-width:0; flex:1;"><div style="font-size:13.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${_expEsc(f.name || '—')}</div>
-            <div style="font-size:12px; color:#9a9488;">${_expEsc(_expKb(f.size))}</div></div>
-            <button type="button" onclick="expFileOpen('${kind}', ${i})" style="font-size:13px; color:#4f6349; padding:2px 6px;">${_expEsc(t('exp_file_open'))}</button>${rm(kind, i)}</div>`;
+            <div style="font-size:12px; color:#9a9488;">${_expEsc(_expKb(f.size))}</div>
+            <div style="display:flex; flex-wrap:wrap; gap:2px 14px; margin-top:2px;">${act(kind, i, 'expFileOpen', 'exp_file_open')}${act(kind, i, 'expFileDownload', 'exp_file_download')}${act(kind, i, 'expFileShare', 'exp_file_share')}</div></div>${rm(kind, i)}</div>`;
     };
     let html = '';
     _expFormFiles.forEach((f, i) => { if (!_expFormFilesDel.includes(f.id)) html += row('s', i, f); });
@@ -943,6 +957,50 @@ async function expFileOpen(kind, i) {
         console.error('Расходы: не удалось открыть файл', e);
         try { if (w) w.close(); } catch (e2) { /* не важно */ }
         showInfo(t('exp_file_open_error'));
+    }
+}
+
+// Сам файл (не ссылка): несохранённый берём из памяти, сохранённый скачиваем из закрытого бакета правами владельца
+async function _expFileData(kind, i) {
+    const f = kind === 'p' ? _expFormPend[i] : _expFormFiles[i];
+    if (!f) throw new Error('no file');
+    let blob = f.blob;
+    if (!blob) {
+        const { data, error } = await db.storage.from('expense-docs').download(f.path);
+        if (error) throw error;
+        blob = data;
+    }
+    return { blob, name: f.name || ('file.' + _expFileExt(f.mime)), mime: f.mime || blob.type || 'application/octet-stream' };
+}
+function _expSaveBlob(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    a.click();
+    setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) { /* не важно */ } }, 30000);
+}
+async function expFileDownload(kind, i) {
+    showLoading();
+    try { const d = await _expFileData(kind, i); _expSaveBlob(d.blob, d.name); }
+    catch (e) { console.error('Расходы: не удалось скачать файл', e); showInfo(t('exp_file_dl_error')); }
+    finally { hideLoading(); }
+}
+// «Поделиться»: системное меню телефона с самим файлом; если оно недоступно — файл скачивается
+async function expFileShare(kind, i) {
+    showLoading();
+    let d;
+    try { d = await _expFileData(kind, i); }
+    catch (e) { hideLoading(); console.error('Расходы: не удалось получить файл', e); showInfo(t('exp_file_share_error')); return; }
+    hideLoading();
+    try {
+        const file = new File([d.blob], d.name, { type: d.mime });
+        if (typeof navigator !== 'undefined' && navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: d.name });
+        } else _expSaveBlob(d.blob, d.name);
+    } catch (e) {
+        if (e && e.name === 'AbortError') return;    // человек закрыл меню — не ошибка
+        console.error('Расходы: не удалось поделиться файлом', e);
+        showInfo(t('exp_file_share_error'));
     }
 }
 
