@@ -968,7 +968,28 @@ function expFilePickClose() { const m = document.getElementById('expFileModal');
 function expFilePickFrom(src) {
     expFilePickClose();
     if (_expFormArchived) return;
-    document.getElementById(src === 'cam' ? 'expFCamInput' : 'expFFileInput')?.click();
+    if (src === 'cam') { document.getElementById('expFCamInput')?.click(); return; }
+    // v1093: где можно (Chrome на Android 132+), открываем сразу проводник, без системного окна «Фото / Файлы»
+    if (typeof window.showOpenFilePicker === 'function') { _expOpenFiles(); return; }
+    document.getElementById('expFFileInput')?.click();
+}
+async function _expOpenFiles() {
+    const form = _expFilesSeq;
+    let files;
+    try {
+        const handles = await window.showOpenFilePicker({
+            multiple: true, excludeAcceptAllOption: true,
+            types: [{ accept: { 'image/*': ['.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif'], 'application/pdf': ['.pdf'] } }]
+        });
+        files = await Promise.all(handles.map(h => h.getFile()));
+    } catch (e) {
+        if (e && e.name === 'AbortError') return;   // закрыл проводник, ничего не выбрав
+        console.error('Расходы: проводник не открылся, обычный выбор файла', e);
+        document.getElementById('expFFileInput')?.click();
+        return;
+    }
+    if (form !== _expFilesSeq) return;   // пока выбирал, открыли другой расход
+    await expFileChosen({ files, value: '' });
 }
 
 // Фото -> JPEG не крупнее EXP_IMG_SIDE по длинной стороне, качество снижается, пока не уложимся в ~300 КБ
