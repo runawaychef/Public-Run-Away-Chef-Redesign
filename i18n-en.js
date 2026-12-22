@@ -1916,7 +1916,7 @@ I18N.en = {
         exp_t_title: 'Totals',
         exp_t_filtered: 'list filters applied',
         exp_t_empty: 'No expenses in this period.',
-        exp_t_income: 'Income and expenses',
+        exp_t_income: 'Expenses for the period',
         exp_t_paid: 'Paid by documents',
         exp_t_minus_ded: 'minus deductible {tax}',
         exp_t_total: 'Total expenses',

@@ -1914,7 +1914,7 @@ I18N.lt = {
         exp_t_title: 'Suvestinė',
         exp_t_filtered: 'taikomi sąrašo filtrai',
         exp_t_empty: 'Šiuo laikotarpiu išlaidų nėra.',
-        exp_t_income: 'Pajamos ir išlaidos',
+        exp_t_income: 'Laikotarpio išlaidos',
         exp_t_paid: 'Apmokėta pagal dokumentus',
         exp_t_minus_ded: 'atėmus atskaitomą {tax}',
         exp_t_total: 'Iš viso išlaidų',
