@@ -8,25 +8,23 @@
 function _erN(c) { return ((c || 0) / 100).toFixed(2); }
 function _erLang() { try { return (typeof _rpPdfLang === 'function') ? _rpPdfLang() : 'en'; } catch (e) { return 'en'; } }
 
-function expRepOpenLangPicker() {
-    const list = document.getElementById('langPickerList'), modal = document.getElementById('langPickerModal');
-    if (!list || !modal) return;
-    const cur = _erLang();
-    list.innerHTML = AVAILABLE_LANGS.map(code => {
-        const meta = LANG_META[code], selected = code === cur;
-        const draftBadge = meta.draft ? `<span class="lang-draft-badge">${t('lang_draft_badge')}</span>` : '';
-        return `<div class="lang-list-item${selected ? ' selected' : ''}" onclick="expRepSetPdfLang('${code}')">
-            <span>${meta.native} <span class="lang-native-hint">${meta.english}</span>${draftBadge}</span>
-            ${selected ? '<svg class="lang-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>' : ''}
-        </div>`;
-    }).join('');
-    modal.style.display = 'flex';
+// Стандартные категории на языке документа; свои и переименованные остаются как записаны
+function _erCatName(id, lang) {
+    const c = _expCats.find(x => x.id === id);
+    if (!c) return '';
+    const key = c.system_key ? 'exp_cat_s_' + c.system_key : '';
+    const std = key && typeof I18N !== 'undefined' && Object.values(I18N).some(d => d && d[key] === c.name);
+    return std ? tLang(key, lang) : c.name;
 }
-function expRepSetPdfLang(l) {
-    const m = document.getElementById('langPickerModal'); if (m) m.style.display = 'none';
-    if (!AVAILABLE_LANGS.includes(l)) return;
-    try { localStorage.setItem('rp_pdf_lang', l); } catch (e) { /* не критично */ }
-    if (typeof expRenderList === 'function') expRenderList();
+function _erTaxWord(lang) {
+    try { return countryTaxKind(orgCountryCode()) === 'gst' ? 'GST/HST' : tLang('exp_vat_word', lang); } catch (e) { return tLang('exp_vat_word', lang); }
+}
+// Тип документа на языке отчёта
+function _erType(it, L, recover) {
+    if (it.doc_type === 'receipt') return L('exp_type_receipt');
+    if (!recover) return L('exp_type_invoice');
+    const plain = !it.reverse_charge && (it.lines || []).length > 0 && (it.lines || []).every(l => l.rate == null && _expC(l.vat_amount) === 0);
+    return plain ? L('exp_kind_novat') : L('exp_type_invoice_vat');
 }
 
 // Название периода на языке отчёта
@@ -60,11 +58,7 @@ function _erRows(items, lang, recover, taxW) {
         const rc = !!it.reverse_charge, ded = !!it.vat_deduct;
         const paid = rc ? net : net + vat;
         const dedC = ded ? vat : 0;
-        const plain = it.doc_type !== 'receipt' && !rc && (it.lines || []).length > 0 && (it.lines || []).every(l => l.rate == null && _expC(l.vat_amount) === 0);
-        let type;
-        if (it.doc_type === 'receipt') type = L('exp_type_receipt');
-        else if (!recover) type = L('exp_type_invoice');
-        else type = plain ? L('exp_kind_novat') : L('exp_type_invoice_vat');
+        let type = _erType(it, L, recover);
         if (rc) type += ' \u00b7 ' + L('exp_tag_reverse');
         const sup = it.supplier_id == null ? '\u2014' : (_expSupName(it.supplier_id) || '\u2014');
         const second = [it.supplier_doc_number, type].filter(x => x).join(' \u00b7 ');
@@ -87,8 +81,7 @@ async function expRepPdf() {
     try {
         if (typeof currentLang !== 'undefined' && lang !== currentLang && typeof ensureLangLoaded === 'function') await ensureLangLoaded(lang);
         const recover = expTaxMode() === 'recover';
-        let taxW = '';
-        try { taxW = countryTaxKind(orgCountryCode()) === 'gst' ? 'GST/HST' : tLang('exp_vat_word', lang); } catch (e) { taxW = tLang('exp_vat_word', lang); }
+        const taxW = _erTaxWord(lang);
         const L = k => tLang(k, lang).split('{tax}').join(taxW);
         const items = _expItems.slice();
         const calc = expTotalsCalc(items);
@@ -104,7 +97,7 @@ async function expRepPdf() {
         pdf.text(L('exp_rep_title'), mx, 23);
         pdf.setFont('Roboto', 'normal'); pdf.setFontSize(9.5); pdf.setTextColor(...PDF_COLORS.textGray);
         const flt = [];
-        if (_expFilterCat) flt.push(L('exp_f_category') + ': ' + (_expCatName(_expFilterCat) || '\u2014'));
+        if (_expFilterCat) flt.push(L('exp_f_category') + ': ' + (_erCatName(_expFilterCat, lang) || '\u2014'));
         if (_expFilterSup) flt.push(L('exp_f_supplier') + ': ' + (_expSupName(_expFilterSup) || '\u2014'));
         pdf.text(`${L('rp_pdf_period')}: ${_erPeriodText(lang)}${flt.length ? '  \u00b7  ' + flt.join(', ') : ''}`, mx, 29);
         pdf.text(`${L('rp_pdf_created')}: ${formatDateDMY(getLocalDateStr(0))}`, pageW - mx, 15, { align: 'right' });
@@ -152,7 +145,7 @@ async function expRepPdf() {
         pdf.autoTable({
             startY: y + 3, margin: { top: 14, bottom: 14, left: mx, right: mx }, tableWidth: blockW,
             head: [[L('exp_f_category'), { content: L('exp_rep_c_exp'), styles: { halign: 'right' } }]],
-            body: calc.cats.map(x => [x.name, { content: _erN(x.c), styles: { halign: 'right' } }]),
+            body: calc.cats.map(x => [_erCatName(x.id, lang) || x.name, { content: _erN(x.c), styles: { halign: 'right' } }]),
             foot: [[L('rp_sum'), { content: _erN(calc.expC), styles: { halign: 'right' } }]], showFoot: 'lastPage',
             headStyles, footStyles: { ...PDF_TABLE_HEAD_STYLE, fontSize: 9 }, styles: tblStyle,
         });
@@ -181,10 +174,61 @@ async function expRepPdf() {
             pdf.text(L('rp_pdf_page').replace('{n}', String(i)).replace('{m}', String(n)), pageW / 2, pageH - 6, { align: 'center' });
         }
         hideLoading(); loading = false;
-        await openPdfPreview(pdf, _erFileName(lang));   // v1094: сначала просмотр
+        await openPdfPreview(pdf, _erFileName(lang), { rebuild: expRepPdf });   // v1094: сначала просмотр
     } catch (e) {
         console.error('Расходы: ошибка PDF', e);
         if (loading) { hideLoading(); loading = false; }
         showInfo(String((e && e.message) || t('error_save_check_connection')));
     } finally { if (loading) hideLoading(); }
+}
+
+// ---------- Лист одного расхода (v1096): первая страница «Просмотра» внутри расхода ----------
+// row и lines — как их сохраняет форма (expFormCollect). Приложенные файлы контрагента идут следом без изменений.
+async function expSheetPdf(row, lines, number, lang) {
+    if (typeof currentLang !== 'undefined' && lang !== currentLang && typeof ensureLangLoaded === 'function') await ensureLangLoaded(lang);
+    const recover = expTaxMode() === 'recover';
+    const taxW = _erTaxWord(lang);
+    const L = k => tLang(k, lang).split('{tax}').join(taxW).split('\n').join(' ');
+    const cur = (typeof CURRENCY_SYMBOLS !== 'undefined' && CURRENCY_SYMBOLS[currentOrgCurrency]) || currentOrgCurrency || '';
+    const money = c => _erN(c) + ' ' + cur;
+    const receipt = row.doc_type === 'receipt';
+    const rc = !!row.reverse_charge;
+    let net = 0, vat = 0;
+    lines.forEach(l => { net += _expC(l.net_amount); vat += _expC(l.vat_amount); });
+
+    const body = [];
+    const add = (k, v) => { if (v !== '' && v != null) body.push([k, String(v)]); };
+    add(L('exp_sheet_type'), _erType({ ...row, lines }, L, recover) + (rc ? ' \u00b7 ' + L('exp_tag_reverse') : ''));
+    add(L('exp_f_supplier'), row.supplier_id == null ? '' : _expSupName(row.supplier_id));
+    add(L(receipt ? 'exp_f_docnum_receipt' : 'exp_f_docnum'), row.supplier_doc_number);
+    add(L(receipt ? 'exp_f_docdate_receipt' : 'exp_f_docdate'), formatDateDMY(row.doc_date));
+    add(L('exp_f_purchdate'), row.purchase_date ? formatDateDMY(row.purchase_date) : '');
+    add(L('exp_f_category'), _erCatName(row.category_id, lang));
+    if (recover && (vat || lines.some(l => l.rate != null))) {
+        lines.forEach(l => {
+            const rate = l.rate == null ? '' : ' ' + Number(l.rate) + ' %';
+            add(L('exp_f_net') + (lines.length > 1 ? ',' + rate : ''), money(_expC(l.net_amount)));
+            add(L('exp_rep_c_vat') + rate, money(_expC(l.vat_amount)));
+        });
+        if (row.vat_deduct) add(L('exp_tag_deduct'), money(vat));
+    }
+    add(L('exp_rep_c_total'), money(rc ? net : net + vat));
+    add(L('exp_sheet_note'), row.note);
+
+    const pdf = await createPdfDoc(typeof orgCountryCode === 'function' ? orgCountryCode() : undefined, 'p');
+    const pageW = pdf.internal.pageSize.getWidth(), mx = 12;
+    pdf.setFont('Roboto', 'bold'); pdf.setFontSize(16); pdf.setTextColor(...PDF_COLORS.textDark);
+    pdf.text(String(typeof currentOrgName !== 'undefined' ? currentOrgName : ''), mx, 15);
+    pdf.setFontSize(13);
+    pdf.text(L('exp_sheet_title').replace('{n}', 'EXP-' + number), mx, 23);
+    pdf.autoTable({
+        startY: 30, margin: { top: 14, bottom: 14, left: mx, right: mx }, tableWidth: pageW - 2 * mx, body,
+        styles: { fontSize: 10, cellPadding: 2.6, font: 'Roboto', textColor: PDF_COLORS.textDark, lineColor: [225, 220, 205], lineWidth: 0.1 },
+        columnStyles: { 0: { cellWidth: 70, textColor: PDF_COLORS.textGray }, 1: { halign: 'right' } },
+    });
+    return pdf;
+}
+function expSheetFileName(number) {
+    const nm = String(typeof currentOrgName !== 'undefined' ? currentOrgName : '').trim();
+    return ((nm ? nm + ' - ' : '') + 'EXP-' + number).replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
 }

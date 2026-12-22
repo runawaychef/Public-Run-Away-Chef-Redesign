@@ -2267,6 +2267,8 @@
         .d2btn.pv-openbtn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; background: #eef2ea; border: 1.5px solid #7c9473; }
         .pv-openbtn svg { width: 15px; height: 15px; }
         .pv-top { display: flex; align-items: center; gap: 10px; padding: calc(12px + env(safe-area-inset-top)) 12px 10px; background: #f4f1ea; }
+        .pv-top .pv-lang { margin-left: auto; min-height: 30px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; }
+        .pv-top .pv-lang svg { width: 14px; height: 14px; }
         .pv-top b { font-size: 16px; color: #322f28; }
         .pv-area { flex: 1; overflow: auto; padding: 12px; }
         .pv-page { display: block; width: 100%; height: auto; margin: 0 auto; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.18); }
@@ -5187,6 +5189,7 @@ function hideSplashScreen() {
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
                         <span data-i18n="common_back">Назад</span>
                     </button>
+                    <span id="expListPreview" style="margin-left:auto; display:flex;"></span>
                     <h2 class="text-gray-800" style="font-size:15px; font-weight:600; margin:0 0 0 auto;" data-i18n="exp_list_title">Расходы</h2>
                 </div>
                 <div id="docs2ExpTiles" class="d2chips"></div>
@@ -6021,7 +6024,7 @@ function hideSplashScreen() {
 <script src="dates.js?v=14"></script>
     <script src="money.js?v=22"></script>
     <script src="countries.js?v=8"></script>
-    <script src="i18n-core.js?v=299"></script>
+    <script src="i18n-core.js?v=300"></script>
     <script src="supabaseClient.js?v=7"></script>
     <script src="cache.js?v=27"></script>
     <script src="auth.js?v=37"></script>
@@ -6047,9 +6050,9 @@ function hideSplashScreen() {
 <script src="documents2.js?v=62"></script>
     <script src="docreport.js?v=8"></script>
 <script src="expenses.js?v=5"></script>
-<script src="expenses-form.js?v=14"></script>
-<script src="pdf-preview.js?v=2"></script>
-    <script src="expenses-report.js?v=2"></script>
+<script src="expenses-form.js?v=15"></script>
+<script src="pdf-preview.js?v=3"></script>
+    <script src="expenses-report.js?v=3"></script>
 <script src="bank.js?v=17"></script>
 <script src="stats.js?v=51"></script>
 <script src="history.js?v=12"></script>
@@ -7138,7 +7141,7 @@ function _closeTopOverlay() {
         return;
     }
     // v1094: просмотр PDF лежит поверх всего, кроме окна сообщения — «назад» закрывает сначала окно, потом просмотр
-    if (typeof pvIsOpen === 'function' && pvIsOpen() && document.getElementById('confirmModal')?.style.display !== 'flex') { pvClose(); return; }
+    if (typeof pvIsOpen === 'function' && pvIsOpen() && !['confirmModal', 'langPickerModal'].some(id => document.getElementById(id)?.style.display === 'flex')) { pvClose(); return; }
     if (_getOpenModalEl()) { closeModal(); return; }
     const openDetail = _backHandledDetailScreens.find(s => {
         const el = document.getElementById(s.id);

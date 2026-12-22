@@ -49,6 +49,7 @@ let _expPlainInv = false;         // счёт-фактура БЕЗ налога
 let _expCheckOpen = false;        // открыто поле «Итого по документу» (сверка)
 let _expFormFilesDel = [];        // сохранённые, помеченные на удаление (id), применится при «Сохранить»
 let _expFilesSeq = 0;
+let _expFilesLoading = null;
 let _expFormArchived = false;
 
 // ---------- Режим и слова ----------
@@ -380,14 +381,13 @@ function expRenderList() {
         tiles.innerHTML = tile('month') + tile('quarter') + tile('year');
         _expFitTiles();
     }
+    const pvSlot = document.getElementById('expListPreview');
+    if (pvSlot) pvSlot.innerHTML = (_expItems.length && !_expShowArch && !_expListErr) ? pvOpenBtnHtml('expRepPdf()') : '';
     if (tot) {
         let ded = 0;
         _expItems.forEach(it => { if (it.vat_deduct) (it.lines || []).forEach(l => { ded += _expC(l.vat_amount); }); });
-        const dedTxt = (expTaxMode() === 'recover' && _expItems.length) ? `<div style="text-align:right; font-size:12.5px; color:#6b675d; margin:0 2px 10px;">${_expEsc(_expTx('exp_tag_deduct'))}: <b>${_expEsc(formatMoney(ded / 100))}</b></div>` : '';
-        // v1095: «Итоги», «Просмотр» и язык отчёта — одной строкой
-        const lg = (typeof _rpPdfLang === 'function') ? _rpPdfLang().toUpperCase() : '';
-        const rep = !_expItems.length ? '' : pvOpenBtnHtml('expRepPdf()') + (lg ? `<button type="button" class="lang-pick-btn" style="min-height:30px; padding:0 12px;" onclick="expRepOpenLangPicker()" title="${_expEsc(t('rp_pdf_lang'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></svg><span>${_expEsc(lg)}</span></button>` : '');
-        tot.innerHTML = (_expShowArch || _expListErr) ? '' : `<div style="display:flex; align-items:center; gap:8px; margin:-4px 2px 8px;"><button type="button" class="pill-btn-secondary" style="padding:5px 12px; font-size:12.5px;" onclick="openExpTotals()">${_expEsc(t('exp_t_btn'))} &rsaquo;</button>${rep}</div>${dedTxt}`;
+        const dedTxt = (expTaxMode() === 'recover' && _expItems.length) ? `<span style="font-size:12.5px; color:#6b675d;">${_expEsc(_expTx('exp_tag_deduct'))}: <b>${_expEsc(formatMoney(ded / 100))}</b></span>` : '<span></span>';
+        tot.innerHTML = (_expShowArch || _expListErr) ? '' : `<div style="display:flex; justify-content:space-between; align-items:center; margin:-4px 2px 8px;"><button type="button" class="pill-btn-secondary" style="padding:5px 12px; font-size:12.5px;" onclick="openExpTotals()">${_expEsc(t('exp_t_btn'))} &rsaquo;</button>${dedTxt}</div>`;
     }
     if (!box) return;
     if (_expListErr) { box.innerHTML = `<p style="font-size:13px; color:#a3493d; margin:24px 0; text-align:center;">${_expEsc(t('exp_list_load_error'))}</p>`; return; }
@@ -534,7 +534,7 @@ function openExpForm(id, kind) {
     document.getElementById('expFRestoreBtn')?.classList.toggle('hidden', !it || !it.archived_at);
     expFormRender();
     expFilesRender();
-    if (it) _expFilesLoad(it.id);
+    _expFilesLoading = it ? _expFilesLoad(it.id) : null;
     openAppPage('docs2ExpFormPage');
 }
 
@@ -935,9 +935,9 @@ function expFilesRender() {
     const box = document.getElementById('expFFiles');
     const add = document.getElementById('expFFileAdd');
     if (add) add.classList.toggle('hidden', _expFormArchived || _expFilesCount() >= EXP_FILE_MAX);
-    // v1095: «Просмотр» вверху расхода — только когда есть что смотреть
+    // v1096: «Просмотр» вверху расхода — у сохранённого расхода (лист расхода + приложенные файлы)
     const slot = document.getElementById('expFPreview');
-    if (slot) slot.innerHTML = _expFilesCount() ? pvOpenBtnHtml('expFilesPreview()') : '';
+    if (slot) slot.innerHTML = _expFormId != null ? pvOpenBtnHtml('expFilesPreview()') : '';
     if (!box) return;
     const rm = (kind, i) => _expFormArchived ? '' : `<button type="button" onclick="expFileRemove('${kind}', ${i})" aria-label="x" style="font-size:20px; line-height:1; color:#a3493d; padding:2px 8px;">&times;</button>`;
     const row = (kind, i, f) => {
@@ -1057,20 +1057,37 @@ async function _expFileData(kind, i) {
     }
     return { blob, name: f.name || ('file.' + _expFileExt(f.mime)), mime: f.mime || blob.type || 'application/octet-stream' };
 }
-// Все файлы расхода на общий экран «Просмотр»
+// «Просмотр» расхода: наш лист на выбранном языке, за ним приложенные фото и PDF без изменений.
+// У несохранённого расхода (номера ещё нет) — только файлы.
 async function expFilesPreview() {
+    const saved = _expFormId != null;
+    if (saved && _expFormDirty) { showInfo(t('pv_save_first')); return; }
     const form = _expFilesSeq;
-    const list = [];
-    _expFormFiles.forEach((f, i) => { if (!_expFormFilesDel.includes(f.id)) list.push(['s', i]); });
-    _expFormPend.forEach((f, i) => list.push(['p', i]));
-    if (!list.length) return;
     showLoading();
     let files;
-    try { files = await Promise.all(list.map(([kind, i]) => _expFileData(kind, i))); }
-    catch (e) { hideLoading(); console.error('Расходы: не удалось получить файл', e); showInfo(t('exp_file_open_error')); return; }
+    try {
+        if (_expFilesLoading) await _expFilesLoading;
+        const list = [];
+        _expFormFiles.forEach((f, i) => { if (!_expFormFilesDel.includes(f.id)) list.push(['s', i]); });
+        _expFormPend.forEach((f, i) => list.push(['p', i]));
+        files = await Promise.all(list.map(([kind, i]) => _expFileData(kind, i)));
+    } catch (e) { hideLoading(); console.error('Расходы: не удалось получить файл', e); showInfo(t('exp_file_open_error')); return; }
     hideLoading();
     if (form !== _expFilesSeq) return;   // пока грузилось, открыли другой расход
-    if (!(await openFilesPreview(files))) showInfo(t('exp_file_open_error'));
+    const res = saved ? expFormCollect() : null;
+    const build = async () => {
+        const items = files.slice();
+        if (res && !res.error) {
+            showLoading();
+            try {
+                const pdf = await expSheetPdf(res.row, res.lines, _expFormNumber, _rpPdfLang());
+                items.unshift({ blob: pdf.output('blob'), name: expSheetFileName(_expFormNumber), mime: 'application/pdf' });
+            } catch (e) { console.error('Расходы: лист расхода не собрался', e); }
+            hideLoading();
+        }
+        if (!items.length || !(await openFilesPreview(items, res && !res.error ? { rebuild: build } : null))) showInfo(t('exp_file_open_error'));
+    };
+    await build();
 }
 
 async function expFileRemove(kind, i) {

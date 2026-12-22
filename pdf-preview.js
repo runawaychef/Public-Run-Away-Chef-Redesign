@@ -7,7 +7,7 @@
 
 const PV_PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/';
 let _pvLib = null;
-let _pv = null; // { items: [{blob,name,mime}], urls: [] }
+let _pv = null; // { items: [{blob,name,mime}], urls: [], rebuild }
 
 async function _pvLoadLib() {
     if (_pvLib) return _pvLib;
@@ -71,7 +71,8 @@ function _pvBuild(pages) {
     el.innerHTML = `
         <div class="pv-top">
             <button type="button" class="pill-btn" onclick="pvClose()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg><span>${t('common_back')}</span></button>
-            <b>${t('pv_title')}</b>
+            <b>${t('pv_title')}</b>${_pv.rebuild ? `
+            <button type="button" class="lang-pick-btn pv-lang" onclick="pvOpenLangPicker()" title="${t('rp_pdf_lang')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></svg><span>${_pvLang().toUpperCase()}</span></button>` : ''}
         </div>
         <div class="pv-area">${pages.map((p, i) => `
             <img class="pv-page${p.img ? ' pv-img' : ''}" src="${p.src}" alt="" onclick="this.classList.toggle('zoom')">
@@ -87,7 +88,7 @@ function _pvBuild(pages) {
     document.body.classList.add('pv-open');
 }
 
-async function _pvOpen(items) {
+async function _pvOpen(items, opts) {
     showLoading(t('customers_pdf_generating'));
     const urls = [];
     let pages = null;
@@ -96,16 +97,40 @@ async function _pvOpen(items) {
     hideLoading();
     if (!pages || !pages.length) { urls.forEach(u => URL.revokeObjectURL(u)); return false; }
     if (_pv) pvClose();
-    _pv = { items, urls };
+    _pv = { items, urls, rebuild: (opts && opts.rebuild) || null };
     _pvBuild(pages);
     return true;
 }
 // Если PDF.js не загрузился, отчёт отдаётся по-старому (pdfSaveOrShare)
-async function openPdfPreview(pdf, filename) {
-    const ok = await _pvOpen([{ blob: pdf.output('blob'), name: filename, mime: 'application/pdf' }]);
+// opts.rebuild — как собрать тот же документ заново после смены языка (тогда в окне появляется кнопка языка)
+async function openPdfPreview(pdf, filename, opts) {
+    const ok = await _pvOpen([{ blob: pdf.output('blob'), name: filename, mime: 'application/pdf' }], opts);
     if (!ok) await pdfSaveOrShare(pdf, filename);
 }
-function openFilesPreview(files) { return _pvOpen(files); }
+function openFilesPreview(files, opts) { return _pvOpen(files, opts); }
+
+// ---------- Язык документа (v1096): выбирается внутри окна, общий с отчётом по счетам (ключ rp_pdf_lang) ----------
+function _pvLang() { try { return (typeof _rpPdfLang === 'function') ? _rpPdfLang() : 'en'; } catch (e) { return 'en'; } }
+function pvOpenLangPicker() {
+    const list = document.getElementById('langPickerList'), modal = document.getElementById('langPickerModal');
+    if (!list || !modal) return;
+    const cur = _pvLang();
+    list.innerHTML = AVAILABLE_LANGS.map(code => {
+        const meta = LANG_META[code], selected = code === cur;
+        const draftBadge = meta.draft ? `<span class="lang-draft-badge">${t('lang_draft_badge')}</span>` : '';
+        return `<div class="lang-list-item${selected ? ' selected' : ''}" onclick="pvSetLang('${code}')">
+            <span>${meta.native} <span class="lang-native-hint">${meta.english}</span>${draftBadge}</span>
+            ${selected ? '<svg class="lang-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>' : ''}
+        </div>`;
+    }).join('');
+    modal.style.display = 'flex';
+}
+async function pvSetLang(l) {
+    const m = document.getElementById('langPickerModal'); if (m) m.style.display = 'none';
+    if (!_pv || !_pv.rebuild || !AVAILABLE_LANGS.includes(l) || l === _pvLang()) return;
+    try { localStorage.setItem('rp_pdf_lang', l); } catch (e) { /* не критично */ }
+    await _pv.rebuild();
+}
 
 // Кнопка, открывающая этот экран: одинаковая во всех разделах
 function pvOpenBtnHtml(onclick, style) {
