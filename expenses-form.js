@@ -384,6 +384,12 @@ function expRenderList() {
         _expItems.forEach(it => { if (it.vat_deduct) (it.lines || []).forEach(l => { ded += _expC(l.vat_amount); }); });
         const dedTxt = (expTaxMode() === 'recover' && _expItems.length) ? `<span style="font-size:12.5px; color:#6b675d;">${_expEsc(_expTx('exp_tag_deduct'))}: <b>${_expEsc(formatMoney(ded / 100))}</b></span>` : '<span></span>';
         tot.innerHTML = (_expShowArch || _expListErr) ? '' : `<div style="display:flex; justify-content:space-between; align-items:center; margin:-4px 2px 8px;"><button type="button" class="pill-btn-secondary" style="padding:5px 12px; font-size:12.5px;" onclick="openExpTotals()">${_expEsc(t('exp_t_btn'))} &rsaquo;</button>${dedTxt}</div>`;
+        if (tot.innerHTML && _expItems.length) {
+            const lg = (typeof _rpPdfLang === 'function') ? _rpPdfLang().toUpperCase() : '';
+            tot.innerHTML += `<div style="display:flex; align-items:center; gap:8px; margin:0 0 10px;">
+                <button type="button" class="d2btn" style="flex:1;" onclick="expRepPdf()">${_expEsc(t('exp_rep_btn'))}</button>
+                ${lg ? `<button type="button" class="lang-pick-btn" style="min-height:30px; padding:0 12px;" onclick="expRepOpenLangPicker()" title="${_expEsc(t('rp_pdf_lang'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></svg><span>${_expEsc(lg)}</span></button>` : ''}</div>`;
+        }
     }
     if (!box) return;
     if (_expListErr) { box.innerHTML = `<p style="font-size:13px; color:#a3493d; margin:24px 0; text-align:center;">${_expEsc(t('exp_list_load_error'))}</p>`; return; }
