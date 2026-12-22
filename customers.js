@@ -477,125 +477,60 @@ function rangeLabel(range) {
 }
 
 // ==================== СВОДНЫЙ ОТЧЁТ ПО ИЗДЕЛИЯМ ЗА ПЕРИОД ====================
-function openCustomerReportPreview() {
-    const cust = customers.find(c => c.id === currentCustomerId);
-    if (!cust) return;
-    const { range, custOrders } = getCustomerOrdersForRange(cust);
-
-    if (!custOrders.length) {
-        showInfo(t('customers_no_orders_for_report'));
-        return;
-    }
-
-    // Сводим количество и сумму по каждому изделию за период
-    const byProduct = {}; // name -> { qty, sum }
-    custOrders.forEach(o => {
-        orderBillItems(o).forEach(it => {
-            if (!byProduct[it.product]) byProduct[it.product] = { qty: 0, sum: 0 };
-            byProduct[it.product].qty += Number(it.quantity) || 0;
-            byProduct[it.product].sum += (Number(it.quantity) || 0) * (Number(it.price) || 0);
-        });
-    });
-    const rows = Object.entries(byProduct).sort((a, b) => b[1].sum - a[1].sum);
-    const totalSum = rows.reduce((s, [, v]) => s + v.sum, 0);
-    const totalQty = rows.reduce((s, [, v]) => s + v.qty, 0);
-
-    // Финансовая сводка по заказам периода: скидка и НДС считаются по каждому
-    // заказу отдельно (у каждого может быть своя скидка/статус НДС) и суммируются.
-    const totalDiscount = custOrders.reduce((s, o) => s + orderDiscountAmount(o), 0);
-    const totalVat = custOrders.reduce((s, o) => s + orderVatAmount(o), 0);
-    const showVatRow = custOrders.some(orderShowsVat);   // v934: без НДС строку не показываем
-    const grandTotal = custOrders.reduce((s, o) => s + orderGrandTotal(o), 0);
-    const discountPercents = [...new Set(custOrders.map(o => o.discount || 0).filter(d => d > 0))];
-    const discountLabel = discountPercents.length === 1 ? ` (${discountPercents[0]}%)` : discountPercents.length > 1 ? ` (${t('customers_discount_varies')})` : '';
-
-    // Диапазон дат для заголовка
-    const dates = custOrders.map(o => o.date).sort();
-    const periodLabel = dates.length
-        ? (dates[0] === dates[dates.length-1] ? formatDateDMY(dates[0]) : `${formatDateDMY(dates[0])} – ${formatDateDMY(dates[dates.length-1])}`)
-        : rangeLabel(range);
-
-    let html = `
-        <div style="padding:6px;">
-            <h2 style="font-size:16px;font-weight:700;color:#1f2937;margin:0 0 2px;">${escapeHtml(cust.name)}</h2>
-            <p style="font-size:11px;color:#6b7280;margin:0 0 12px;">${t('customers_report_title')} · ${rangeLabel(range)} (${periodLabel})</p>
-            <table class="table-clean" style="width:100%;border-collapse:separate;border-spacing:0;font-size:12px;">
-                <thead><tr style="background:#e3e8df;">
-                    <th style="text-align:left;padding:4px;border-bottom:1px solid #e5e7eb;">${t('stats_col_product')}</th>
-                    <th style="text-align:right;padding:4px;border-bottom:1px solid #e5e7eb;">${t('inv_col_quantity')}</th>
-                    <th style="text-align:right;padding:4px;border-bottom:1px solid #e5e7eb;">${t('stats_col_sum')} (${CURRENCY_SYMBOLS[currentOrgCurrency] || currentOrgCurrency})</th>
-                </tr></thead><tbody>`;
-    rows.forEach(([name, v]) => {
-        html += `<tr><td style="padding:4px;border-bottom:1px solid #f3f4f6;">${escapeHtml(name)}</td><td style="text-align:right;padding:4px;border-bottom:1px solid #f3f4f6;">${v.qty}</td><td style="text-align:right;padding:4px;border-bottom:1px solid #f3f4f6;">${v.sum.toFixed(2)}</td></tr>`;
-    });
-    html += `</tbody>
-            <tfoot><tr style="font-weight:700;background:#e3e8df;">
-                <td style="padding:4px;">${t('stats_col_total')}</td>
-                <td style="text-align:right;padding:4px;">${totalQty}</td>
-                <td style="text-align:right;padding:4px;">${totalSum.toFixed(2)}</td>
-            </tr></tfoot>
-            </table>
-            <table style="width:100%;border-collapse:separate;border-spacing:0;font-size:12px;margin-top:10px;">
-                <tr><td style="padding:2px 4px;color:#6b7280;">${t('customers_sum_by_items')}</td><td style="text-align:right;padding:2px 4px;">${formatMoney(totalSum)}</td></tr>
-                ${totalDiscount > 0 ? `<tr><td style="padding:2px 4px;color:#6b7280;">${t('customers_discount_word')}${discountLabel}</td><td style="text-align:right;padding:2px 4px;color:#c0685c;">−${formatMoney(totalDiscount)}</td></tr>` : ''}
-                ${showVatRow ? `<tr><td style="padding:2px 4px;color:#6b7280;">${vatWordLabel(custOrders)}</td><td style="text-align:right;padding:2px 4px;color:#6b7280;">${formatMoney(totalVat)}</td></tr>` : ''}
-                <tr style="font-weight:700;"><td style="padding:4px;border-top:1px solid #e5e7eb;">${t('customers_total_due')}</td><td style="text-align:right;padding:4px;border-top:1px solid #e5e7eb;">${formatMoney(grandTotal)}</td></tr>
-            </table>
-            <p style="font-size:10px;color:#9ca3af;margin-top:10px;">${t('customers_orders_in_period')}: ${custOrders.length}. ${t('customers_report_footnote')}</p>
-        </div>`;
-
-    document.getElementById('customerReportContent').innerHTML = html;
-    document.querySelectorAll('#customerReportContent table').forEach(t => t.style.touchAction = 'pan-y');
-    document.getElementById('customerReportModal').style.display = 'flex';
+// v1101: кнопка отчёта в карточке клиента сразу открывает общий экран «Просмотр» (печать, отправка, сохранение, язык).
+// Тексты берутся на языке отчёта, с названиями налога по стране пекарни, как в t().
+function _crT(key, lang) {
+    const dict = (typeof I18N !== 'undefined' && I18N[lang]) || {};
+    const taxT = _taxTerms();
+    const terms = taxT && dict[key + '@tax'] !== undefined && (taxT[lang] || taxT.any);
+    if (terms) return dict[key + '@tax'].replace(/\{(tax|Tax|taxG|taxI|taxA)\}/g, (m, k) => terms[k]);
+    return tLang(key, lang);
 }
 
 let _reportPdfInProgress = false;
 
-async function downloadCustomerReportPdf() {
+async function openCustomerReportPreview() {
     if (_reportPdfInProgress) return; // защита от повторных нажатий, пока идёт обработка
-    _reportPdfInProgress = true;
-    const btn = document.getElementById('downloadReportPdfBtn');
-    if (btn) { btn.disabled = true; btn.style.opacity = '0.6'; btn.textContent = t('customers_pdf_generating_btn'); }
-
     const cust = customers.find(c => c.id === currentCustomerId);
-    if (!cust) { _reportPdfInProgress = false; if (btn) { btn.disabled = false; btn.style.opacity = ''; btn.innerHTML = icon('download') + t('customers_download_pdf_btn'); } return; }
+    if (!cust) return;
     const { range, custOrders } = getCustomerOrdersForRange(cust);
-    if (!custOrders.length) { _reportPdfInProgress = false; if (btn) { btn.disabled = false; btn.style.opacity = ''; btn.innerHTML = icon('download') + t('customers_download_pdf_btn'); } return; }
-
-    const dates = custOrders.map(o => o.date).sort();
-    const periodTag = dates.length
-        ? (dates[0] === dates[dates.length-1] ? dates[0] : `${dates[0]}_${dates[dates.length-1]}`)
-        : range;
-    const safeName = cust.name.replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '') || t('customers_fallback_name');
-    const filename = `${safeName}_${periodTag}.pdf`;
-    const periodLabel = dates.length
-        ? (dates[0] === dates[dates.length-1] ? formatDateDMY(dates[0]) : `${formatDateDMY(dates[0])} – ${formatDateDMY(dates[dates.length-1])}`)
-        : rangeLabel(range);
-
-    // Пересчитываем те же данные, что и в предпросмотре — их не храним отдельно
-    // между открытием попапа и нажатием "Скачать", чтобы не рассинхронизироваться,
-    // если пользователь успел что-то поменять в заказах, пока попап был открыт.
-    const byProduct = {};
-    custOrders.forEach(o => {
-        orderBillItems(o).forEach(it => {
-            if (!byProduct[it.product]) byProduct[it.product] = { qty: 0, sum: 0 };
-            byProduct[it.product].qty += Number(it.quantity) || 0;
-            byProduct[it.product].sum += (Number(it.quantity) || 0) * (Number(it.price) || 0);
-        });
-    });
-    const rows = Object.entries(byProduct).sort((a, b) => b[1].sum - a[1].sum);
-    const totalSum = rows.reduce((s, [, v]) => s + v.sum, 0);
-    const totalQty = rows.reduce((s, [, v]) => s + v.qty, 0);
-    const totalDiscount = custOrders.reduce((s, o) => s + orderDiscountAmount(o), 0);
-    const totalVat = custOrders.reduce((s, o) => s + orderVatAmount(o), 0);
-    const showVatRow = custOrders.some(orderShowsVat);   // v934: без НДС строку не показываем
-    const grandTotal = custOrders.reduce((s, o) => s + orderGrandTotal(o), 0);
-    const discountPercents = [...new Set(custOrders.map(o => o.discount || 0).filter(d => d > 0))];
-    const discountLabel = discountPercents.length === 1 ? ` (${discountPercents[0]}%)` : discountPercents.length > 1 ? ` (${t('customers_discount_varies')})` : '';
-    const sym = CURRENCY_SYMBOLS[currentOrgCurrency] || currentOrgCurrency;
-
+    if (!custOrders.length) { showInfo(t('customers_no_orders_for_report')); return; }
+    _reportPdfInProgress = true;
     showLoading(t('customers_pdf_generating'));
     try {
+        const lang = _rpPdfLang();
+        if (lang !== currentLang) await ensureLangLoaded(lang);
+        const L = k => _crT(k, lang);
+
+        const dates = custOrders.map(o => o.date).sort();
+        const oneDay = dates[0] === dates[dates.length-1];
+        const periodTag = oneDay ? dates[0] : `${dates[0]}_${dates[dates.length-1]}`;
+        const periodLabel = oneDay ? formatDateDMY(dates[0]) : `${formatDateDMY(dates[0])} – ${formatDateDMY(dates[dates.length-1])}`;
+        const rangeKey = { all: 'stats_range_all', week: 'stats_range_week', month: 'stats_range_month', year: 'stats_range_year', custom: 'stats_range_custom' }[range] || 'stats_range_all';
+        const safeName = cust.name.replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_+|_+$/g, '') || L('customers_fallback_name');
+        const filename = `${safeName}_${periodTag}.pdf`;
+
+        // Количество и сумма по каждому изделию за период
+        const byProduct = {};
+        custOrders.forEach(o => {
+            orderBillItems(o).forEach(it => {
+                if (!byProduct[it.product]) byProduct[it.product] = { qty: 0, sum: 0 };
+                byProduct[it.product].qty += Number(it.quantity) || 0;
+                byProduct[it.product].sum += (Number(it.quantity) || 0) * (Number(it.price) || 0);
+            });
+        });
+        const rows = Object.entries(byProduct).sort((a, b) => b[1].sum - a[1].sum);
+        const totalSum = rows.reduce((s, [, v]) => s + v.sum, 0);
+        const totalQty = rows.reduce((s, [, v]) => s + v.qty, 0);
+        // Скидка и налог считаются по каждому заказу отдельно и суммируются
+        const totalDiscount = custOrders.reduce((s, o) => s + orderDiscountAmount(o), 0);
+        const totalVat = custOrders.reduce((s, o) => s + orderVatAmount(o), 0);
+        const showVatRow = custOrders.some(orderShowsVat);   // v934: без НДС строку не показываем
+        const grandTotal = custOrders.reduce((s, o) => s + orderGrandTotal(o), 0);
+        const discountPercents = [...new Set(custOrders.map(o => o.discount || 0).filter(d => d > 0))];
+        const discountLabel = discountPercents.length === 1 ? ` (${discountPercents[0]}%)` : discountPercents.length > 1 ? ` (${L('customers_discount_varies')})` : '';
+        const sym = CURRENCY_SYMBOLS[currentOrgCurrency] || currentOrgCurrency;
+
         const pdf = await createPdfDoc();
         const pageW = pdf.internal.pageSize.getWidth();
         const marginX = 14;
@@ -603,15 +538,15 @@ async function downloadCustomerReportPdf() {
         pdf.setFontSize(15); pdf.setFont('Roboto', 'bold');
         pdf.text(cust.name, marginX, 18);
         pdf.setFontSize(10); pdf.setFont('Roboto', 'normal'); pdf.setTextColor(...PDF_COLORS.textGray);
-        pdf.text(`${t('customers_report_title')} · ${rangeLabel(range)} (${periodLabel})`, marginX, 24);
+        pdf.text(`${L('customers_report_title')} · ${L(rangeKey)} (${periodLabel})`, marginX, 24);
         pdf.setTextColor(...PDF_COLORS.textDark);
 
         pdf.autoTable({
             startY: 30,
             margin: { left: marginX, right: marginX },
-            head: [[t('stats_col_product'), t('inv_col_quantity'), `${t('stats_col_sum')} (${sym})`]],
+            head: [[L('stats_col_product'), L('inv_col_quantity'), `${L('stats_col_sum')} (${sym})`]],
             body: rows.map(([name, v]) => [name, String(v.qty), v.sum.toFixed(2)]),
-            foot: [[t('stats_col_total'), String(totalQty), totalSum.toFixed(2)]],
+            foot: [[L('stats_col_total'), String(totalQty), totalSum.toFixed(2)]],
             headStyles: PDF_TABLE_HEAD_STYLE,
             footStyles: { fillColor: PDF_COLORS.sageLight, textColor: PDF_COLORS.textDark, fontStyle: 'bold', font: 'Roboto' },
             columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' } },
@@ -619,9 +554,9 @@ async function downloadCustomerReportPdf() {
         });
 
         let y = pdf.lastAutoTable.finalY + 8;
-        const summaryRows = [[t('customers_sum_by_items'), formatMoney(totalSum)]];
-        if (totalDiscount > 0) summaryRows.push([`${t('customers_discount_word')}${discountLabel}`, '−' + formatMoney(totalDiscount)]);
-        if (showVatRow) summaryRows.push([vatWordLabel(custOrders), formatMoney(totalVat)]);
+        const summaryRows = [[L('customers_sum_by_items'), formatMoney(totalSum)]];
+        if (totalDiscount > 0) summaryRows.push([`${L('customers_discount_word')}${discountLabel}`, '−' + formatMoney(totalDiscount)]);
+        if (showVatRow) summaryRows.push([vatWordLabel(custOrders).replace(t('customers_vat_word'), L('customers_vat_word')), formatMoney(totalVat)]);
 
         pdf.autoTable({
             startY: y,
@@ -635,14 +570,15 @@ async function downloadCustomerReportPdf() {
         pdf.setDrawColor(229, 231, 235); pdf.line(marginX, y, pageW - marginX, y);
         y += 6;
         pdf.setFontSize(12); pdf.setFont('Roboto', 'bold'); pdf.setTextColor(...PDF_COLORS.textDark);
-        pdf.text(t('customers_total_due'), marginX, y);
+        pdf.text(L('customers_total_due'), marginX, y);
         pdf.text(formatMoney(grandTotal), pageW - marginX, y, { align: 'right' });
 
         y += 10;
         pdf.setFontSize(8.5); pdf.setFont('Roboto', 'normal'); pdf.setTextColor(...PDF_COLORS.textGray);
-        pdf.text(`${t('customers_orders_in_period')}: ${custOrders.length}. ${t('customers_report_footnote')}`, marginX, y, { maxWidth: pageW - marginX * 2 });
+        pdf.text(`${L('customers_orders_in_period')}: ${custOrders.length}. ${L('customers_report_footnote')}`, marginX, y, { maxWidth: pageW - marginX * 2 });
 
-        await pdfSaveOrShare(pdf, filename);
+        hideLoading();
+        await openPdfPreview(pdf, filename, { rebuild: openCustomerReportPreview });
     } catch (e) {
         console.error(e);
         showInfo(t('customers_pdf_error_prefix') + (e && e.message ? e.message : t('customers_pdf_error_unknown')) + t('customers_pdf_error_suffix'));
@@ -650,7 +586,6 @@ async function downloadCustomerReportPdf() {
     finally {
         hideLoading();
         _reportPdfInProgress = false;
-        if (btn) { btn.disabled = false; btn.style.opacity = ''; btn.innerHTML = icon('download') + t('customers_download_pdf_btn'); }
     }
 }
 
