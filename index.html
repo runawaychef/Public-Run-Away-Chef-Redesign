@@ -346,7 +346,7 @@
         }
 
         /* ── FAB кнопка "+" — создание новой записи ── */
-        #fabAddBtn {
+        #fabAddBtn, #expFab {
             position: fixed; right: var(--hdr-icons-right); bottom: calc(88px + env(safe-area-inset-bottom));
             width: 56px; height: 56px; border-radius: 50%;
             background: linear-gradient(135deg, #8fa885, #7c9473);
@@ -357,8 +357,13 @@
             animation: fabIn 0.25s cubic-bezier(0.34,1.56,0.64,1) both;
             transition: box-shadow 0.2s, transform 0.2s;
         }
-        #fabAddBtn:active { transform: scale(0.92); box-shadow: 0 2px 8px rgba(124,148,115,0.35); }
-        #fabAddBtn.hidden { display: none; }
+        #expFab:active, #fabAddBtn:active { transform: scale(0.92); box-shadow: 0 2px 8px rgba(124,148,115,0.35); }
+        #fabAddBtn.hidden, #expFab.hidden { display: none; }
+        .exp-kind { background:#fff; border:1px solid #e4e0d4; border-radius:12px; padding:10px 12px; margin-bottom:8px; cursor:pointer; }
+        .exp-kind.on { border:2px solid #7c9473; padding:9px 11px; }
+        .exp-kind b { font-size:15px; color:#322f28; font-weight:600; }
+        .exp-kind small { display:block; font-size:12.5px; color:#8d887b; margin-top:2px; line-height:1.35; }
+        .exp-kind em { float:right; font-style:normal; font-size:11.5px; color:#4f6349; }
         @keyframes fabIn {
             from { opacity: 0; transform: scale(0.5) translateY(20px); }
             to   { opacity: 1; transform: scale(1) translateY(0); }
@@ -3588,6 +3593,15 @@ function hideSplashScreen() {
         <input id="editIssueDateInput" type="hidden">
         <input id="editDueDateInput" type="hidden">
 
+        <!-- Выбор типа нового расхода: чек / счёт-фактура с НДС / счёт-фактура без НДС (v1090, expenses-form.js) -->
+        <div id="expNewModal" class="modal" onclick="if (event.target === this) expNewClose()">
+            <div class="modal-content" style="max-width:340px;">
+                <h2 class="text-sm font-semibold mb-2 text-gray-800" data-i18n="exp_f_title_new">Новый расход</h2>
+                <div id="expNewList"></div>
+                <button onclick="expNewClose()" class="pill-btn-secondary w-full justify-center mt-3" data-i18n="company_logo_crop_cancel">Отмена</button>
+            </div>
+        </div>
+
         <!-- Выбор "второго" языка переключателя (кроме английского — он всегда доступен) -->
         <div id="langPickerModal" class="modal">
             <div class="modal-content" style="max-width:340px;">
@@ -5140,6 +5154,9 @@ function hideSplashScreen() {
                 <div id="docs2ExpDdCat" class="filter-dropdown hidden" style="left:0; right:auto; min-width:230px;"></div>
                 <div id="docs2ExpDdSup" class="filter-dropdown hidden" style="left:0; right:auto; min-width:230px;"></div>
                 <div id="docs2ExpDdSort" class="filter-dropdown hidden" style="left:0; right:auto; min-width:200px;"></div>
+                <button id="expFab" class="hidden" type="button" onclick="openExpNew()" title="Новый расход">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                </button>
             </div>
         </div>
         <!-- ===== «Расходы» — итоги за период (v1086, expenses-form.js) ===== -->
@@ -5167,14 +5184,12 @@ function hideSplashScreen() {
                 </div>
                 <div class="bg-white p-2 rounded-xl shadow-md mb-3" style="padding-bottom:12px;">
                     <div id="expFTitle" class="cd-title" style="margin:2px 2px 10px;"></div>
-                    <div class="cd-seg">
-                        <button type="button" id="expFTypeInvoiceBtn" onclick="expFSetType('invoice')">Счёт-фактура</button>
-                        <button type="button" id="expFTypeReceiptBtn" onclick="expFSetType('receipt')" data-i18n="exp_type_receipt">Чек</button>
-                    </div>
+                    <div id="expFKind" style="display:inline-block; font-size:13px; font-weight:600; color:#4f6349; background:#e3e8df; border-radius:999px; padding:4px 12px; margin:0 2px 10px;"></div>
                     <div class="mb-2">
                         <label id="expFSupLabel" class="table-text text-gray-500" data-i18n="exp_f_supplier">Контрагент</label>
                         <select id="expFSupplier" onchange="expFSupplierChanged()" class="border p-0.5 rounded-xl w-full table-text"></select>
                         <button type="button" onclick="expFNewSupplier()" style="font-size:12.5px; color:#4f6349; margin:3px 2px 0;" data-i18n="exp_f_supplier_new">+ Новый контрагент</button>
+                        <div id="expFForeignHint" class="hidden" style="font-size:12.5px; color:#a3493d; margin:4px 2px 0; line-height:1.4;"></div>
                     </div>
                     <div class="mb-2">
                         <label class="table-text text-gray-500" data-i18n="exp_f_category">Категория</label>
@@ -5218,7 +5233,7 @@ function hideSplashScreen() {
                         <button type="button" id="expFCheckBtn" onclick="expFCheckOpen()" style="font-size:12.5px; color:#4f6349; margin:2px 2px 0;" data-i18n="exp_f_check_btn">+ Сверить с итогом документа</button>
                         <div id="expFCheckWrap" class="hidden" style="margin-top:4px;">
                             <label class="table-text text-gray-500" data-i18n="exp_f_total_doc">Итого по документу (для сверки)</label>
-                            <input id="expFDocTotal" type="text" inputmode="decimal" autocomplete="off" oninput="expFDirty(); expUpdateTotals()" class="border p-0.5 rounded-xl w-full table-text">
+                            <input id="expFDocTotal" type="text" inputmode="decimal" autocomplete="off" oninput="expFDirty(); expUpdateTotals()" onblur="expFCheckBlur()" class="border p-0.5 rounded-xl w-full table-text">
                             <div id="expFMatch" class="hidden" style="font-size:13px; font-weight:600; margin:3px 2px 0;"></div>
                         </div>
                     </div>
@@ -5314,7 +5329,7 @@ function hideSplashScreen() {
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
                         <span data-i18n="common_back">Назад</span>
                     </button>
-                    <h2 class="text-gray-800" style="font-size:15px; font-weight:600; margin:0 0 0 auto;" data-i18n="docs2_all" id="docs2AllTitle">Исходящие</h2>
+                    <h2 class="text-gray-800" style="font-size:15px; font-weight:600; margin:0 0 0 auto;" data-i18n="docs2_all" id="docs2AllTitle">Все документы</h2>
                 </div>
                 <div id="docs2All" style="padding-top:2px; padding-bottom:24px;"></div>
                 <div id="docs2AdCust" class="filter-dropdown hidden" style="left:0; right:auto; min-width:230px;"></div>
@@ -5973,7 +5988,7 @@ function hideSplashScreen() {
 <script src="documents2.js?v=62"></script>
     <script src="docreport.js?v=8"></script>
 <script src="expenses.js?v=5"></script>
-<script src="expenses-form.js?v=8"></script>
+<script src="expenses-form.js?v=9"></script>
 <script src="bank.js?v=17"></script>
 <script src="stats.js?v=51"></script>
 <script src="history.js?v=12"></script>

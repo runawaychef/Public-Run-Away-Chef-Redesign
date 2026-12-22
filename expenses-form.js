@@ -45,6 +45,7 @@ let _expLoadedLineIds = [];
 let _expLastNewSup = null;       // id контрагента, созданного из формы
 let _expFormFiles = [];           // сохранённые файлы документа: { id, path, name, mime, size }
 let _expFormPend = [];            // выбранные, но ещё не загруженные: { blob, name, mime, size, url }
+let _expPlainInv = false;         // счёт-фактура БЕЗ налога: простая форма (одна сумма), для пекарен с налогом
 let _expCheckOpen = false;        // открыто поле «Итого по документу» (сверка)
 let _expFormFilesDel = [];        // сохранённые, помеченные на удаление (id), применится при «Сохранить»
 let _expFilesSeq = 0;
@@ -315,6 +316,14 @@ async function expListToggleArchive() {
 
 function _expSupName(id) { const s = _expSuppliers.find(x => x.id === id); return s ? s.name : ''; }
 function _expCatName(id) { const c = _expCats.find(x => x.id === id); return c ? c.name : ''; }
+// Подпись типа в строке списка: у пекарни с налогом счёт без налога (одна строка без ставки) — «Счёт-фактура без НДС»
+function _expRowTypeLabel(it) {
+    if (it.doc_type === 'receipt') return t('exp_type_receipt');
+    if (expTaxMode() !== 'recover') return t('exp_type_invoice');
+    const ls = it.lines || [];
+    const plain = !it.reverse_charge && ls.length > 0 && ls.every(l => l.rate == null && _expC(l.vat_amount) === 0);
+    return plain ? _expTx('exp_kind_novat') : t('exp_type_invoice_vat');
+}
 function _expTypeLabel(type) {
     if (type === 'receipt') return t('exp_type_receipt');
     return t(expTaxMode() === 'recover' ? 'exp_type_invoice_vat' : 'exp_type_invoice');
@@ -348,9 +357,9 @@ function expRenderList() {
             ${btn('', _expShowArch, 'expListToggleArchive()', t(_expShowArch ? 'exp_sup_archive_hide' : 'exp_list_arch_show'), _EXP_ICONS.arch)}</div>
             <div class="view-toggle-pill">
             ${btn('', allOpen, 'expToggleAll()', t(allOpen ? 'docs2_collapse' : 'docs2_expand'), allOpen ? _EXP_ICONS.col : _EXP_ICONS.exp)}
-            ${btn('', _expSort !== 'sum', "toggleFilterDropdown('docs2ExpDdSort')", t('exp_sort_title'), _EXP_ICONS.sort)}</div>
-            <button type="button" onclick="openExpForm(null)" class="pill-btn" style="margin-left:auto;">+ <span>${_expEsc(t('exp_new'))}</span></button>`;
+            ${btn('', _expSort !== 'sum', "toggleFilterDropdown('docs2ExpDdSort')", t('exp_sort_title'), _EXP_ICONS.sort)}</div>`;
     }
+    document.getElementById('expFab')?.classList.toggle('hidden', _expShowArch || _expListErr);
     if (!_expListLoaded) { if (box) box.innerHTML = ''; if (tiles) tiles.innerHTML = ''; if (tot) tot.innerHTML = ''; return; }
     if (tiles) {
         const ym = _expMonth || _expCurMonth();
@@ -385,7 +394,7 @@ function expRenderList() {
     const row = it => {
         const cat = _expCatName(it.category_id) || '\u2014';
         const vatSum = (it.lines || []).reduce((s, l) => s + _expC(l.vat_amount), 0);
-        const tags = ['EXP-' + it.internal_number, _expTypeLabel(it.doc_type)];
+        const tags = ['EXP-' + it.internal_number, _expRowTypeLabel(it)];
         if (it.reverse_charge) tags.push(t('exp_tag_reverse'));
         else if (it.vat_deduct && vatSum > 0) tags.push(_expTx('exp_tag_deduct'));
         const dn = [formatDateDM(it.doc_date, false), it.supplier_doc_number].filter(x => x).join(' \u00b7 ');
@@ -449,6 +458,7 @@ function _expPayerOnDate(iso) {
 function _expDefaultDeduct() {
     if (expTaxMode() !== 'recover') return false;
     if (_expFormType === 'receipt' && !_expRcptLines) return false;
+    if (_expFormType === 'invoice' && _expPlainInv) return false;
     const catId = Number(_expV('expFCategory')) || null;
     if (_expCatMode(catId) !== 'deduct') return false;
     return _expPayerOnDate(_expV('expFDocDate'));
@@ -457,17 +467,22 @@ function _expDefaultDeduct() {
 function _expUsesLines() {
     if (_expForceLines) return true;
     if (expTaxMode() !== 'recover') return false;
-    return _expFormType === 'invoice' || _expRcptLines;
+    if (_expFormType === 'invoice') return !_expPlainInv;
+    return _expRcptLines;
 }
 
-function openExpForm(id) {
+function openExpForm(id, kind) {
     if (!expAllowed()) return;
     const it = (id == null) ? null : _expItems.find(x => x.id === id);
     if (id != null && !it) { showInfo(t('exp_f_load_error')); return; }
     if (!it && !_expCats.some(c => !c.archived_at)) { showInfo(t('exp_need_cats')); return; }
     _expFormId = it ? it.id : null;
     _expFormNumber = it ? it.internal_number : null;
-    _expFormType = it ? it.doc_type : 'invoice';
+    _expFormType = it ? it.doc_type : (kind === 'receipt' ? 'receipt' : 'invoice');
+    if (it) {
+        const ls0 = it.lines || [];
+        _expPlainInv = it.doc_type === 'invoice' && !it.reverse_charge && ls0.length > 0 && ls0.every(l => l.rate == null && _expC(l.vat_amount) === 0);
+    } else _expPlainInv = (kind || (expTaxMode() === 'recover' ? 'vat' : 'plain')) === 'plain';
     _expCatTouched = !!it;
     _expDeductTouched = !!it;
     _expLastNewSup = null;
@@ -525,16 +540,20 @@ function _expSupplierIsForeign() {
     const s = _expSuppliers.find(x => x.id === _expSel('expFSupplier'));
     return !!(s && s.is_foreign);
 }
-function _expIsReverse() { return expTaxMode() === 'recover' && _expFormType === 'invoice' && _expSupplierIsForeign(); }
+function _expIsReverse() { return expTaxMode() === 'recover' && _expFormType === 'invoice' && !_expPlainInv && _expSupplierIsForeign(); }
 
 function expFormRender() {
     const mode = expTaxMode();
     const usesLines = _expUsesLines();
     const inv = _expFormType === 'invoice';
-    document.getElementById('expFTypeInvoiceBtn')?.classList.toggle('active', inv);
-    document.getElementById('expFTypeReceiptBtn')?.classList.toggle('active', !inv);
-    const invBtn = document.getElementById('expFTypeInvoiceBtn');
-    if (invBtn) invBtn.textContent = _expTypeLabel('invoice');
+    const kindEl = document.getElementById('expFKind');
+    if (kindEl) kindEl.textContent = _expKindName(_expCurKind());
+    const fh = document.getElementById('expFForeignHint');
+    if (fh) {
+        const show = mode === 'recover' && inv && _expPlainInv && _expSupplierIsForeign();
+        fh.classList.toggle('hidden', !show);
+        fh.textContent = show ? _expTx('exp_f_foreign_hint') : '';
+    }
     const supLbl = document.getElementById('expFSupLabel');
     if (supLbl) supLbl.textContent = t(inv ? 'exp_f_supplier' : 'exp_f_supplier_opt');
     const dd = document.getElementById('expFDocDateLbl');
@@ -546,7 +565,7 @@ function expFormRender() {
     document.getElementById('expFAmountWrap')?.classList.toggle('hidden', usesLines);
     document.getElementById('expFRcptVatBtn')?.classList.toggle('hidden', !(mode === 'recover' && !inv && !_expRcptLines));
     document.getElementById('expFTotalsWrap')?.classList.toggle('hidden', !(usesLines && inv));
-    document.getElementById('expFDeductWrap')?.classList.toggle('hidden', !(mode === 'recover'));
+    document.getElementById('expFDeductWrap')?.classList.toggle('hidden', !(mode === 'recover') || (inv && _expPlainInv));
     const rcptBtn = document.getElementById('expFRcptVatBtn');
     if (rcptBtn) rcptBtn.textContent = _expTx('exp_f_rcpt_vat');
     const sl = document.getElementById('expFSumLbl');
@@ -641,12 +660,6 @@ function expFCheckOpen() {
     document.getElementById('expFDocTotal')?.focus();
 }
 
-function expFSetType(type) {
-    _expFormType = type === 'receipt' ? 'receipt' : 'invoice';
-    _expFormDirty = true;
-    if (!_expDeductTouched) _expDeduct = _expDefaultDeduct();
-    expFormRender();
-}
 function expFSupplierChanged() {
     _expFormDirty = true;
     const s = _expSuppliers.find(x => x.id === _expSel('expFSupplier'));
@@ -742,7 +755,7 @@ function expFormCollect() {
         doc_date: docDate,
         purchase_date: inv ? (_expV('expFPurchDate') || null) : null,
         doc_total: docTotal,
-        vat_deduct: mode === 'recover' ? !!_expDeduct : false,
+        vat_deduct: (mode === 'recover' && !(inv && _expPlainInv)) ? !!_expDeduct : false,
         reverse_charge: reverse,
         note: _expV('expFNote') || null
     };
@@ -1046,6 +1059,52 @@ async function _expFilesApply() {
     }
     _expFormPend = rest;
     return { failed };
+}
+
+// ==================== Выбор типа нового расхода (v1090) ====================
+// Тип выбирается при создании (плавающий «+» в списке) и после сохранения не меняется: исправить можно только через архив и новый ввод.
+// Пекарня с налогом: «Чек», «Счёт-фактура с НДС» (ставки, вычет), «Счёт-фактура без НДС» (простая форма, одна сумма).
+// Пекарня без налога: «Чек» и «Счёт» (обе простые). В базе по-прежнему doc_type = invoice | receipt; «без налога» определяется строками (ставка пустая, налог 0).
+const EXP_LAST_KIND_KEY = 'expLastKindV1';
+function _expKinds() { return expTaxMode() === 'recover' ? ['receipt', 'vat', 'plain'] : ['receipt', 'plain']; }
+function _expCurKind() { return _expFormType === 'receipt' ? 'receipt' : (_expPlainInv ? 'plain' : 'vat'); }
+function _expKindName(k) {
+    if (k === 'receipt') return t('exp_type_receipt');
+    if (expTaxMode() !== 'recover') return t('exp_type_invoice');
+    return _expTx(k === 'vat' ? 'exp_kind_vat' : 'exp_kind_novat');
+}
+function _expKindHint(k) {
+    if (k === 'receipt') return t('exp_new_receipt_d');
+    if (expTaxMode() !== 'recover') return t('exp_new_invoice_d');
+    return _expTx(k === 'vat' ? 'exp_new_vat_d' : 'exp_new_novat_d');
+}
+function _expLastKind() {
+    try { const v = localStorage.getItem(EXP_LAST_KIND_KEY); return _expKinds().includes(v) ? v : null; } catch (e) { return null; }
+}
+function openExpNew() {
+    if (!expAllowed()) return;
+    if (!_expCats.some(c => !c.archived_at)) { showInfo(t('exp_need_cats')); return; }
+    const last = _expLastKind();
+    const list = document.getElementById('expNewList'), modal = document.getElementById('expNewModal');
+    if (!list || !modal) { openExpForm(null); return; }
+    list.innerHTML = _expKinds().map(k => `<div class="exp-kind${k === last ? ' on' : ''}" role="button" tabindex="0" onclick="expNewPick('${k}')">
+        ${k === last ? `<em>${_expEsc(t('exp_new_last'))}</em>` : ''}<b>${_expEsc(_expKindName(k))}</b><small>${_expEsc(_expKindHint(k))}</small></div>`).join('');
+    modal.style.display = 'flex';
+}
+function expNewClose() { const m = document.getElementById('expNewModal'); if (m) m.style.display = 'none'; }
+function expNewPick(kind) {
+    expNewClose();
+    if (!_expKinds().includes(kind)) return;
+    try { localStorage.setItem(EXP_LAST_KIND_KEY, kind); } catch (e) { /* не критично */ }
+    openExpForm(null, kind);
+}
+// Поле «Итого по документу» открыто случайно и осталось пустым — через долю секунды сворачивается обратно в ссылку
+// (с задержкой, чтобы не сдвинуть то, во что человек как раз тапнул)
+function expFCheckBlur() {
+    setTimeout(() => {
+        const active = (typeof document !== 'undefined' && document.activeElement) ? document.activeElement.id : '';
+        if (_expCheckOpen && active !== 'expFDocTotal' && _expV('expFDocTotal') === '') { _expCheckOpen = false; expFormRender(); }
+    }, 300);
 }
 
 // ==================== Итоги за период и плитка «Расходы» (этап 4, v1086) ====================
