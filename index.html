@@ -364,6 +364,15 @@
         .exp-kind b { font-size:15px; color:#322f28; font-weight:600; }
         .exp-kind small { display:block; font-size:12.5px; color:#8d887b; margin-top:2px; line-height:1.35; }
         .exp-kind em { float:right; font-style:normal; font-size:11.5px; color:#4f6349; }
+        /* v1092: окно «Сделать фото / Выбрать файл», выбор в карточке расхода, плитки периода */
+        .exp-src { display:flex; align-items:center; gap:12px; }
+        .exp-src .ic { width:40px; height:40px; border-radius:50%; background:#e3ebdf; color:#4f6349; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+        .exp-src .ic svg { width:22px; height:22px; }
+        #docs2ExpFormPage .exp-pick { min-height:30px; text-align:left; gap:8px; }
+        #docs2ExpFormPage .exp-pick span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        #docs2ExpTiles .exl { display:flex; justify-content:space-between; align-items:baseline; gap:4px; white-space:nowrap; overflow:hidden; }
+        #docs2ExpTiles .exl i { font-style:normal; font-size:20px; font-weight:600; color:#9a9488; }
+        #docs2ExpTiles .exl strong { font-size:18px; font-weight:800; color:#322f28; margin-left:auto; }
         @keyframes fabIn {
             from { opacity: 0; transform: scale(0.5) translateY(20px); }
             to   { opacity: 1; transform: scale(1) translateY(0); }
@@ -3602,6 +3611,22 @@ function hideSplashScreen() {
             </div>
         </div>
 
+        <!-- Откуда взять фото документа расхода (v1092, expenses-form.js) -->
+        <div id="expFileModal" class="modal" onclick="if (event.target === this) expFilePickClose()">
+            <div class="modal-content" style="max-width:340px;">
+                <h2 class="text-sm font-semibold mb-2 text-gray-800" data-i18n="exp_file_title">Фото или скан документа</h2>
+                <div class="exp-kind exp-src" role="button" tabindex="0" onclick="expFilePickFrom('cam')">
+                    <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
+                    <span><b data-i18n="exp_file_cam_t">Сделать фото</b><small data-i18n="exp_file_cam_d">Открыть камеру</small></span>
+                </div>
+                <div class="exp-kind exp-src" role="button" tabindex="0" onclick="expFilePickFrom('file')">
+                    <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h6l2 2h10v11H3z"/></svg></span>
+                    <span><b data-i18n="exp_file_pick_t">Выбрать файл</b><small data-i18n="exp_file_pick_d">Фото или PDF из телефона</small></span>
+                </div>
+                <button onclick="expFilePickClose()" class="pill-btn-secondary w-full justify-center mt-3" data-i18n="company_logo_crop_cancel">Отмена</button>
+            </div>
+        </div>
+
         <!-- Выбор "второго" языка переключателя (кроме английского — он всегда доступен) -->
         <div id="langPickerModal" class="modal">
             <div class="modal-content" style="max-width:340px;">
@@ -5187,13 +5212,16 @@ function hideSplashScreen() {
                     <div id="expFKind" style="display:inline-block; font-size:13px; font-weight:600; color:#4f6349; background:#e3e8df; border-radius:999px; padding:4px 12px; margin:0 2px 10px;"></div>
                     <div class="mb-2">
                         <label id="expFSupLabel" class="table-text text-gray-500" data-i18n="exp_f_supplier">Контрагент</label>
-                        <select id="expFSupplier" onchange="expFSupplierChanged()" class="border p-0.5 rounded-xl w-full table-text"></select>
-                        <button type="button" onclick="expFNewSupplier()" style="font-size:12.5px; color:#4f6349; margin:3px 2px 0;" data-i18n="exp_f_supplier_new">+ Новый контрагент</button>
+                        <select id="expFSupplier" onchange="expFSupplierChanged()" class="hidden"></select>
+                        <button type="button" id="expFSupplierBtn" class="field-select-btn exp-pick" onclick="event.stopPropagation(); expPickOpen('expFSupplier')"><span id="expFSupplierLabel">—</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg></button>
+                        <div id="expFSupDd" class="filter-dropdown hidden"></div>
                         <div id="expFForeignHint" class="hidden" style="font-size:12.5px; color:#a3493d; margin:4px 2px 0; line-height:1.4;"></div>
                     </div>
                     <div class="mb-2">
                         <label class="table-text text-gray-500" data-i18n="exp_f_category">Категория</label>
-                        <select id="expFCategory" onchange="expFCategoryChanged()" class="border p-0.5 rounded-xl w-full table-text"></select>
+                        <select id="expFCategory" onchange="expFCategoryChanged()" class="hidden"></select>
+                        <button type="button" id="expFCategoryBtn" class="field-select-btn exp-pick" onclick="event.stopPropagation(); expPickOpen('expFCategory')"><span id="expFCategoryLabel">—</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg></button>
+                        <div id="expFCatDd" class="filter-dropdown hidden"></div>
                     </div>
                     <div class="grid grid-cols-2 gap-1 mb-2">
                         <div>
@@ -5250,6 +5278,7 @@ function hideSplashScreen() {
                         <label class="table-text text-gray-500" data-i18n="exp_file_title">Фото или скан документа</label>
                         <div id="expFFiles"></div>
                         <input id="expFFileInput" type="file" accept="image/*,application/pdf" multiple class="hidden" onchange="expFileChosen(this)">
+                        <input id="expFCamInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="expFileChosen(this)">
                         <button type="button" id="expFFileAdd" onclick="expFilePick()" style="font-size:12.5px; color:#4f6349; margin:2px 2px 0;" data-i18n="exp_file_add">+ Добавить фото или PDF</button>
                         <div style="font-size:12px; color:#9a9488; margin:3px 2px 0; line-height:1.4;" data-i18n="exp_file_hint">Необязательно, для удобства. Хранение бумажных оригиналов остаётся на вас.</div>
                     </div>
@@ -5962,7 +5991,7 @@ function hideSplashScreen() {
 <script src="dates.js?v=14"></script>
     <script src="money.js?v=22"></script>
     <script src="countries.js?v=8"></script>
-    <script src="i18n-core.js?v=297"></script>
+    <script src="i18n-core.js?v=298"></script>
     <script src="supabaseClient.js?v=7"></script>
     <script src="cache.js?v=27"></script>
     <script src="auth.js?v=37"></script>
@@ -5988,7 +6017,7 @@ function hideSplashScreen() {
 <script src="documents2.js?v=62"></script>
     <script src="docreport.js?v=8"></script>
 <script src="expenses.js?v=5"></script>
-<script src="expenses-form.js?v=10"></script>
+<script src="expenses-form.js?v=11"></script>
 <script src="expenses-report.js?v=1"></script>
 <script src="bank.js?v=17"></script>
 <script src="stats.js?v=51"></script>

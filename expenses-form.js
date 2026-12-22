@@ -375,9 +375,10 @@ function expRenderList() {
             const ar = (d, ch) => `<span class="expar" role="button" aria-label="${ch}" onclick="event.stopPropagation(); expMonthShift(${d})">${ch}</span>`;
             const head = on ? `<small style="display:flex; align-items:center; justify-content:space-between; white-space:nowrap;">${ar(-1, '&lsaquo;')}<span style="overflow:hidden; text-overflow:ellipsis;">${_expEsc(lab)}</span>${ar(1, '&rsaquo;')}</small>`
                 : `<small style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${_expEsc(lab)}</small>`;
-            return `<div id="expPer${mode}" role="button" tabindex="0" class="d2chip${on ? ' on' : ''}" onclick="expSetPeriod('${mode}')">${head}<b>${n}</b><span${sTxt.length > 10 ? ' style="font-size:12px;"' : ''}>${_expEsc(sTxt)}</span></div>`;
+            return `<div id="expPer${mode}" role="button" tabindex="0" class="d2chip${on ? ' on' : ''}" onclick="expSetPeriod('${mode}')">${head}<div class="exl"><i>${n}</i><strong>${_expEsc(sTxt)}</strong></div></div>`;
         };
         tiles.innerHTML = tile('month') + tile('quarter') + tile('year');
+        _expFitTiles();
     }
     if (tot) {
         let ded = 0;
@@ -428,6 +429,7 @@ function _expFillSupplierSelect(selected) {
     if (cur && cur.archived_at) html += `<option value="${Number(cur.id)}">${_expEsc(t('exp_sup_cat_arch').replace('{name}', cur.name))}</option>`;
     sel.innerHTML = html;
     sel.value = (selected != null && _expSuppliers.some(s => s.id === selected)) ? String(selected) : '';
+    if (sel.id === 'expFSupplier') _expSyncPick('expFSupplier');
 }
 function _expFillCategorySelect(selected) {
     const sel = document.getElementById('expFCategory');
@@ -437,6 +439,7 @@ function _expFillCategorySelect(selected) {
     if (cur && cur.archived_at) html += `<option value="${Number(cur.id)}">${_expEsc(t('exp_sup_cat_arch').replace('{name}', cur.name))}</option>`;
     sel.innerHTML = html;
     sel.value = (selected != null && _expCats.some(c => c.id === selected)) ? String(selected) : '';
+    _expSyncPick('expFCategory');
 }
 function _expFillRateList() {
     const dl = document.getElementById('expRateList');
@@ -540,6 +543,60 @@ function openExpForm(id, kind) {
 
 function _expNewLine() { return { rate: _expDefaultRate(), net: '', vat: '', vatTouched: false }; }
 
+// ---------- Выбор контрагента и категории списком в стиле фильтров (v1092) ----------
+// Значение по-прежнему живёт в скрытом <select>: вся логика формы читает его, здесь только вид.
+const _EXP_PICK = { expFSupplier: 'expFSupDd', expFCategory: 'expFCatDd' };
+function _expSyncPick(selId) {
+    const sel = document.getElementById(selId), lbl = document.getElementById(selId + 'Label');
+    if (!sel || !lbl || !sel.options) return;
+    const o = sel.options[sel.selectedIndex];
+    lbl.textContent = o ? o.textContent : '';
+}
+function expPickOpen(selId) {
+    const sel = document.getElementById(selId), dd = document.getElementById(_EXP_PICK[selId]);
+    if (!sel || !dd) return;
+    const CHK = '<svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg>';
+    let html = Array.from(sel.options).map(o => `<div class="status-option${o.value === sel.value ? ' selected' : ''}" data-v="${_expEsc(o.value)}" onclick="expPickSet('${selId}', this.getAttribute('data-v'))"><span>${_expEsc(o.textContent)}</span>${CHK}</div>`).join('');
+    if (selId === 'expFSupplier') html += `<div class="status-option" style="color:#4f6349;" onclick="closeAllFilterDropdowns(); expFNewSupplier()"><span>${_expEsc(t('exp_f_supplier_new'))}</span></div>`;
+    dd.innerHTML = html;
+    toggleFilterDropdown(_EXP_PICK[selId], document.getElementById(selId + 'Btn'));
+}
+function expPickSet(selId, v) {
+    const sel = document.getElementById(selId);
+    closeAllFilterDropdowns();
+    if (!sel || sel.value === v) return;
+    sel.value = v;
+    _expSyncPick(selId);
+    if (selId === 'expFSupplier') expFSupplierChanged(); else expFCategoryChanged();
+}
+// Список висит поверх страницы: при прокрутке и изменении высоты экрана (ушла клавиатура) идёт за своей кнопкой
+function _expPickFollow() {
+    Object.keys(_EXP_PICK).forEach(selId => {
+        const dd = document.getElementById(_EXP_PICK[selId]), btn = document.getElementById(selId + 'Btn');
+        if (dd && btn && !dd.classList.contains('hidden')) positionPortalDropdown(dd, btn);
+    });
+}
+if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('scroll', e => { if (!(e.target && e.target.classList && e.target.classList.contains('filter-dropdown'))) _expPickFollow(); }, { capture: true, passive: true });
+    window.addEventListener('resize', _expPickFollow);
+}
+
+// ---------- Плитки периода: число слева, сумма справа; крупная сумма уменьшается, пока не поместится (v1092) ----------
+function _expFitTiles() {
+    const box = document.getElementById('docs2ExpTiles');
+    if (!box || !box.querySelectorAll) return;
+    box.querySelectorAll('.exl').forEach(line => {
+        const n = line.querySelector('i'), s = line.querySelector('strong');
+        if (!n || !s || !line.clientWidth) return;
+        n.style.fontSize = ''; s.style.fontSize = '';
+        for (let f = 18; f > 11 && line.scrollWidth > line.clientWidth; ) {
+            f -= 0.5;
+            s.style.fontSize = f + 'px';
+            if (f < 15) n.style.fontSize = '16px';
+        }
+    });
+}
+
 // ---------- Форма: отрисовка ----------
 function _expSel(id) { return Number(_expV(id)) || null; }
 function _expSupplierIsForeign() {
@@ -601,6 +658,7 @@ function _expFillSupplierSelectKeep() {
     // меняется только подпись «пустого» пункта (чек: «Не указан», счёт: «Выберите»)
     const first = sel.options[0];
     if (first && first.value === '') first.textContent = t(_expFormType === 'receipt' ? 'exp_f_none' : 'exp_f_pick');
+    _expSyncPick('expFSupplier');
 }
 
 function expRenderLines() {
@@ -705,7 +763,7 @@ function expFNewSupplier() { _expLastNewSup = null; openExpSupplier(null); }
         expFSupplierChanged();
     }
 };
-(window._appPageOnShow = window._appPageOnShow || {}).docs2ExpListPage = () => { _expFillFilters(); expRenderList(); };
+(window._appPageOnShow = window._appPageOnShow || {}).docs2ExpListPage = () => { if (typeof closeAllFilterDropdowns === 'function') closeAllFilterDropdowns(); _expFillFilters(); expRenderList(); };
 
 // ---------- Форма: сбор и проверка ----------
 // Возвращает { error } или { row, lines, diff } (diff — разница с «Итого по документу» в центах, null если итог не введён)
@@ -835,6 +893,7 @@ function expFormArchive() { return _expFormSetArchived(true); }
 function expFormRestore() { return _expFormSetArchived(false); }
 
 const _expFormLeave = async () => {
+    if (typeof closeAllFilterDropdowns === 'function') closeAllFilterDropdowns();
     if (!_expFormDirty) return true;
     return !!(await showConfirm(t('exp_sup_discard')));
 };
@@ -900,7 +959,16 @@ function expFilesRender() {
 function expFilePick() {
     if (_expFormArchived) return;
     if (_expFilesCount() >= EXP_FILE_MAX) { showInfo(t('exp_file_limit')); return; }
-    document.getElementById('expFFileInput')?.click();
+    const m = document.getElementById('expFileModal');
+    if (!m) { document.getElementById('expFFileInput')?.click(); return; }
+    m.style.display = 'flex';
+}
+// Своё окно перед системным (v1092): «Сделать фото» открывает камеру, «Выбрать файл» — фото или PDF из телефона
+function expFilePickClose() { const m = document.getElementById('expFileModal'); if (m) m.style.display = 'none'; }
+function expFilePickFrom(src) {
+    expFilePickClose();
+    if (_expFormArchived) return;
+    document.getElementById(src === 'cam' ? 'expFCamInput' : 'expFFileInput')?.click();
 }
 
 // Фото -> JPEG не крупнее EXP_IMG_SIDE по длинной стороне, качество снижается, пока не уложимся в ~300 КБ
