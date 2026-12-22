@@ -2,7 +2,7 @@
 // Кнопка «Отчёт PDF» в списке расходов: берёт период и фильтры (категория, контрагент) списка; архивные расходы не входят.
 // Таблица по датам: дата + наш номер EXP · контрагент + номер документа и тип · без налога · налог · всего · к вычету; итоговая строка.
 // Под таблицей справочно: по категориям и блок налога (только у пекарен с возвратом налога). Категории — не колонка таблицы.
-// Язык PDF — общий с отчётом по счетам (ключ rp_pdf_lang, выбор — кнопка рядом). Альбомная страница, шапка таблицы на каждой странице.
+// Язык PDF — общий с отчётом по счетам (ключ rp_pdf_lang, выбор — кнопка рядом). Книжная страница A4 (Letter для США и Канады), шапка таблицы на каждой странице.
 // Зависит от: expenses-form.js (_expItems, expTotalsCalc, expTaxMode, _expPeriod…), docreport.js (_rpPdfLang), helpers.js (createPdfDoc, pdfSaveOrShare), send-document.js (tLang).
 
 function _erN(c) { return ((c || 0) / 100).toFixed(2); }
@@ -94,7 +94,7 @@ async function expRepPdf() {
         const calc = expTotalsCalc(items);
         const { rows, anyRc } = _erRows(items, lang, recover, taxW);
 
-        const pdf = await createPdfDoc(typeof orgCountryCode === 'function' ? orgCountryCode() : undefined, 'l');
+        const pdf = await createPdfDoc(typeof orgCountryCode === 'function' ? orgCountryCode() : undefined, 'p');
         const pageW = pdf.internal.pageSize.getWidth(), pageH = pdf.internal.pageSize.getHeight(), mx = 12;
         const cur = (typeof CURRENCY_SYMBOLS !== 'undefined' && CURRENCY_SYMBOLS[currentOrgCurrency]) || currentOrgCurrency || '';
 
@@ -123,8 +123,8 @@ async function expRepPdf() {
             ? [[L('rp_sum'), '', _erN(tNet), _erN(tVat), _erN(tPaid), _erN(tDed)]]
             : [[L('rp_sum'), '', _erN(tPaid)]];
         const colStyles = recover
-            ? { 0: { cellWidth: 38 }, 2: { cellWidth: 32, halign: 'right' }, 3: { cellWidth: 28, halign: 'right' }, 4: { cellWidth: 34, halign: 'right' }, 5: { cellWidth: 30, halign: 'right' } }
-            : { 0: { cellWidth: 38 }, 2: { cellWidth: 40, halign: 'right' } };
+            ? { 0: { cellWidth: 27 }, 2: { cellWidth: 22, halign: 'right' }, 3: { cellWidth: 19, halign: 'right' }, 4: { cellWidth: 22, halign: 'right' }, 5: { cellWidth: 20, halign: 'right' } }
+            : { 0: { cellWidth: 30 }, 2: { cellWidth: 32, halign: 'right' } };
         const rightCols = recover ? [2, 3, 4, 5] : [2];
         const headStyles = { ...PDF_TABLE_HEAD_STYLE, fontSize: 8.5 };
         const hd = head.map(h => h.map((c, i) => ({ content: c, styles: { halign: rightCols.includes(i) ? 'right' : 'left' } })));
@@ -142,33 +142,33 @@ async function expRepPdf() {
             y += 5;
         }
 
-        // Справочно: по категориям (и блок налога)
-        const need = 14 + Math.max(calc.cats.length, recover ? 4 + calc.rates.length : 0) * 6;
+        // Справочно: по категориям, затем (если налог возвращается) блок налога — друг под другом на книжной странице
+        const blockW = pageW - 2 * mx;
+        const need = 22 + calc.cats.length * 6;
         y += 9;
         if (y > pageH - need - 14) { pdf.addPage(); y = 18; }
-        const pg0 = pdf.internal.getCurrentPageInfo ? pdf.internal.getCurrentPageInfo().pageNumber : pdf.internal.getNumberOfPages();
         pdf.setFont('Roboto', 'bold'); pdf.setFontSize(11); pdf.setTextColor(...PDF_COLORS.textDark);
         pdf.text(L('exp_rep_by_cat'), mx, y);
         pdf.autoTable({
-            startY: y + 3, margin: { left: mx, right: mx }, tableWidth: 110,
+            startY: y + 3, margin: { top: 14, bottom: 14, left: mx, right: mx }, tableWidth: blockW,
             head: [[L('exp_f_category'), { content: L('exp_rep_c_exp'), styles: { halign: 'right' } }]],
             body: calc.cats.map(x => [x.name, { content: _erN(x.c), styles: { halign: 'right' } }]),
             foot: [[L('rp_sum'), { content: _erN(calc.expC), styles: { halign: 'right' } }]], showFoot: 'lastPage',
             headStyles, footStyles: { ...PDF_TABLE_HEAD_STYLE, fontSize: 9 }, styles: tblStyle,
         });
         if (recover) {
-            const x2 = mx + 110 + 14;
             const vrows = calc.rates.map(r => [L('exp_t_rate_row').replace('{r}', r.rate == null ? '\u2014' : String(r.rate)).replace('{n}', _erN(r.netC)), _erN(r.vatC)]);
             if (calc.rev.n) vrows.push([L('exp_t_reverse_row').replace('{n}', _erN(calc.rev.netC)), _erN(calc.rev.vatC)]);
             vrows.push([L('exp_tag_deduct'), _erN(calc.dedC)]);
             if (calc.noDedC) vrows.push([L('exp_t_nodeduct'), _erN(calc.noDedC)]);
             vrows.push([L('exp_t_paid'), _erN(calc.paidC)]);
             vrows.push([L('exp_t_total'), _erN(calc.expC)]);
-            pdf.setPage(pg0);
+            let y2 = pdf.lastAutoTable.finalY + 9;
+            if (y2 > pageH - (22 + vrows.length * 6) - 14) { pdf.addPage(); y2 = 18; }
             pdf.setFont('Roboto', 'bold'); pdf.setFontSize(11); pdf.setTextColor(...PDF_COLORS.textDark);
-            pdf.text(L('exp_rep_by_vat'), x2, y);
+            pdf.text(L('exp_rep_by_vat'), mx, y2);
             pdf.autoTable({
-                startY: y + 3, margin: { left: x2, right: mx },
+                startY: y2 + 3, margin: { top: 14, bottom: 14, left: mx, right: mx }, tableWidth: blockW,
                 head: [[L('exp_rep_c_pos'), { content: L('exp_rep_c_vat'), styles: { halign: 'right' } }]],
                 body: vrows.map(r => [r[0], { content: r[1], styles: { halign: 'right' } }]),
                 headStyles, styles: tblStyle,
