@@ -261,44 +261,48 @@ function renderDetailDocSummary(order) {
 
     const nums = _docSumNumbers[order.id] || {};
     const rows = [];
+    const plates = []; // v1105: предупреждения — во всю ширину под строкой с кнопкой
     const consId = order.consolidated_invoice_id || null;
-    const go = '<span class="ds-go">›</span>';
+    const go = ' <span class="ds-go">›</span>';
+    // v1105: вторая строка — коротко: статус (или способ) и дата
+    const sentLine = (at, via, status) => `${via === 'email' && status ? _docSumStatusHtml(via, status).replace(' · ', '') : escapeHtml(_sentViaLabel(via))} ${_docSumShortDT(at).split(' ')[0]}`;
+    const docRow = (kind, head, sub) => `<div class="doc-sum-row" onclick="openDocFromOrderSummary('${kind}')">${head}${go}<span class="ds-sub">${sub}</span></div>`;
     // v991: «не отправлен» — заметная оранжевая метка
-    const notSent = key => ` <span class="ds-notsent">${escapeHtml(t(key))}</span>`;
+    const notSent = key => `<span class="ds-notsent">${escapeHtml(t(key))}</span>`;
     const built = (_docSumSnaps[order.id] && _docSumSnaps[order.id].built) || {}; // v992
     const outdated = (sentAt, kind) => _docOutdatedSent(sentAt, built[kind]);
     if (consId) {
         const num = typeof _payConsNumber === 'function' ? _payConsNumber(consId) : t('orders_doc_invoice');
-        const tail = outdated(order.invoice_sent_at, 'cons') ? notSent('send_badge_outdated_inv') : invSent
-            ? ` · ${escapeHtml(_sentViaLabel(order.invoice_sent_via))} · ${_docSumShortDT(order.invoice_sent_at)}${_docSumStatusHtml(order.invoice_sent_via, order.invoice_delivery_status)}`
+        const tail = outdated(order.invoice_sent_at, 'cons') ? notSent('send_badge_outdated_short') : invSent
+            ? sentLine(order.invoice_sent_at, order.invoice_sent_via, order.invoice_delivery_status)
             : notSent('send_badge_notsent_inv');
-        rows.push(`<div class="doc-sum-row" onclick="openDocFromOrderSummary('cons')"><span class="ds-text"><b>${escapeHtml(num)}</b> (${escapeHtml(t('bank_cons_word'))})${tail}</span>${go}</div>`);
+        rows.push(docRow('cons', `<b>${escapeHtml(num)}</b> (${escapeHtml(t('bank_cons_word'))})`, tail));
     } else if (invShown) {
         const num = _formatDocNumber('invoice', order.inv_no || nums.inv) || t('orders_doc_invoice');
-        const tail = outdated(order.invoice_sent_at, 'inv') ? notSent('send_badge_outdated_inv') : invSent
-            ? ` · ${escapeHtml(_sentViaLabel(order.invoice_sent_via))} · ${_docSumShortDT(order.invoice_sent_at)}${_docSumStatusHtml(order.invoice_sent_via, order.invoice_delivery_status)}`
+        const tail = outdated(order.invoice_sent_at, 'inv') ? notSent('send_badge_outdated_short') : invSent
+            ? sentLine(order.invoice_sent_at, order.invoice_sent_via, order.invoice_delivery_status)
             : notSent('send_badge_notsent_inv');
-        rows.push(`<div class="doc-sum-row" onclick="openDocFromOrderSummary('inv')"><span class="ds-text"><b>${escapeHtml(num)}</b>${tail}</span>${go}</div>`);
+        rows.push(docRow('inv', `<b>${escapeHtml(num)}</b>`, tail));
     }
     if (dnShown) {
         const num = _formatDocNumber('delivery_note', order.dn_no || nums.dn) || t('orders_doc_delivery_note');
-        const tail = outdated(order.delivery_note_sent_at, 'dn') ? notSent('send_badge_outdated_dn') : dnSent
-            ? ` · ${escapeHtml(_sentViaLabel(order.delivery_note_sent_via))} · ${_docSumShortDT(order.delivery_note_sent_at)}${_docSumStatusHtml(order.delivery_note_sent_via, order.delivery_note_delivery_status)}`
+        const tail = outdated(order.delivery_note_sent_at, 'dn') ? notSent('send_badge_outdated_short') : dnSent
+            ? sentLine(order.delivery_note_sent_at, order.delivery_note_sent_via, order.delivery_note_delivery_status)
             : notSent('send_badge_notsent_dn');
-        rows.push(`<div class="doc-sum-row" onclick="openDocFromOrderSummary('dn')"><span class="ds-text"><b>${escapeHtml(num)}</b>${tail}</span>${go}</div>`);
+        rows.push(docRow('dn', `<b>${escapeHtml(num)}</b>`, tail));
     }
     if (confInfo) {
-        rows.push(`<div class="doc-sum-row" onclick="openOrderDocAction(${order.id})"><span class="ds-text"><b>${escapeHtml(t('conf_sum_label').replace('{n}', _confOrderNum(order)))}</b> · ${escapeHtml(_sentViaLabel(confInfo.snap.via))} · ${_docSumShortDT(confInfo.at)}</span>${go}</div>`);
+        rows.push(`<div class="doc-sum-row" onclick="openOrderDocAction(${order.id})"><b>${escapeHtml(t('conf_sum_label').replace('{n}', _confOrderNum(order)))}</b>${go}<span class="ds-sub">${escapeHtml(_sentViaLabel(confInfo.snap.via))} ${_docSumShortDT(confInfo.at).split(' ')[0]}</span></div>`);
     }
     let chgList = null;
     try { chgList = _docChangedList(order); } catch (e) { console.error(e); }
     if (chgList && chgList.length) {
-        rows.push(`<div class="doc-sum-row" onclick="openOrderDocAction(${order.id})" style="background:#f8efd9;color:#8a6a1f;"><span class="ds-text">${escapeHtml(t('doc_changed_plate').replace('{docs}', _docChangedText(chgList)))}</span>${go}</div>`);
+        plates.push(`<div class="doc-sum-row" onclick="openOrderDocAction(${order.id})">${escapeHtml(t('doc_changed_plate').replace('{docs}', _docChangedText(chgList)))}${go}</div>`);
     }
     let unsentChg = null;
     try { unsentChg = _docChangedList(order, true); } catch (e) { console.error(e); }
     if (unsentChg && unsentChg.length) {
-        rows.push(`<div class="doc-sum-row" onclick="openOrderDocAction(${order.id})" style="background:#f8efd9;color:#8a6a1f;"><span class="ds-text">⚠️ ${escapeHtml(t('doc_changed_unsent_plate').replace('{docs}', _docChangedText(unsentChg)))}</span>${go}</div>`);
+        plates.push(`<div class="doc-sum-row" onclick="openOrderDocAction(${order.id})">⚠️ ${escapeHtml(t('doc_changed_unsent_plate').replace('{docs}', _docChangedText(unsentChg)))}${go}</div>`);
     }
     if (chgList) {
         const stt = _docChgState[order.id] || (_docChgState[order.id] = { prev: undefined, warned: false });
@@ -312,8 +316,8 @@ function renderDetailDocSummary(order) {
     }
     box.innerHTML = rows.join('');
     box.classList.toggle('hidden', !rows.length);
-    box.classList.toggle('ds-alarm', bad);
-    btn.classList.toggle('has-sum', rows.length > 0);
+    const platesBox = document.getElementById('detailDocPlates');
+    if (platesBox) platesBox.innerHTML = plates.join('');
 }
 
 // Вызывается из openOrderDetail: сразу рисуем по данным заказа, затем дотягиваем номера.
