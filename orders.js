@@ -1739,6 +1739,7 @@ function toggleDetailHead() {
     renderDetailHead();
 }
 
+let _ordersListScroll = 0;   // v1106
 function openOrderDetail(orderId) {
     const order = orders.find(o => o.id === orderId);
     if (!order) {
@@ -1751,6 +1752,9 @@ function openOrderDetail(orderId) {
         }
         return;
     }
+    // v1106: заказ открывается сверху; место в списке запоминаем, чтобы «Назад» вернул туда же
+    const prevOrderId = currentOrderId;
+    if (!document.getElementById('orderDetail').classList.contains('active')) _ordersListScroll = window.scrollY;
     currentOrderId = orderId;
     _orderMatOpenFor = null; // блок «Упаковка» при открытии заказа всегда свёрнут
     _detailHeadOpen = !isOrderSaved(order); // v990
@@ -1789,6 +1793,7 @@ function openOrderDetail(orderId) {
     refreshFab();
     loadOrderPayments(orderId);
     if (typeof refreshDetailDocSummary === 'function') refreshDetailDocSummary(order);
+    if (prevOrderId !== orderId) window.scrollTo(0, 0);   // v1106
 }
 
 function fillDetailEmployeeSelect(selectedId) {
@@ -2077,6 +2082,7 @@ async function closeOrderDetail() {
     if (leavingId !== null) await cleanupOrderDraftIfEmpty(leavingId);
     displayOrders();
     refreshFab();
+    window.scrollTo(0, _ordersListScroll);   // v1106: на то место списка, откуда открыли
     // Заказ открыли из блока «Умный склад» карточки позиции — возвращаемся в карточку (inventory.js, 22.10)
     if (typeof stockCardReturnPending === 'function' && stockCardReturnPending()) await returnToStockCard();
     // Заказ открыли из просмотра документа — возвращаемся в этот просмотр (documents.js, 22.10)

@@ -318,6 +318,7 @@ function renderDetailDocSummary(order) {
     box.classList.toggle('hidden', !rows.length);
     const platesBox = document.getElementById('detailDocPlates');
     if (platesBox) platesBox.innerHTML = plates.join('');
+    if (typeof refreshDocBtnLabel === 'function') refreshDocBtnLabel();   // v1106
 }
 
 // Вызывается из openOrderDetail: сразу рисуем по данным заказа, затем дотягиваем номера.

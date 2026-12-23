@@ -396,14 +396,21 @@ function orderHasInvoice(o) { return !!(o && (o.inv_no || o.invoice_sent_at || o
 function docsEnabled() { return typeof currentOrgPaymentMode !== 'undefined' && currentOrgPaymentMode === 'invoice'; }
 // Есть ли выставленные документы (после возврата с «По счёту» раздел остаётся доступным)
 function _anyIssuedDocs() { return ordersWithCancelled().some(o => o && (o.inv_no || o.dn_no || o.consolidated_invoice_id)); }
+// v1106: название кнопки в шапке заказа — без документов «Посмотреть и отправить», с документами «Работа с документом»
+function refreshDocBtnLabel() {
+    const lbl = document.getElementById('detailSendDocLabel');
+    if (!lbl) return;
+    const has = !!document.querySelector('#detailDocSummary .doc-sum-row');
+    const k = !docsEnabled() ? 'conf_send_btn' : has ? 'orders_doc_work' : 'orders_invoice_doc';
+    if (lbl.getAttribute('data-i18n') !== k) { lbl.setAttribute('data-i18n', k); lbl.textContent = t(k); }
+}
 function refreshDocsVisibility() {
     if (typeof refreshDocs2Visibility === 'function') refreshDocs2Visibility(); // новый раздел «Документы» (тест, 31.10.2026)
     const show = docsEnabled() || _anyIssuedDocs();
     const b = document.getElementById('ordersDocsBtn'); if (b) b.classList.toggle('hidden', !show);
     const c = document.getElementById('cdDocsBtn'); if (c) c.classList.toggle('hidden', !show);
     const f = document.querySelector('.status-option[onclick*="noinv"]'); if (f) f.classList.toggle('hidden', !docsEnabled());
-    const lbl = document.getElementById('detailSendDocLabel');
-    if (lbl) { const k = docsEnabled() ? 'orders_invoice_doc' : 'conf_send_btn'; if (lbl.getAttribute('data-i18n') !== k) { lbl.setAttribute('data-i18n', k); lbl.textContent = t(k); } }
+    refreshDocBtnLabel();
     const sel = document.getElementById('orderPaymentFilter');
     if (!docsEnabled() && sel && sel.value === 'noinv') { sel.value = ''; if (typeof applyOrderFilter === 'function') { try { applyOrderFilter(); } catch (e) {} } }
 }
