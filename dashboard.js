@@ -574,6 +574,7 @@ function _dashSpark(r) {
 // топ-3 клиентов и изделий, «Вся статистика»; Free и Light — выручка, заказы, оплачено и ждёт оплаты.
 function dashRevenueTap() {
     if (!hasPermission('can_view_reports')) return;
+    bpPageReset();   // v1108: каждый вход — текущий месяц
     openAppPage('dashRevPage');
     dashRevRender();
 }
@@ -620,6 +621,20 @@ function _dashRevTop(capKey, totals) {
     return `<div class="stcl-card"><div class="drev-cap">${escapeHtml(t(capKey))}</div>`
         + list.map(([n, v]) => `<div class="drev-row"><span>${escapeHtml(n || t('stats_noname'))}</span><b>${_dashMoney(v)}</b></div>`).join('') + '</div>';
 }
+// v1108: квартал, год или другой месяц — выручка, расчёт прибыли и топы за период
+function _dashRevPeriodHtml() {
+    const b = _bpBounds(), k = bpCalc(b.from, b.to);
+    const cust = {}, prod = {};
+    k.list.forEach(o => {
+        const c = o.customer || '';
+        cust[c] = (cust[c] || 0) + orderGrandTotal(o);
+        _stItemSums(o, (it, sum) => { const p = it.product || ''; prod[p] = (prod[p] || 0) + sum; });
+    });
+    return bpChipsHtml()
+        + `<div class="stcl-card"><div class="stcl-sum" style="margin-bottom:8px"><div><div class="stcl-big">${_dashMoney(k.grossC / 100)}</div><div class="stcl-lbl">${escapeHtml(t('srv_rev'))}</div></div></div>`
+        + bpProfitRowHtml(k) + `<div class="drev-row"><span>${escapeHtml(t('dash_rev_orders'))}</span><b>${k.list.length}</b></div></div>`
+        + bpCalcCardHtml(k) + _dashRevTop('dash_rev_top_cust', cust) + _dashRevTop('dash_rev_top_prod', prod);
+}
 function dashRevRender() {
     const body = _dashEl('dashRevBody');
     if (!body) return;
@@ -632,6 +647,10 @@ function dashRevRender() {
     if (titleEl) titleEl.textContent = title.charAt(0).toUpperCase() + title.slice(1);
 
     const full = _dashStockFull();
+    // v1108: прибыль пекарни — переключатель «Месяц / Квартал / Год»
+    const bs = full && hasPermission('can_view_costs') ? bpMonthState(month) : 'old';
+    if (bs === 'bakery' && titleEl) titleEl.textContent = t('srv_rev');
+    if (bs === 'bakery' && !bpPageIsCurrentMonth()) { body.innerHTML = _dashRevPeriodHtml(); return; }
     const row = (key, value, color) => `<div class="drev-row"><span>${escapeHtml(t(key))}</span><b${color ? ` style="color:${color}"` : ''}>${value}</b></div>`;
     let delta = '';
     if (full && r.prevRev > 0) {
@@ -639,7 +658,11 @@ function dashRevRender() {
         delta = `<div class="stcl-delta ${pct < 0 ? 'dn' : 'up'}">${pct < 0 ? '▼' : '▲'} ${pct > 0 ? '+' : ''}${pct}%<span>${escapeHtml(t('dash_vs_prev'))}</span></div>`;
     }
     let rows = '';
-    if (full && hasPermission('can_view_costs')) {
+    if (bs === 'bakery') {
+        rows += bpProfitRowHtml(bpCalcMonth(month));
+    } else if (bs === 'wait' || bs === 'err') {
+        rows += row('dash_profit_s', bs === 'wait' ? '…' : escapeHtml(t('bp_err')), '#8a6410');
+    } else if (bs === 'old' && full && hasPermission('can_view_costs')) {
         const base = list.reduce((s, o) => s + orderAfterDiscount(o), 0);
         rows += row('dash_profit_s', _dashMoney(r.profit) + (base > 0 ? ` · ${Math.round(r.profit / base * 100)}%` : ''), '#8a6410');
     }
@@ -654,7 +677,9 @@ function dashRevRender() {
         });
         rows += row('dash_rev_paid', _dashMoney(paidC / 100), '#4f6349') + row('dash_rev_wait', _dashMoney(waitC / 100), waitC > 0 ? '#a3493d' : '');
     }
-    let html = `<div class="stcl-card"><div class="stcl-sum" style="margin-bottom:8px"><div><div class="stcl-big">${_dashMoney(r.revenue)}</div><div class="stcl-lbl">${escapeHtml(t('dash_rev_month'))}</div></div>${delta}</div>${rows}</div>`;
+    let html = bs === 'bakery' ? bpChipsHtml() : '';
+    html += `<div class="stcl-card"><div class="stcl-sum" style="margin-bottom:8px"><div><div class="stcl-big">${_dashMoney(r.revenue)}</div><div class="stcl-lbl">${escapeHtml(t('dash_rev_month'))}</div></div>${delta}</div>${rows}</div>`;
+    if (bs === 'bakery') html += bpCalcCardHtml(bpCalcMonth(month));
 
     if (!full) {
         html += `<div class="stcl-lbl" style="margin:0 4px 12px">${escapeHtml(t('dash_rev_locked'))}</div>`
@@ -749,8 +774,12 @@ function renderDashboard() {
         _dashSet('dashRevDelta', delta || '&nbsp;');
         _dashSet('dashRevSpark', revAnalytics ? _dashSpark(r) : '');
         const showProfit = hasPermission('can_view_costs') && hasPlanFeature('cost_analytics');
-        _dashSet('dashRevenueSub', showProfit
-            ? `${escapeHtml(t('dash_profit_s'))}<span> · ${_dashMoney(r.profit)}</span>`
+        // v1108: с даты учёта расходов — прибыль пекарни (profit.js)
+        const curYm = `${r.y}-${String(r.curMonth).padStart(2, '0')}`;
+        const bs = showProfit ? bpMonthState(curYm) : 'old';
+        const profitText = bs === 'old' ? _dashMoney(r.profit) : bs === 'bakery' ? _bpMoney(bpCalcMonth(curYm).profitC) : bs === 'wait' ? '…' : '—';
+        _dashSet('dashRevenueSub', showProfit && bs !== 'hidden'
+            ? `${escapeHtml(t('dash_profit_s'))}<span> · ${profitText}</span>`
             : `${escapeHtml(t('dash_orders_month'))}<span> · ${r.count}</span>`);
         // Ждут оплаты
         const u = _dashUnpaid(saved);

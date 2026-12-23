@@ -118,9 +118,13 @@ function statsRenderHome() {
         // слева всегда период, справа: есть данные и право на себестоимость — прибыль; есть данные без права — число заказов; данных нет — пусто
         const rightFoot = !cur ? '' : (canCost ? `<em>${escapeHtml(_dashMoney(profit))}</em>` : `<em>${cur}&nbsp;${escapeHtml(t('cust_tile_orders'))}</em>`);
         // v1052: когда показываем прибыль — подписываем, что это за число (и что она без налога)
-        _stSet('stH1Foot', cur && canCost
-            ? `<span style="white-space:normal">${escapeHtml(t(hasVat() ? 'stats_foot_profit_novat' : 'srv_profit'))}<br><em style="white-space:nowrap">${escapeHtml(_dashMoney(profit))}</em></span>`
-            : `<span>${escapeHtml(mLbl)}</span>${rightFoot}`);
+        // v1108: с даты учёта расходов — прибыль пекарни
+        const bs = canCost ? bpMonthState(ym) : 'old';
+        const shown = bs === 'bakery' ? _bpMoney(bpCalcMonth(ym).profitC) : bs === 'wait' ? '…' : bs === 'err' ? '—' : _dashMoney(profit);
+        const own = bs === 'old' || bs === 'bakery' || bs === 'wait' || bs === 'err';
+        _stSet('stH1Foot', canCost && own && (cur || bs === 'bakery')
+            ? `<span style="white-space:normal">${escapeHtml(t(bs === 'old' && hasVat() ? 'stats_foot_profit_novat' : 'srv_profit'))}<br><em style="white-space:nowrap">${escapeHtml(shown)}</em></span>`
+            : `<span>${escapeHtml(mLbl)}</span>${bs === 'hidden' && cur ? `<em>${cur}&nbsp;${escapeHtml(t('cust_tile_orders'))}</em>` : rightFoot}`);
     }
 
     // Суммы по клиентам за ГОД (плитка «Клиенты» — за год, как и её страница; решение владельца 31.10)
@@ -362,6 +366,15 @@ function _srvAgg(months) {
         rows[i].prof += orderProfit(o);
         rows[i].base += orderAfterDiscount(o);
     });
+    // v1108: месяцы с даты учёта расходов — прибыль пекарни; нет доступа или не загрузилось — прочерк
+    if (_srvCanCost()) months.forEach((mm, i) => {
+        const ym = mm.y + '-' + String(mm.m + 1).padStart(2, '0');
+        const bs = bpMonthState(ym);
+        if (bs === 'old') return;
+        rows[i].bakery = true;
+        if (bs === 'bakery') { const k = bpCalcMonth(ym); rows[i].prof = k.profit; rows[i].base = k.base; }
+        else rows[i].prof = null;
+    });
     return rows;
 }
 function statsOpenRevenue() {
@@ -382,9 +395,12 @@ function srvRender() {
     // по умолчанию выделен последний месяц периода (текущий; 1-го числа он может быть пустым — это честно, решение владельца 31.10)
     const sel = (_srv.sel != null && _srv.sel < n) ? _srv.sel : n - 1;
     const totRev = rows.reduce((s, r) => s + r.rev, 0);
-    const totProf = rows.reduce((s, r) => s + r.prof, 0);
+    const anyBakery = rows.some(r => r.bakery);
+    const totProf = rows.some(r => r.prof === null) ? null : rows.reduce((s, r) => s + r.prof, 0);
     const totBase = rows.reduce((s, r) => s + r.base, 0);
-    const pct = (p, b) => b > 0 ? Math.round(p / b * 100) + '%' : '—';
+    const pct = (p, b) => p !== null && b > 0 ? Math.round(p / b * 100) + '%' : '—';
+    const money = v => v === null ? '—' : _dashMoney(v), num = v => v === null ? '—' : _stNum(v);
+    const pctHead = anyBakery ? '%' : t('srv_margin');
     const multiYear = months[0].y !== months[n - 1].y;
     const lbl = mm => _stMonthShort(mm.y, mm.m) + (multiYear ? ' ' + String(mm.y).slice(2) : '');
 
@@ -403,7 +419,7 @@ function srvRender() {
 
     let html = `<div class="stcl-chips">${chips}</div><div class="stcl-cap">${escapeHtml(cap)}</div>`;
     html += `<div class="stcl-card"><div class="stcl-sum"><div><div class="stcl-big">${_stMoneyVal(totRev)}</div><div class="stcl-lbl">${escapeHtml(t('srv_rev'))}</div></div>${deltaHtml}</div>`
-        + (canCost ? `<div class="stcl-meta"><span>${escapeHtml(t('srv_profit'))} <b>${escapeHtml(_dashMoney(totProf))}</b></span><span>${escapeHtml(t('srv_margin'))} <b>${pct(totProf, totBase)}</b></span></div>` : '')
+        + (canCost ? `<div class="stcl-meta"><span>${escapeHtml(t('srv_profit'))} <b>${escapeHtml(money(totProf))}</b></span><span>${escapeHtml(pctHead)} <b>${pct(totProf, totBase)}</b></span></div>` : '')
         + `</div>`;
 
     if (totRev <= 0) {
@@ -439,13 +455,14 @@ function srvRender() {
             svg += `<rect x="${(x0 - slot / 2).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${H}" fill="transparent" onclick="srvSel(${i})"/>`;
         });
         const sr = rows[sel];
-        const pick = `${escapeHtml(lbl(months[sel]))}: <b>${escapeHtml(_stNum(sr.rev))}</b>${canCost ? ` · <b style="color:#a07a22">${escapeHtml(_stNum(sr.prof))}</b>` : ''}`;
+        const pick = `${escapeHtml(lbl(months[sel]))}: <b>${escapeHtml(_stNum(sr.rev))}</b>${canCost ? ` · <b style="color:#a07a22">${escapeHtml(num(sr.prof))}</b>` : ''}`;
         html += `<div class="stcl-card"><div class="srv-leg"><span><i style="background:#7c9473"></i>${escapeHtml(t('srv_rev'))}</span>${canCost ? `<span><i style="background:#c9973a"></i>${escapeHtml(t('srv_profit'))}</span>` : ''}<span class="srv-pick">${pick}</span></div>`
             + `<svg viewBox="0 0 ${W} ${H}" width="100%" style="cursor:pointer">${svg}</svg>`
-            + `<div class="srv-hd"><span class="srv-m">${escapeHtml(t('srv_month'))}</span><span>${escapeHtml(t('srv_rev'))}</span>${canCost ? `<span>${escapeHtml(t('srv_profit'))}</span><span class="srv-pc">${escapeHtml(t('srv_margin'))}</span>` : ''}</div>`
-            + rows.map((r, i) => `<div class="srv-r${i === sel ? ' sel' : ''}" onclick="srvSel(${i})"><span class="srv-m">${escapeHtml(lbl(months[i]))}</span><b>${escapeHtml(_stNum(r.rev))}</b>${canCost ? `<em>${escapeHtml(_stNum(r.prof))}</em><u>${pct(r.prof, r.base)}</u>` : ''}</div>`).join('')
-            + `<div class="srv-r tot"><span class="srv-m">${escapeHtml(t('stcl_total'))}</span><b>${escapeHtml(_stNum(totRev))}</b>${canCost ? `<em>${escapeHtml(_stNum(totProf))}</em><u>${pct(totProf, totBase)}</u>` : ''}</div></div>`;
+            + `<div class="srv-hd"><span class="srv-m">${escapeHtml(t('srv_month'))}</span><span>${escapeHtml(t('srv_rev'))}</span>${canCost ? `<span>${escapeHtml(t('srv_profit'))}</span><span class="srv-pc">${escapeHtml(pctHead)}</span>` : ''}</div>`
+            + rows.map((r, i) => `<div class="srv-r${i === sel ? ' sel' : ''}" onclick="srvSel(${i})"><span class="srv-m">${escapeHtml(lbl(months[i]))}</span><b>${escapeHtml(_stNum(r.rev))}</b>${canCost ? `<em>${escapeHtml(num(r.prof))}</em><u>${pct(r.prof, r.base)}</u>` : ''}</div>`).join('')
+            + `<div class="srv-r tot"><span class="srv-m">${escapeHtml(t('stcl_total'))}</span><b>${escapeHtml(_stNum(totRev))}</b>${canCost ? `<em>${escapeHtml(num(totProf))}</em><u>${pct(totProf, totBase)}</u>` : ''}</div></div>`;
     }
+    if (anyBakery && _bp && _bp.from) html += `<div class="stcl-lbl" style="margin:0 4px 12px">${escapeHtml(t('bp_mixed').replace('{date}', formatDateDMY(_bp.from)))}</div>`;
     body.innerHTML = html;
 }
 
@@ -621,7 +638,7 @@ function smRender() {
     const cap = bd ? `${formatDateDMY(bd.from)} – ${formatDateDMY(bd.to)}` : t('stcl_all_cap');
     let html = `<div class="stcl-chips">${chips}</div><div class="stcl-cap">${escapeHtml(cap)}</div>`;
     html += `<div class="stcl-card"><div class="stcl-sum"><div><div class="stcl-big">${mPct == null ? '—' : Math.round(mPct) + '<small>&nbsp;%</small>'}</div><div class="stcl-lbl">${escapeHtml(t('sm_cap'))}</div></div>${deltaHtml}</div>`
-        + `<div class="stcl-meta"><span>${escapeHtml(t('srv_profit'))} <b>${escapeHtml(_dashMoney(cur.profit))}</b></span><span>${escapeHtml(t('sm_cost'))} <b>${escapeHtml(_dashMoney(cur.cost))}</b></span></div></div>`;
+        + `<div class="stcl-meta"><span>${escapeHtml(t('bp_margin'))} <b>${escapeHtml(_dashMoney(cur.profit))}</b></span><span>${escapeHtml(t('sm_cost'))} <b>${escapeHtml(_dashMoney(cur.cost))}</b></span></div></div>`;
 
     const rows = _smRows();
     if (!rows.length) {

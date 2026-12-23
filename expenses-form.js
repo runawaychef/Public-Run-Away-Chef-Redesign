@@ -864,10 +864,10 @@ async function expFormSave() {
         showAutosaveToast();
         // месяц списка — месяц даты документа, чтобы сохранённый расход был виден
         _expMonth = res.row.doc_date.slice(0, 7);
-        _expPeriod = 'month'; _expFilterCat = null; _expFilterSup = null; _expOpen.add(_expGroupKey(res.row.supplier_id)); _expLoadedBounds = null; _expTile = null; _expFillFilters();
+        _expPeriod = 'month'; _expFilterCat = null; _expFilterSup = null; _expOpen.add(_expGroupKey(res.row.supplier_id)); _expLoadedBounds = null; _expTile = null; if (typeof bpReset === 'function') bpReset(); _expFillFilters();
         if (fr.failed > 0) { expFilesRender(); showInfo(t('exp_file_upload_failed')); return; }   // расход сохранён, остаёмся в форме: файл можно отправить заново
         await closeAppPage(true);
-        _expLoadedBounds = null; _expTile = null;
+        _expLoadedBounds = null; _expTile = null; if (typeof bpReset === 'function') bpReset();
         await _expSync();
     } catch (e) { showDbError(e, t('error_save_check_connection')); }
     finally { hideLoading(); _expFormSaving = false; }
@@ -882,7 +882,7 @@ async function _expFormSetArchived(archived) {
         await updateChecked(db.from('expenses').update({ archived_at: stamp }).eq('id', _expFormId).eq('org_id', currentOrgId));
         _expFormDirty = false;
         await closeAppPage(true);
-        _expLoadedBounds = null; _expTile = null;
+        _expLoadedBounds = null; _expTile = null; if (typeof bpReset === 'function') bpReset();
         await _expSync();
     } catch (e) { showDbError(e, t('exp_sup_archive_error')); }
     finally { hideLoading(); }
@@ -1254,7 +1254,7 @@ function expRenderTotals() {
 // ---------- Плитка «Расходы» на экране «Документы» ----------
 let _expTile = null;
 let _expTileBusy = false;
-function expTileData() { return (_expTile && _expTile.org === currentOrgId) ? _expTile : null; }
+function expTileData() { return (expAllowed() && _expTile && _expTile.org === currentOrgId) ? _expTile : null; }
 async function expRefreshTile() {
     if (_expTileBusy || !expAllowed()) return;
     if (_expTile && _expTile.org === currentOrgId && Date.now() - _expTile.at < 60000) return;

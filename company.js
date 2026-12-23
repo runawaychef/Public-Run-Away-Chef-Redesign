@@ -501,6 +501,7 @@ async function openCompanyInfoModal() {
         currentOrgVatPayer = _cmpVatPayer;
         currentOrgVatPayerFrom = data.vat_payer_from || null;
         currentOrgInvoicingFrom = data.invoicing_from || null;
+        bpCompanyRender();   // v1108: «Учёт расходов с даты»
         calSetFieldValue('cmpVatPayerFrom', 'cmpVatPayerFromLabel', data.vat_payer_from || '');
         document.getElementById('cmpVatRate').value = data.vat_rate != null ? String(Math.round(Number(data.vat_rate) * 10000) / 100) : '0';   // v1032
         document.getElementById('cmpPhone').value        = data.phone || '';

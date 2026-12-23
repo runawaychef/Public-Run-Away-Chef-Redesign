@@ -35,12 +35,12 @@ let _expCatBusy = false;
 
 function _expEsc(s) { return escapeHtml(String(s == null ? '' : s)); }
 
-// Раздел доступен: пилотные пекарни (id1, id34) + аккаунт владельца + текущий сотрудник с правом видеть себестоимость (владелец-сотрудник — всегда)
+// Раздел доступен: пилотные пекарни (id1, id34) + аккаунт владельца + выбран сам владелец (v1108; права сотрудникам — часть 2)
 function expAllowed() {
     try {
         return !!(typeof _d2NewTiles === 'function' && _d2NewTiles()
             && typeof currentOrgRole !== 'undefined' && currentOrgRole === 'owner'
-            && typeof hasPermission === 'function' && hasPermission('can_view_costs'));
+            && typeof currentEmployee !== 'undefined' && currentEmployee && currentEmployee.is_owner);
     } catch (e) { return false; }
 }
 
