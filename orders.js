@@ -1469,6 +1469,7 @@ function updateDetailSaveUi(order) {
     const saved = isOrderSaved(order);
     document.getElementById('confirmOrderWrap')?.classList.toggle('hidden', saved);
     document.getElementById('cancelOrderBtn')?.classList.toggle('hidden', !canShowCancelButton(order));   // v983
+    document.getElementById('copyOrderBtn')?.classList.toggle('hidden', !saved);   // v1104: черновик сначала сохраняют или удаляют
     const note = document.getElementById('detailAutosaveNote');
     if (note) {
         const key = saved ? 'company_autosave' : 'orders_draft_hint';
@@ -1574,6 +1575,17 @@ async function createDraftOrderAndOpen() {
         if (typeof scheduleRefreshOrderQuota === 'function') scheduleRefreshOrderQuota();
     } catch (e) { console.error(e); showDbError(e, t('orders_create_error')); }
     finally { hideLoading(); }
+}
+
+// v1104: «Копировать» в открытом заказе — то же копирование, что свайпом карточки
+async function copyCurrentOrder() {
+    const o = orders.find(x => x.id === currentOrderId);
+    if (!o) return;
+    if (typeof forgetSmartStockReturn === 'function') forgetSmartStockReturn();
+    if (typeof forgetDocsReturn === 'function') forgetDocsReturn();
+    if (typeof forgetDocs2Return === 'function') forgetDocs2Return();
+    await copyOrder(o);
+    if (currentOrderId !== o.id) window.scrollTo(0, 0);
 }
 
 async function copyOrder(i) {
