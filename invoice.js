@@ -381,7 +381,7 @@ async function freezeDocumentSnapshot(order, docType, existing, opts) {
             // v1033: у строки со своей ставкой (этап 2 налога) в снимок пишется и ставка строки
             // v1074: доставка — с флагом delivery (в расчёт скидки не входит) и названием на языке документа
             items: orderBillItems(order, opts && opts.lang).map(it => Object.assign({ product: it.product, quantity: it.quantity, price: it.price, unit: it._mat ? (it.unit || null) : (it.product_id ? (unitById[it.product_id] || null) : null) },
-                lineOwnVatRate(it) !== null ? { vat_rate: lineOwnVatRate(it) } : {}, it._delivery ? { delivery: true } : {})),
+                lineOwnVatRate(it) !== null ? { vat_rate: lineOwnVatRate(it) } : {}, it._delivery ? { delivery: true } : {}, docItemPid(it))),
             discount: order.discount,
             vat_exempt: orderVatExempt(order),
         },
@@ -1093,7 +1093,7 @@ async function freezeConsolidatedInvoice(orderIds, custId, opts) {
             g.grossC += Math.round(tt.lines[i].gross * 100);
             groups.set(key, g);
         });
-        orderInfos.push({ id: o.id, number: o.order_number || null, date: o.date || null, dn: dnById[o.id] ? 'DN-' + dnById[o.id] : ((opts && opts.preview) ? 'DN-…' : null), dnDate: dnDateById[o.id] || o.date || null, grossC: Math.round(tt.grand * 100) });
+        orderInfos.push({ id: o.id, number: o.order_number || null, date: o.date || null, dn: dnById[o.id] ? 'DN-' + dnById[o.id] : ((opts && opts.preview) ? 'DN-…' : null), dnDate: dnDateById[o.id] || o.date || null, grossC: Math.round(tt.grand * 100), sig: _docItemsSig(billItems, true) });
     });
     const rows = [...groups.values()]
         .sort((a, b) => (a.isDel ? 1 : 0) - (b.isDel ? 1 : 0) || a.product.localeCompare(b.product) || a.price - b.price)   // v1074: доставка — после изделий

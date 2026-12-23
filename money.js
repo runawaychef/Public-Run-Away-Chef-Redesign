@@ -242,11 +242,14 @@ function vatPctText(rate) {
 // (выставляются в счёт отдельными строками после позиций; без цены материал только в себестоимости).
 // Материалы из рецептов в счёт не попадают никогда. Порядок: сначала order.items — индексы строк
 // расчёта (calcTotals().lines) для позиций не меняются. v1074: последней строкой — доставка (orders.delivery_price).
+// v1107: метка изделия в снимке документа — замену изделия с той же ценой и количеством тоже видно.
+// По id, а не по названию: переименование изделия изменением заказа не считается.
+function docItemPid(it) { return it && it.product_id ? { pid: 'p' + it.product_id } : (it && it.pid ? { pid: it.pid } : {}); }
 function orderBillItems(order, lang) {
     const base = (order && order.items) || [];
     const mats = ((order && order.materials) || []).filter(m => Number(m.price) > 0 && Number(m.quantity) > 0).map(m => {
         const ing = (typeof ingredients !== 'undefined') ? ingredients.find(i => i.id === m.ingredient_id) : null;
-        return { id: null, product_id: null, product: ing ? ing.name : '', quantity: Number(m.quantity), price: Number(m.price), unit: ing ? ing.unit : null, _mat: true,
+        return { id: null, product_id: null, product: ing ? ing.name : '', quantity: Number(m.quantity), price: Number(m.price), unit: ing ? ing.unit : null, _mat: true, pid: 'm' + m.ingredient_id,
                  vat_kind: m.vat_kind || null, vat_rate: m.vat_rate != null ? Number(m.vat_rate) : null };   // v1031
     });
     // v1074: доставка клиенту (orders.delivery_price, сумма без НДС) — последней строкой; 0 — в счёт не идёт.

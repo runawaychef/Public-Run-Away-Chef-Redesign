@@ -90,13 +90,19 @@ let _docSumSeq = 0;
 // Документ, выставленный (номер присвоен), хранит снимок. Повторная отправка/скачивание берёт СОХРАНЁННЫЙ снимок
 // и пересобирает его из заказа ТОЛЬКО если заказ изменился: количество, цена, скидка, итог или дата заказа.
 // Пересборка идёт под тем же номером. Заказ при этом можно править свободно; в карточке заказа висит плашка.
-function _docItemsSig(items) {
-    return (items || []).map(it => Math.round((Number(it.quantity) || 0) * 1000) + '|' + Math.round((Number(it.price) || 0) * 10000)).sort().join(';');
+function _docItemsSig(items, withPid) {
+    return (items || []).map(it => Math.round((Number(it.quantity) || 0) * 1000) + '|' + Math.round((Number(it.price) || 0) * 10000)
+        + (withPid ? '|' + (docItemPid(it).pid || '') : '')).sort().join(';');
+}
+// v1107: в снимках, собранных раньше, меток изделий нет — для них сравниваются только количество и цена
+function _docItemsDiffer(order, oldItems) {
+    const withPid = (oldItems || []).some(it => it && it.pid);
+    return _docItemsSig(orderBillItems(order), withPid) !== _docItemsSig(oldItems, withPid);
 }
 function _docContentChanged(order, snap) {
     if (!snap || !snap.order) return false;
     try {
-        if (_docItemsSig(orderBillItems(order)) !== _docItemsSig(snap.order.items)) return true;
+        if (_docItemsDiffer(order, snap.order.items)) return true;
         if (Math.round((Number(order.discount) || 0) * 100) !== Math.round((Number(snap.order.discount) || 0) * 100)) return true;
         if (snap.orderDate && order.date && String(order.date) !== String(snap.orderDate)) return true;
         const tol = snap.calc === 2 ? 0.004 : 0.05;
@@ -176,7 +182,7 @@ function _confChanged(order, s) {
     if (!s) return false;
     try {
         return Math.abs(Number(s.total) - orderGrandTotal(order)) > 0.004
-            || _docItemsSig(orderBillItems(order)) !== _docItemsSig(s.items)
+            || _docItemsDiffer(order, s.items)
             || Math.round((Number(order.discount) || 0) * 100) !== Math.round((Number(s.discount) || 0) * 100)
             || !!(s.date && order.date && String(s.date) !== String(order.date));
     } catch (e) { console.error(e); return false; }
@@ -207,7 +213,8 @@ function _docChangedList(order, unsent) {
     if (order.consolidated_invoice_id) {
         if (pick(order.invoice_sent_at) && sn.cons) {
             const old = (Number(sn.cons.grossC) || 0) / 100;
-            if (!same(old, cur) || (sn.cons.date && order.date && sn.cons.date !== order.date)) {
+            if (!same(old, cur) || (sn.cons.date && order.date && sn.cons.date !== order.date)
+                || (sn.cons.sig && sn.cons.sig !== _docItemsSig(orderBillItems(order), true))) {
                 const n = typeof _payConsNumber === 'function' ? _payConsNumber(order.consolidated_invoice_id) : t('orders_doc_invoice');
                 list.push({ num: n, oldTotal: old, curTotal: cur });
             }

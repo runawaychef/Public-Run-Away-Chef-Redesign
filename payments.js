@@ -22,7 +22,7 @@ function _payOrderSnap(order) {
     try {
         return {
             // v1033: строка со своей ставкой (этап 2 налога) — со ставкой строки
-            items: orderBillItems(order).map(it => Object.assign({ product: it.product, quantity: it.quantity, price: it.price }, lineOwnVatRate(it) !== null ? { vat_rate: lineOwnVatRate(it) } : {}, it._delivery ? { delivery: true } : {})),   // v1074: флаг доставки (без скидки)
+            items: orderBillItems(order).map(it => Object.assign({ product: it.product, quantity: it.quantity, price: it.price }, lineOwnVatRate(it) !== null ? { vat_rate: lineOwnVatRate(it) } : {}, it._delivery ? { delivery: true } : {}, docItemPid(it))),   // v1074: флаг доставки (без скидки)
             discount: order.discount || 0,
             vat_exempt: orderVatExempt(order),
             vat_rate: orderVatRate(order),
@@ -125,8 +125,6 @@ function payBankSourceLabel(p) {
 
 async function loadOrderPayments(orderId) {
     delete _payChgState[orderId];
-    const banner = document.getElementById('detailConsBanner');
-    if (banner) banner.classList.add('hidden'); // не показываем плашку предыдущего заказа, пока грузится
     try {
         let res = await db.from('order_payments')
             .select('id, amount, method, paid_at, note, created_by, created_at, consolidated_invoice_id, bank_transaction_id, order_snapshot, kind')
@@ -206,7 +204,7 @@ function _payChangedVs(order, total, s) {
     if (!s || !order) return false;
     try {
         let chg = Math.abs(Number(s.total) - total) > 0.004;
-        if (!chg) chg = _docItemsSig(orderBillItems(order)) !== _docItemsSig(s.items)
+        if (!chg) chg = _docItemsDiffer(order, s.items)
             || Math.round((Number(order.discount) || 0) * 100) !== Math.round((Number(s.discount) || 0) * 100)
             || !!(s.date && order.date && String(s.date) !== String(order.date));
         return chg;
@@ -965,18 +963,10 @@ function _renderPaymentConsLine() {
     el.classList.remove('hidden');
 }
 
-// Плашка в карточке заказа: заказ входит в сводный счёт, изменения попадут в счёт при следующей отправке
+// Номер сводного мог только что загрузиться — обновляем строку документов в шапке заказа.
+// v1107: отдельной справки «Входит в сводный счёт» больше нет: есть пометка «(сводный)» и плашка «Заказ изменён»
 function _renderDetailConsBanner(order) {
-    const el = document.getElementById('detailConsBanner');
-    if (!el) return;
-    // Номер сводного мог только что загрузиться — обновляем и сводку под кнопкой документа (22.10)
     if (order && order.id === currentOrderId && typeof renderDetailDocSummary === 'function') renderDetailDocSummary(order);
-    if (!order || order.id !== currentOrderId || !order.consolidated_invoice_id) { el.classList.add('hidden'); return; }
-    const cid = order.consolidated_invoice_id;
-    el.textContent = t('order_cons_banner')
-        .replace('{number}', _payConsNumber(cid))
-        .replace('{date}', _consInvDates[cid] ? formatDateDMY(_consInvDates[cid]) : '…');
-    el.classList.remove('hidden');
 }
 
 function _payModalSub(order) {

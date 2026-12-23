@@ -185,7 +185,7 @@ function _confChangedInfo(order, snap) {
     try {
         const cur = orderGrandTotal(order);
         let chg = Math.abs(Number(snap.total) - cur) > 0.004;
-        if (!chg) chg = _docItemsSig(orderBillItems(order)) !== _docItemsSig(snap.items)
+        if (!chg) chg = _docItemsDiffer(order, snap.items)
             || Math.round((Number(order.discount) || 0) * 100) !== Math.round((Number(snap.discount) || 0) * 100)
             || !!(snap.date && order.date && String(snap.date) !== String(order.date));
         return chg ? { old: Number(snap.total), cur } : null;
