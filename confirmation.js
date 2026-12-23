@@ -2,7 +2,7 @@
 // Режим пекарни «По заказу»: вместо счетов и накладных — простая бумага для клиента.
 // НЕ налоговый документ: номер и дата — от самого заказа, без НДС и реквизитов оплаты, сам документ не хранится
 // (строится по текущим данным заказа). С v945 при отправке запоминается ФАКТ отправки и снимок заказа
-// (orders.confirmation_sent_at / confirmation_snapshot) — чтобы показать плашку «заказ изменён после отправки», как у счёта. Просмотр → «Поделиться (PDF)» / «Отправить на почту».
+// (orders.confirmation_sent_at / confirmation_snapshot) — чтобы показать плашку «заказ изменён после отправки», как у счёта. Страница → «Поделиться (PDF)» / «Отправить на почту»; «Просмотр» — печать и сохранение (v1103).
 // Зависит от: orders, customers, _orderPaidTotals, calcTotals/_orderTotals (money.js), createPdfDoc/pdfSaveOrShare (helpers.js),
 // tDoc (invoice.js), edge function send-document-email.
 
@@ -141,6 +141,8 @@ function _renderOrderConf() {
     const body = document.getElementById('orderConfBody');
     if (!body || !_confState) return;
     const d = _confData();
+    const slot = document.getElementById('orderConfPreviewSlot');
+    if (slot) slot.innerHTML = d ? pvOpenBtnHtml('openConfPreview()') : '';
     if (!d) { body.innerHTML = ''; return; }
     const L = d.lang, org = d.org, esc = escapeHtml;
     const money = n => moneyWithSym(Number(n).toFixed(2), d.cur);
@@ -175,8 +177,7 @@ function _renderOrderConf() {
         </div>
         <button id="orderConfShareBtn" class="pill-btn w-full justify-center" style="margin-top:12px;" onclick="shareOrderConfirmation()"><span>${esc(t('conf_share_btn'))}</span></button>
         ${canMail ? `<button id="orderConfMailBtn" class="pill-btn-secondary w-full justify-center" style="margin-top:8px;" onclick="emailOrderConfirmation()"><span>${esc(t('send_email_btn'))}</span></button>
-        <div style="font-size:12px;color:#888;text-align:center;margin-top:6px;">${esc(d.cust.email)}</div>` : ''}
-        <button id="orderConfSaveBtn" class="pill-btn-secondary w-full justify-center" style="margin-top:${canMail ? 12 : 8}px;" onclick="saveOrderConfirmationPdf()"><span>${esc(t('conf_save_btn'))}</span></button>`;
+        <div style="font-size:12px;color:#888;text-align:center;margin-top:6px;">${esc(d.cust.email)}</div>` : ''}`;
 }
 
 // v954: изменился ли заказ с момента отправки подтверждения → { old, cur } или null (те же признаки, что у плашки оплаты)
@@ -302,23 +303,25 @@ async function _confSharePdf(pdf, filename) {
     return false;
 }
 
-// v954: «Сохранить PDF» — файл на устройство, БЕЗ отметки «отправлено»
-async function saveOrderConfirmationPdf() {
+// v1103: «Просмотр» — общий экран «Просмотр и печать» (pdf-preview.js) вместо «Сохранить PDF». Отметки «отправлено» не ставит.
+// Язык, выбранный в окне, остаётся и на странице: клиент получит то, что видел пекарь.
+// «Отправить» в окне возвращает на эту страницу — здесь выбирают «Поделиться» или почту.
+async function openConfPreview() {
+    const st = _confState;
     const d = _confData(); if (!d) return;
-    const btn = document.getElementById('orderConfSaveBtn');
-    if (btn) { btn.disabled = true; btn.style.opacity = '0.6'; }
+    const opts = { lang: () => st.lang, onSend: () => pvClose() };
+    if (!(typeof docLangFixed === 'function' && docLangFixed())) {
+        opts.setLang = async l => { await ensureLangLoaded(l); st.lang = l; _renderOrderConf(); };
+        opts.rebuild = () => openConfPreview();
+    }
     showLoading(t('customers_pdf_generating'));
     try {
         const pdf = await _buildConfPdf(d);
-        pdf.save(_confFilename(d));
-        hideLoading();
-        await showInfo(`${t('common_done')}: ${t('backup_file_saved_prefix')} «${_confFilename(d)}» ${t('backup_file_saved_suffix')}.`);
+        await openPdfPreview(pdf, _confFilename(d), opts);
     } catch (e) {
         console.error(e);
-        showInfo(t('inv_doc_error_prefix') + (e && e.message ? e.message : t('inv_unknown_error')) + t('customers_pdf_error_suffix'));
-    } finally {
         hideLoading();
-        if (btn) { btn.disabled = false; btn.style.opacity = ''; }
+        showInfo(t('inv_doc_error_prefix') + (e && e.message ? e.message : t('inv_unknown_error')) + t('customers_pdf_error_suffix'));
     }
 }
 
@@ -331,7 +334,7 @@ async function shareOrderConfirmation() {
         const pdf = await _buildConfPdf(d);
         const shared = await _confSharePdf(pdf, _confFilename(d));
         if (shared) {
-            logActivity('order', `${tDoc('conf_title', d.lang)} №${d.num} ${t('log_doc_shared')}`, d.order.id);
+            logActivity('order', `${t('conf_title')} №${d.num} ${t('log_doc_shared')}`, d.order.id);
             await _confMarkSent(d.order, 'share', d.snapUsed ? _confState.sent.snap : null);
             if (typeof _renderOrderConf === 'function') _renderOrderConf();
         }
@@ -364,7 +367,7 @@ async function emailOrderConfirmation() {
         if (fnError) throw fnError;
         if (result && !result.success && result.code) { showInfo(typeof _sendLimitMessage === 'function' ? _sendLimitMessage(result) : t('send_error_prefix')); return; }
         if (!result || !result.success) throw new Error((result && result.error) || 'send failed');
-        logActivity('order', `${tDoc('conf_title', d.lang)} №${d.num} ${t('log_doc_email_sent')} (${d.cust.email})`, d.order.id);
+        logActivity('order', `${t('conf_title')} №${d.num} ${t('log_doc_email_sent')} (${d.cust.email})`, d.order.id);
         await _confMarkSent(d.order, 'email', d.snapUsed ? _confState.sent.snap : null);
         if (typeof _renderOrderConf === 'function') _renderOrderConf();
         showInfo(t('send_success'));

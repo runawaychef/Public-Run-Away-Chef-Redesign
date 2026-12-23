@@ -176,6 +176,7 @@ I18N.en = {
         pay_switch_ok: "Switch",
         pay_switch_need_req: "To issue invoices, fill in the company name and bank account in Company information.",
         conf_btn: "Order confirmation",
+        conf_page_t: 'Confirmation',
         conf_title: "Order confirmation",
         conf_order_date: "Order date",
         conf_client: "Customer",

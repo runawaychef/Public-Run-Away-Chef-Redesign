@@ -181,6 +181,7 @@ I18N.lt = {
         pay_switch_ok: "Pereiti",
         pay_switch_need_req: "Sąskaitoms užpildykite įmonės pavadinimą ir banko sąskaitą skiltyje „Informacija apie įmonę“.",
         conf_btn: "Užsakymo patvirtinimas",
+        conf_page_t: 'Patvirtinimas',
         conf_title: "Užsakymo patvirtinimas",
         conf_order_date: "Užsakymo data",
         conf_client: "Klientas",
