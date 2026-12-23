@@ -946,7 +946,7 @@ function expFilesRender() {
         const thumb = (!pdf && f.url) ? `<img src="${f.url}" alt="" style="width:38px; height:38px; object-fit:cover; border-radius:8px;">`
             : `<span style="width:38px; height:38px; border-radius:8px; background:#eceae2; color:#6b675d; font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center;">${pdf ? 'PDF' : 'JPG'}</span>`;
         return `<div class="expfile" style="display:flex; align-items:center; gap:8px; margin:4px 0;">
-            <div role="button" tabindex="0" onclick="expFilesPreview()" style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">${thumb}
+            <div role="button" tabindex="0" onclick="expFileView('${kind}', ${i})" style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">${thumb}
             <div style="min-width:0; flex:1;"><div style="font-size:13.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${_expEsc(f.name || '—')}</div>
             <div style="font-size:12px; color:#9a9488;">${_expEsc(_expKb(f.size))}</div></div></div>${rm(kind, i)}</div>`;
     };
@@ -1089,6 +1089,18 @@ async function expFilesPreview() {
         if (!items.length || !(await openFilesPreview(items, res && !res.error ? { rebuild: build } : null))) showInfo(t('exp_file_open_error'));
     };
     await build();
+}
+
+// v1110: нажатие на файл открывает только его. Фото и PDF идут без изменений, поэтому сохранять расход перед этим не нужно.
+async function expFileView(kind, i) {
+    const form = _expFilesSeq;
+    showLoading();
+    let item;
+    try { item = await _expFileData(kind, i); }
+    catch (e) { hideLoading(); console.error('Расходы: не удалось получить файл', e); showInfo(t('exp_file_open_error')); return; }
+    hideLoading();
+    if (form !== _expFilesSeq) return;   // пока грузилось, открыли другой расход
+    if (!(await openFilesPreview([item]))) showInfo(t('exp_file_open_error'));
 }
 
 async function expFileRemove(kind, i) {
