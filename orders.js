@@ -4020,8 +4020,7 @@ async function openCancelledDoc(orderId, docType) {
         const viewLang = await snapshotViewLangLoaded(snapshot);   // v1034
         _docPreview = { docType, snapshot, lang: viewLang, readOnly: true, persisted: true, orderId, consolidatedId: null, fromOrderSummary: true };
         _setPreviewReadOnlyUi(true, false);
-        renderDocumentPreviewThumbnail();
-        document.getElementById('orderDocumentModal').style.display = 'flex';
+        await showDocPreview();
     } catch (e) {
         console.error(e);
         showInfo(t('inv_doc_error_prefix') + (e && e.message ? e.message : t('inv_unknown_error')));

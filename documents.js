@@ -510,8 +510,7 @@ async function openRegistryDoc(key, fromDocs2) {
         _docPreview = { docType: d.docType, snapshot, lang: viewLang, readOnly: true, persisted: true,
             orderId: d.orderId || d.liveMemberId || null, consolidatedId, fromRegistry: true };
         if (typeof _setPreviewReadOnlyUi === 'function') _setPreviewReadOnlyUi(true, false);
-        renderDocumentPreviewThumbnail();
-        document.getElementById('orderDocumentModal').style.display = 'flex';
+        await showDocPreview();
     } catch (e) {
         console.error(e);
         showInfo(t('inv_doc_error_prefix') + (e && e.message ? e.message : t('inv_unknown_error')));
@@ -520,17 +519,10 @@ async function openRegistryDoc(key, fromDocs2) {
     }
 }
 
-// Кнопки под документом, открытым из списка (вызывается из renderDocumentPreviewThumbnail)
-function renderRegistryDocActions() {
-    const box = document.getElementById('docRegistryActions');
-    if (!box) return;
-    const d = _docsOpenEntry;
-    if (!_docPreview || !_docPreview.fromRegistry || !d) { box.classList.add('hidden'); box.innerHTML = ''; return; }
-    const sendOrderId = d.kind === 'cons' ? d.liveMemberId : (d.live ? d.orderId : null);
-    let html = '<div class="flex gap-2 flex-wrap">';
-    if (sendOrderId && !d.cancelled) html += `<button onclick="registrySendDoc()" class="pill-btn flex-1 justify-center">${escapeHtml(t('docs_send'))}</button>`;
-    if (d.kind !== 'cons' && (d.live || d.orderCancelled)) html += `<button onclick="registryOpenOrder(${d.orderId})" class="pill-btn-secondary flex-1 justify-center">${escapeHtml(t('docs_open_order'))}</button>`;
-    html += '</div>';
+// Что есть у документа из списка, кроме кнопок: «Открыть заказ», заказы сводного счёта, пометки, отмена
+function registryDocExtras(d) {
+    const openOrder = d.kind !== 'cons' && (d.live || d.orderCancelled);
+    let html = '';
     if (d.kind === 'cons' && d.memberIds.length) {
         html += `<div style="font-size:12px; color:#6b675d; margin:10px 0 4px;">${escapeHtml(t('send_cons_member'))}</div>`;
         html += d.memberIds.map(id => {
@@ -545,6 +537,21 @@ function renderRegistryDocActions() {
     if (d.kind === 'cons' && !d.cancelled && typeof hasPermission === 'function' && hasPermission('can_delete')) {
         html += `<div style="text-align:center; margin-top:12px;"><span onclick="registryCancelConsInvoice()" style="color:#a3493d; font-size:13px; text-decoration:underline; cursor:pointer;">${escapeHtml(t('docs_cons_cancel'))}</span></div>`;
     }
+    return { openOrder, details: html };
+}
+
+// Кнопки под документом в запасном окне (вызывается из renderDocumentPreviewThumbnail)
+function renderRegistryDocActions() {
+    const box = document.getElementById('docRegistryActions');
+    if (!box) return;
+    const d = _docsOpenEntry;
+    if (!_docPreview || !_docPreview.fromRegistry || !d) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    const sendOrderId = d.kind === 'cons' ? d.liveMemberId : (d.live ? d.orderId : null);
+    const extra = registryDocExtras(d);
+    let html = '<div class="flex gap-2 flex-wrap">';
+    if (sendOrderId && !d.cancelled) html += `<button onclick="registrySendDoc()" class="pill-btn flex-1 justify-center">${escapeHtml(t('docs_send'))}</button>`;
+    if (extra.openOrder) html += `<button onclick="registryOpenOrder(${d.orderId})" class="pill-btn-secondary flex-1 justify-center">${escapeHtml(t('docs_open_order'))}</button>`;
+    html += '</div>' + extra.details;
     box.innerHTML = html;
     box.classList.remove('hidden');
 }
@@ -553,6 +560,7 @@ function registrySendDoc() {
     const d = _docsOpenEntry;
     if (!d) return;
     const orderId = d.kind === 'cons' ? d.liveMemberId : d.orderId;
+    pvDiscard();
     _docPreview = null;
     closeModal();
     openSendDocumentSheet(orderId, d.docType);
@@ -562,6 +570,7 @@ function registrySendDoc() {
 // (через список «Документов» с теми же фильтрами); переход по нижнему меню память сбрасывает.
 let _docsReturn = null; // { key, filter, q }
 function registryOpenOrder(orderId) {
+    pvDiscard();
     // v984: отменённый заказ — страница только для чтения поверх списка, «Назад» сам вернёт в список
     if (typeof findCancelledOrder === 'function' && findCancelledOrder(orderId)) {
         _regFromDocs2 = false;
@@ -613,6 +622,7 @@ async function returnToDocsPreview() {
 
 // «Закрыть» в предпросмотре документа из списка — возвращаемся в список
 function closeRegistryDocPreview() {
+    pvDiscard();
     document.getElementById('orderDocumentModal').style.display = 'none';
     _docPreview = null;
     _docsOpenEntry = null;

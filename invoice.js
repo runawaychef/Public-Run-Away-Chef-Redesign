@@ -1176,6 +1176,78 @@ async function freezeConsolidatedInvoice(orderIds, custId, opts) {
     return { id: ins.id, snapshot };
 }
 
+function docPdfFilename(docType, snapshot, lang) {
+    const names = {
+        en: { invoice: 'invoice', delivery_note: 'delivery_note' },
+        ru: { invoice: 'schet', delivery_note: 'nakladnaya' },
+    };
+    const base = (names[lang] || names.en)[docType === 'invoice' ? 'invoice' : 'delivery_note'];
+    return `${base}_${docType === 'invoice' ? 'INV-' : 'DN-'}${snapshot.number}.pdf`;
+}
+
+// v1102: счёт и накладная открываются сразу в общем экране «Просмотр» (pdf-preview.js).
+// Старое окно с HTML-копией остаётся запасным: если PDF собрать или показать не удалось.
+async function showDocPreview() {
+    const p = _docPreview;
+    if (!p) return;
+    const draft = p.persisted === false || !!p.unsaved;   // без номера или ещё не сохранён — не печатаем
+    const reg = p.fromRegistry ? _docsOpenEntry : null;
+    const fromSheet = !p.fromRegistry && !p.fromOrderSummary;
+    const cancelled = p.fromOrderSummary && typeof findCancelledOrder === 'function' && !!findCancelledOrder(p.orderId);
+
+    let onSend = null;
+    if (reg) {
+        const sendId = reg.kind === 'cons' ? reg.liveMemberId : (reg.live ? reg.orderId : null);
+        if (sendId && !reg.cancelled) onSend = registrySendDoc;
+    } else if (p.fromOrderSummary) {
+        const sendBtn = document.getElementById('detailSendDocBtn');
+        if (!cancelled && sendBtn && !sendBtn.classList.contains('hidden')) onSend = () => {
+            pvDiscard();
+            _docPreview = null;
+            openSendDocumentSheet(p.orderId, p.docType, p.consolidatedId ? { preferCons: true } : undefined);
+        };
+    } else {
+        onSend = () => pvClose();   // пришли с нашего экрана отправки — возвращаемся на него
+    }
+
+    const note = (text, color, bg) => `<div style="font-size:12px;color:${color};background:${bg};border-radius:8px;padding:8px 10px;margin-bottom:10px;">${escapeHtml(text)}</div>`;
+    let banner = '';
+    const cDoc = (countryCard(p.snapshot.org.country) || {}).doc || {};
+    const noteKeys = { orderDocumentRuNote: 'inv_ru_self_employed_note', orderDocumentUaNote: 'inv_ua_rro_note' };
+    Object.keys(noteKeys).forEach(id => {
+        if (cDoc.note === id || (cDoc.noteIndividual === id && p.snapshot.org.entity_type === 'individual')) banner += note(t(noteKeys[id]), '#a3493d', '#f3ded9');
+    });
+    if (draft) banner += note(t(p.persisted === false ? 'send_preview_banner' : 'pv_unsaved'), '#3f5a38', '#e4eadf');
+    if (cancelled) banner += note(t('docs_order_cancelled_hint'), '#8b3a3a', '#f3ded9');
+
+    const extra = reg ? registryDocExtras(reg) : null;
+    const opts = {
+        lang: () => p.lang,
+        banner, noActions: draft, onSend,
+        barExtra: extra && extra.openOrder ? `<button type="button" class="pv-link" onclick="registryOpenOrder(${reg.orderId})">${escapeHtml(t('docs_open_order'))} ›</button>` : '',
+        below: extra ? extra.details : '',
+        onClose: () => closeOrderDocumentModal(),
+    };
+    const open = async () => {
+        const pdf = await buildDocumentPdf(p.docType, p.snapshot, p.lang);
+        return _pvOpen([{ blob: pdf.output('blob'), name: docPdfFilename(p.docType, p.snapshot, p.lang), mime: 'application/pdf' }], opts);
+    };
+    // Язык выбирается в окне; с экрана отправки язык задаётся там, в странах с одним языком выбора нет
+    if (!fromSheet && !docLangFixed()) {
+        opts.setLang = async l => { await ensureLangLoaded(l); p.lang = l; };
+        opts.rebuild = open;
+    }
+    showLoading(t('customers_pdf_generating'));
+    let ok = false;
+    try { ok = await open(); }
+    catch (e) { console.error('Просмотр документа:', e); }
+    hideLoading();
+    if (!ok) {
+        renderDocumentPreviewThumbnail();
+        document.getElementById('orderDocumentModal').style.display = 'flex';
+    }
+}
+
 // Шаг 2: превращаем предпросмотр в PDF (нативно, через jsPDF+autoTable — см.
 // helpers.js) и пытаемся отправить через системное меню "Поделиться".
 async function shareOrderDocumentPdf() {
@@ -1184,13 +1256,8 @@ async function shareOrderDocumentPdf() {
     if (btn) { btn.disabled = true; btn.style.opacity = '0.6'; }
 
     const { docType, snapshot, lang } = _docPreview;
-    const filenameBaseByLang = {
-        en: { invoice: 'invoice', delivery_note: 'delivery_note' },
-        ru: { invoice: 'schet', delivery_note: 'nakladnaya' },
-    };
-    const filenameBase = (filenameBaseByLang[lang] || filenameBaseByLang.en)[docType === 'invoice' ? 'invoice' : 'delivery_note'];
     const numberPrefix = docType === 'invoice' ? 'INV-' : 'DN-';
-    const filename = `${filenameBase}_${numberPrefix}${snapshot.number}.pdf`;
+    const filename = docPdfFilename(docType, snapshot, lang);
 
     showLoading(t('customers_pdf_generating'));
     try {

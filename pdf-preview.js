@@ -7,7 +7,7 @@
 
 const PV_PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/';
 let _pvLib = null;
-let _pv = null; // { items: [{blob,name,mime}], urls: [], rebuild }
+let _pv = null; // { items: [{blob,name,mime}], urls: [], opts }
 
 async function _pvLoadLib() {
     if (_pvLib) return _pvLib;
@@ -68,23 +68,28 @@ function _pvBuild(pages) {
     // Размер бумаги при печати = размер страницы самого PDF (A4 или Letter)
     st.textContent = `@page { size: ${pages[0].w}pt ${pages[0].h}pt; margin: 0; }`;
     const total = pages.length;
+    const o = _pv.opts;
+    // Кнопки внизу: у черновика (o.noActions) их нет, «Отправить» можно убрать (o.onSend === null)
+    const sendBtn = o.onSend === null ? '' : `
+                <button type="button" class="pv-sec" onclick="pvShare()">${_pvIcon('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>')}<span>${t('pv_send')}</span></button>`;
+    const actions = o.noActions ? '' : `
+            <button type="button" class="pv-main" onclick="pvPrint()">${_pvIcon('<path d="M6 9V3h12v6M6 17H4a2 2 0 01-2-2v-4a2 2 0 012-2h16a2 2 0 012 2v4a2 2 0 01-2 2h-2M7 14h10v7H7z"/>')}<span>${t('pv_print')}</span></button>
+            <div class="pv-two">${sendBtn}
+                <button type="button" class="pv-sec" onclick="pvDownload()">${_pvIcon('<path d="M12 4v11M7 11l5 5 5-5M4 20h16"/>')}<span>${t('pv_save')}</span></button>
+            </div>`;
+    const bar = actions + (o.barExtra || '');
     el.innerHTML = `
         <div class="pv-top">
             <button type="button" class="pill-btn" onclick="pvClose()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg><span>${t('common_back')}</span></button>
-            <b>${t('pv_title')}</b>${_pv.rebuild ? `
+            <b>${t('pv_title')}</b>${o.rebuild ? `
             <button type="button" class="lang-pick-btn pv-lang" onclick="pvOpenLangPicker()" title="${t('rp_pdf_lang')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></svg><span>${_pvLang().toUpperCase()}</span></button>` : ''}
         </div>
-        <div class="pv-area">${pages.map((p, i) => `
+        <div class="pv-area">${o.banner || ''}${pages.map((p, i) => `
             <img class="pv-page${p.img ? ' pv-img' : ''}" src="${p.src}" alt="" onclick="this.classList.toggle('zoom')">
-            <div class="pv-num">${t('pv_page').replace('{n}', String(i + 1)).replace('{m}', String(total))}</div>`).join('')}
-        </div>
-        <div class="pv-bar">
-            <button type="button" class="pv-main" onclick="pvPrint()">${_pvIcon('<path d="M6 9V3h12v6M6 17H4a2 2 0 01-2-2v-4a2 2 0 012-2h16a2 2 0 012 2v4a2 2 0 01-2 2h-2M7 14h10v7H7z"/>')}<span>${t('pv_print')}</span></button>
-            <div class="pv-two">
-                <button type="button" class="pv-sec" onclick="pvShare()">${_pvIcon('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>')}<span>${t('pv_send')}</span></button>
-                <button type="button" class="pv-sec" onclick="pvDownload()">${_pvIcon('<path d="M12 4v11M7 11l5 5 5-5M4 20h16"/>')}<span>${t('pv_save')}</span></button>
-            </div>
-        </div>`;
+            <div class="pv-num">${t('pv_page').replace('{n}', String(i + 1)).replace('{m}', String(total))}</div>`).join('')}${o.below ? `<div class="pv-below">${o.below}</div>` : ''}
+        </div>${bar ? `
+        <div class="pv-bar">${bar}
+        </div>` : ''}`;
     document.body.classList.add('pv-open');
 }
 
@@ -96,13 +101,16 @@ async function _pvOpen(items, opts) {
     catch (e) { console.error('Просмотр:', e); }
     hideLoading();
     if (!pages || !pages.length) { urls.forEach(u => URL.revokeObjectURL(u)); return false; }
-    if (_pv) pvClose();
-    _pv = { items, urls, rebuild: (opts && opts.rebuild) || null };
+    pvDiscard();
+    _pv = { items, urls, opts: opts || {} };
     _pvBuild(pages);
     return true;
 }
 // Если PDF.js не загрузился, отчёт отдаётся по-старому (pdfSaveOrShare)
 // opts.rebuild — как собрать тот же документ заново после смены языка (тогда в окне появляется кнопка языка)
+// opts для наших документов (счёт, накладная, v1102): lang()/setLang(l) — язык самого документа;
+// onSend — свой путь «Отправить» (null — без кнопки); noActions — черновик; onClose — «Назад»;
+// banner, below, barExtra — HTML над страницами, под страницами и под кнопками.
 async function openPdfPreview(pdf, filename, opts) {
     const ok = await _pvOpen([{ blob: pdf.output('blob'), name: filename, mime: 'application/pdf' }], opts);
     if (!ok) await pdfSaveOrShare(pdf, filename);
@@ -110,7 +118,7 @@ async function openPdfPreview(pdf, filename, opts) {
 function openFilesPreview(files, opts) { return _pvOpen(files, opts); }
 
 // ---------- Язык документа (v1096): выбирается внутри окна, общий с отчётом по счетам (ключ rp_pdf_lang) ----------
-function _pvLang() { try { return (typeof _rpPdfLang === 'function') ? _rpPdfLang() : 'en'; } catch (e) { return 'en'; } }
+function _pvLang() { if (_pv && _pv.opts.lang) return _pv.opts.lang(); try { return (typeof _rpPdfLang === 'function') ? _rpPdfLang() : 'en'; } catch (e) { return 'en'; } }
 function pvOpenLangPicker() {
     const list = document.getElementById('langPickerList'), modal = document.getElementById('langPickerModal');
     if (!list || !modal) return;
@@ -127,9 +135,10 @@ function pvOpenLangPicker() {
 }
 async function pvSetLang(l) {
     const m = document.getElementById('langPickerModal'); if (m) m.style.display = 'none';
-    if (!_pv || !_pv.rebuild || !AVAILABLE_LANGS.includes(l) || l === _pvLang()) return;
-    try { localStorage.setItem('rp_pdf_lang', l); } catch (e) { /* не критично */ }
-    await _pv.rebuild();
+    if (!_pv || !_pv.opts.rebuild || !AVAILABLE_LANGS.includes(l) || l === _pvLang()) return;
+    if (_pv.opts.setLang) await _pv.opts.setLang(l);
+    else { try { localStorage.setItem('rp_pdf_lang', l); } catch (e) { /* не критично */ } }
+    await _pv.opts.rebuild();
 }
 
 // Кнопка, открывающая этот экран: одинаковая во всех разделах
@@ -138,7 +147,13 @@ function pvOpenBtnHtml(onclick, style) {
 }
 
 function pvIsOpen() { return !!_pv; }
+// pvClose — человек закрыл экран («Назад»); pvDiscard — убрать экран перед переходом дальше
 function pvClose() {
+    const onClose = _pv && _pv.opts.onClose;
+    pvDiscard();
+    if (onClose) onClose();
+}
+function pvDiscard() {
     if (_pv) _pv.urls.forEach(u => URL.revokeObjectURL(u));
     _pv = null;
     document.body.classList.remove('pv-open');
@@ -150,6 +165,7 @@ function pvPrint() { if (_pv) window.print(); }
 // «Отправить» — меню телефона. Закрыли меню — ничего не происходит. Меню нет (компьютер) — файлы сохраняются.
 async function pvShare() {
     if (!_pv) return;
+    if (_pv.opts.onSend) return _pv.opts.onSend();
     const files = _pv.items.map(it => new File([it.blob], it.name, { type: it.mime }));
     if (navigator.canShare && navigator.canShare({ files })) {
         try { await navigator.share({ files, title: files[0].name }); return; }

@@ -1886,6 +1886,7 @@ I18N.en = {
         pv_save_first: 'Save the expense first.',
         pv_send: 'Send',
         pv_save: 'Save',
+        pv_unsaved: 'The order has changed and this version is not saved yet. Print and save after sending.',
         pv_page: 'Page {n} of {m}',
         exp_rep_title: 'Expenses report',
         exp_rep_file: 'Expenses for {p}',

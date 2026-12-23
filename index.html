@@ -2280,13 +2280,16 @@
         .pv-two { display: flex; gap: 9px; }
         .pv-sec { flex: 1; height: 44px; border-radius: 12px; border: 1.5px solid #7c9473; background: #fff; color: #4f6349; font-size: 14px; }
         .pv-main svg, .pv-sec svg { width: 18px; height: 18px; }
+        .pv-link { background: none; border: 0; color: #4f6349; font-size: 14px; font-weight: 600; padding: 4px; }
+        .pv-below { background: #fff; border-radius: 12px; padding: 2px 12px 12px; margin-bottom: 8px; }
+        .pv-below:empty { display: none; }
         @media print {
             html:has(body.pv-open) { background: #fff !important; }
             body.pv-open::before, body.pv-open::after { display: none !important; }
             body.pv-open { overflow: visible; padding: 0 !important; margin: 0 !important; background: #fff !important; min-height: 0 !important; max-width: none; }
             body.pv-open > *:not(#pdfPreview) { display: none !important; }
             body.pv-open #pdfPreview { position: static; display: block; background: #fff; }
-            body.pv-open .pv-top, body.pv-open .pv-bar, body.pv-open .pv-num { display: none !important; }
+            body.pv-open .pv-top, body.pv-open .pv-bar, body.pv-open .pv-num, body.pv-open .pv-below, body.pv-open .pv-area > div { display: none !important; }
             body.pv-open .pv-area { overflow: visible; padding: 0; }
             body.pv-open .pv-page, body.pv-open .pv-page.zoom { width: 100%; box-shadow: none; break-inside: avoid; break-after: page; }
             body.pv-open .pv-img, body.pv-open .pv-img.zoom { height: 100vh; object-fit: contain; }
@@ -6014,7 +6017,7 @@ function hideSplashScreen() {
 <script src="dates.js?v=14"></script>
     <script src="money.js?v=22"></script>
     <script src="countries.js?v=8"></script>
-    <script src="i18n-core.js?v=302"></script>
+    <script src="i18n-core.js?v=303"></script>
     <script src="supabaseClient.js?v=7"></script>
     <script src="cache.js?v=27"></script>
     <script src="auth.js?v=37"></script>
@@ -6030,18 +6033,18 @@ function hideSplashScreen() {
 <script src="products.js?v=80"></script>
 <script src="customers.js?v=99"></script>
 <script src="calendar.js?v=18"></script>
-<script src="orders.js?v=218"></script>
+<script src="orders.js?v=219"></script>
 <script src="dashboard.js?v=42"></script>
-<script src="invoice.js?v=69"></script>
-<script src="send-document.js?v=57"></script>
+<script src="invoice.js?v=70"></script>
+<script src="send-document.js?v=58"></script>
 <script src="confirmation.js?v=15"></script>
 <script src="payments.js?v=60"></script>
-<script src="documents.js?v=21"></script>
+<script src="documents.js?v=22"></script>
 <script src="documents2.js?v=62"></script>
     <script src="docreport.js?v=9"></script>
 <script src="expenses.js?v=5"></script>
 <script src="expenses-form.js?v=16"></script>
-<script src="pdf-preview.js?v=3"></script>
+<script src="pdf-preview.js?v=4"></script>
     <script src="expenses-report.js?v=4"></script>
 <script src="bank.js?v=17"></script>
 <script src="stats.js?v=51"></script>

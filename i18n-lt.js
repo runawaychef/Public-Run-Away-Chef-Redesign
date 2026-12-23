@@ -1884,6 +1884,7 @@ I18N.lt = {
         pv_save_first: 'Pirmiausia išsaugokite išlaidą.',
         pv_send: 'Siųsti',
         pv_save: 'Išsaugoti',
+        pv_unsaved: 'Užsakymas pakeistas, ši versija dar neišsaugota. Spausdinti ir išsaugoti galėsite po išsiuntimo.',
         pv_page: '{n} puslapis iš {m}',
         exp_rep_title: 'Išlaidų ataskaita',
         exp_rep_file: 'Išlaidos už {p}',

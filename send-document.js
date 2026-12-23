@@ -367,8 +367,7 @@ async function openDocFromOrderSummary(kind) {
         _docPreview = { docType, snapshot, lang: viewLang, readOnly: true, persisted: true,
             orderId: order.id, consolidatedId, fromOrderSummary: true };
         _setPreviewReadOnlyUi(true, false);
-        renderDocumentPreviewThumbnail();
-        document.getElementById('orderDocumentModal').style.display = 'flex';
+        await showDocPreview();
     } catch (e) {
         console.error(e);
         showInfo((e && e.docYear ? '' : t('inv_doc_error_prefix')) + (e && e.message ? e.message : t('inv_unknown_error')));
@@ -1310,7 +1309,7 @@ async function openSendDocPreview(docType) {
     if (!order) return;
     showLoading(t('inv_generating_document'));
     try {
-        let snap, persisted, consolidatedId = null;
+        let snap, persisted, consolidatedId = null, unsaved = false;
         if (docType === 'invoice' && (st.consExisting || st.invKind === 'cons')) {
             if (st.consExisting && st.consExisting.changed) {
                 const c = st.consExisting;
@@ -1319,7 +1318,7 @@ async function openSendDocPreview(docType) {
                     existing: { id: c.id, number: c.rawNumber || c.snapshot.number, issueDate: c.issueDate, dueDate: c.dueDate } })).snapshot;
                 // Номер прежний (баннер «номер присвоится при отправке» не нужен). Если в предпросмотре
                 // поменять дату, сохранится уже обновлённый вид счёта — это то, что пекарь сейчас видит.
-                persisted = true; consolidatedId = c.id;
+                persisted = true; consolidatedId = c.id; unsaved = true;
             } else if (st.consExisting) {
                 snap = st.consExisting.snapshot; persisted = true; consolidatedId = st.consExisting.id;
             } else {
@@ -1336,16 +1335,16 @@ async function openSendDocPreview(docType) {
             if (persisted && !_docContentChanged(order, existing)) {
                 snap = await _loadStoredSnapshot(order, docType);   // v943: заказ не менялся — показываем сохранённый документ как есть
             } else {
+                unsaved = persisted;
                 snap = await freezeDocumentSnapshot(order, docType, existing, {
                     preview: true, issueDate: st.dates[docType].issueDate, dueDate: st.dates[docType].dueDate,
                 });
             }
         }
         await ensureLangLoaded(st.emailLang);
-        _docPreview = { docType, snapshot: snap, lang: st.emailLang, readOnly: true, persisted, orderId: st.orderId, consolidatedId };
-        renderDocumentPreviewThumbnail();
+        _docPreview = { docType, snapshot: snap, lang: st.emailLang, readOnly: true, persisted, unsaved, orderId: st.orderId, consolidatedId };
         _setPreviewReadOnlyUi(true, !persisted);
-        document.getElementById('orderDocumentModal').style.display = 'flex';
+        await showDocPreview();
     } catch (e) {
         console.error(e);
         showInfo((e && e.docYear ? '' : t('inv_doc_error_prefix')) + (e && e.message ? e.message : t('inv_unknown_error')));
