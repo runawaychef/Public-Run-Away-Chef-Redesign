@@ -235,7 +235,7 @@ function _expFillFilters() {
     const manage = (v, key) => `<div class="status-option" style="color:#4f6349; border-top:1px solid #f0ebde;" onclick="expMenuPick('${v}')"><span>${_expEsc(t(key))} &rsaquo;</span></div>`;
     if (c) c.innerHTML = opt("expFilterPickCat", '', t('exp_p_all_cats'), !_expFilterCat)
         + _expCatSorted(false).concat(_expCatSorted(true)).map(x => opt('expFilterPickCat', String(x.id), x.name, x.id === _expFilterCat)).join('')
-        + manage('cats', 'exp_manage_cats');
+        + (expIsOwner() ? manage('cats', 'exp_manage_cats') : '');
     if (u) u.innerHTML = opt('expFilterPickSup', '', t('exp_p_all_sups'), !_expFilterSup)
         + _expSuppliers.slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))).map(x => opt('expFilterPickSup', String(x.id), x.name, x.id === _expFilterSup)).join('')
         + manage('sups', 'exp_manage_sups');
@@ -355,7 +355,7 @@ function expRenderList() {
             ${btn('', _expPeriod === 'range', 'expToggleRange()', t('exp_p_range'), _EXP_ICONS.cal)}
             ${btn('', !!_expFilterCat, "toggleFilterDropdown('docs2ExpDdCat')", t('exp_f_category'), _EXP_ICONS.tag)}
             ${btn('', !!_expFilterSup, "toggleFilterDropdown('docs2ExpDdSup')", t('exp_f_supplier'), _EXP_ICONS.cust)}
-            ${btn('', _expShowArch, 'expListToggleArchive()', t(_expShowArch ? 'exp_sup_archive_hide' : 'exp_list_arch_show'), _EXP_ICONS.arch)}</div>
+            ${expIsOwner() ? btn('', _expShowArch, 'expListToggleArchive()', t(_expShowArch ? 'exp_sup_archive_hide' : 'exp_list_arch_show'), _EXP_ICONS.arch) : ''}</div>
             <div class="view-toggle-pill">
             ${btn('', allOpen, 'expToggleAll()', t(allOpen ? 'docs2_collapse' : 'docs2_expand'), allOpen ? _EXP_ICONS.col : _EXP_ICONS.exp)}
             ${btn('', _expSort !== 'sum', "toggleFilterDropdown('docs2ExpDdSort')", t('exp_sort_title'), _EXP_ICONS.sort)}</div>
@@ -531,8 +531,8 @@ function openExpForm(id, kind) {
     _expFormSaving = false;
     const title = document.getElementById('expFTitle');
     if (title) title.textContent = it ? 'EXP-' + it.internal_number : t('exp_f_title_new');
-    document.getElementById('expFArchiveBtn')?.classList.toggle('hidden', !it || !!it.archived_at);
-    document.getElementById('expFRestoreBtn')?.classList.toggle('hidden', !it || !it.archived_at);
+    document.getElementById('expFArchiveBtn')?.classList.toggle('hidden', !it || !!it.archived_at || !expIsOwner());
+    document.getElementById('expFRestoreBtn')?.classList.toggle('hidden', !it || !it.archived_at || !expIsOwner());
     expFormRender();
     expFilesRender();
     _expFilesLoading = it ? _expFilesLoad(it.id) : null;

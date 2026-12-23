@@ -5974,6 +5974,13 @@ function hideSplashScreen() {
                     </label>
                     <label class="flex items-center gap-2"><input type="checkbox" id="permInventory" style="accent-color:#7c9473;"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z"/></svg> <span data-i18n="employees_perm_inventory">Изменение меню и рецептов</span></label>
                     <label class="flex items-center gap-2"><input type="checkbox" id="permReports" style="accent-color:#7c9473;"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg> <span data-i18n="employees_perm_reports">Просмотр отчётов и статистики</span></label>
+                    <label class="flex items-start gap-2" id="permExpensesRow">
+                        <input type="checkbox" id="permExpenses" style="accent-color:#7c9473; margin-top:1px;">
+                        <span>
+                            <span class="flex items-center gap-2"><svg class="w-3.5 h-3.5 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 13.5h3.86a2.25 2.25 0 012.012 1.244l.256.512a2.25 2.25 0 002.013 1.244h3.218a2.25 2.25 0 002.013-1.244l.256-.512a2.25 2.25 0 012.013-1.244h3.859m-19.5.338V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18v-4.162c0-.224-.034-.447-.1-.661L19.24 5.338a2.25 2.25 0 00-2.15-1.588H6.911a2.25 2.25 0 00-2.15 1.588L2.35 13.177a2.25 2.25 0 00-.1.661z"/></svg> <span data-i18n="employees_perm_expenses">Работать с расходами</span></span>
+                            <span class="block text-gray-400" style="font-size:10.5px; margin-top:1px; margin-left:19px;" data-i18n="employees_perm_expenses_hint">Все расходы, фото и контрагенты. Архив, категории и дата учёта только у владельца.</span>
+                        </span>
+                    </label>
                     <label class="flex items-start gap-2">
                         <input type="checkbox" id="permManageTeam" style="accent-color:#7c9473; margin-top:1px;">
                         <span>
@@ -6041,11 +6048,11 @@ function hideSplashScreen() {
 <script src="dates.js?v=14"></script>
     <script src="money.js?v=23"></script>
     <script src="countries.js?v=8"></script>
-    <script src="i18n-core.js?v=307"></script>
+    <script src="i18n-core.js?v=308"></script>
     <script src="supabaseClient.js?v=7"></script>
     <script src="cache.js?v=27"></script>
     <script src="auth.js?v=37"></script>
-    <script src="employees.js?v=93"></script>
+    <script src="employees.js?v=94"></script>
     <script src="company.js?v=45"></script>
     <script src="inventory.js?v=100"></script>
     <script src="billing.js?v=30"></script>
@@ -6058,7 +6065,7 @@ function hideSplashScreen() {
 <script src="customers.js?v=99"></script>
 <script src="calendar.js?v=18"></script>
 <script src="orders.js?v=221"></script>
-<script src="dashboard.js?v=43"></script>
+<script src="dashboard.js?v=44"></script>
 <script src="invoice.js?v=71"></script>
 <script src="send-document.js?v=61"></script>
 <script src="confirmation.js?v=17"></script>
@@ -6066,13 +6073,13 @@ function hideSplashScreen() {
 <script src="documents.js?v=22"></script>
 <script src="documents2.js?v=62"></script>
     <script src="docreport.js?v=9"></script>
-<script src="expenses.js?v=6"></script>
-<script src="expenses-form.js?v=17"></script>
+<script src="expenses.js?v=7"></script>
+<script src="expenses-form.js?v=18"></script>
 <script src="pdf-preview.js?v=4"></script>
     <script src="expenses-report.js?v=4"></script>
 <script src="bank.js?v=17"></script>
-<script src="stats.js?v=52"></script>
-<script src="profit.js?v=1"></script>
+<script src="stats.js?v=53"></script>
+<script src="profit.js?v=2"></script>
 <script src="history.js?v=12"></script>
 <script src="modals.js?v=36"></script>
 <script src="demoData.js?v=47"></script>

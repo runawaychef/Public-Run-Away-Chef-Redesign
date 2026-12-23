@@ -35,12 +35,16 @@ let _expCatBusy = false;
 
 function _expEsc(s) { return escapeHtml(String(s == null ? '' : s)); }
 
-// Раздел доступен: пилотные пекарни (id1, id34) + аккаунт владельца + выбран сам владелец (v1108; права сотрудникам — часть 2)
+// Раздел доступен: пилотные пекарни (id1, id34) + владелец или сотрудник с правом «Работать с расходами» (v1109).
+// Архив, категории и дата учёта — только владелец (expIsOwner).
+function expIsOwner() {
+    return typeof currentOrgRole !== 'undefined' && currentOrgRole === 'owner'
+        && typeof currentEmployee !== 'undefined' && !!(currentEmployee && currentEmployee.is_owner);
+}
 function expAllowed() {
     try {
         return !!(typeof _d2NewTiles === 'function' && _d2NewTiles()
-            && typeof currentOrgRole !== 'undefined' && currentOrgRole === 'owner'
-            && typeof currentEmployee !== 'undefined' && currentEmployee && currentEmployee.is_owner);
+            && (expIsOwner() || (typeof currentEmployee !== 'undefined' && currentEmployee && !currentEmployee.is_owner && currentEmployee.can_manage_expenses)));
     } catch (e) { return false; }
 }
 
@@ -202,8 +206,8 @@ function openExpSupplier(id) {
     expSupSetType(s ? s.entity_type : 'company', true);
     const title = document.getElementById('expSupTitle');
     if (title) title.textContent = s ? (s.name || '') : t('exp_sup_title_new');
-    document.getElementById('expSupArchiveBtn')?.classList.toggle('hidden', !s || !!s.archived_at);
-    document.getElementById('expSupRestoreBtn')?.classList.toggle('hidden', !s || !s.archived_at);
+    document.getElementById('expSupArchiveBtn')?.classList.toggle('hidden', !s || !!s.archived_at || !expIsOwner());
+    document.getElementById('expSupRestoreBtn')?.classList.toggle('hidden', !s || !s.archived_at || !expIsOwner());
     _expSupDirty = false;
     openAppPage('docs2ExpSupCardPage');
 }
@@ -312,7 +316,7 @@ async function expLoadCategories(force) {
 }
 
 async function openExpCategories() {
-    if (!expAllowed()) return;
+    if (!expAllowed() || !expIsOwner()) return;
     _expCatArchive = false;
     openAppPage('docs2ExpCatPage');
     expRenderCatList();
@@ -357,7 +361,7 @@ function expRenderCatList() {
 }
 
 async function expCatCreateStd() {
-    if (!expAllowed() || _expCatBusy || _expCats.length) return;
+    if (!expAllowed() || !expIsOwner() || _expCatBusy || _expCats.length) return;
     _expCatBusy = true;
     showLoading();
     try {
@@ -388,7 +392,7 @@ function expCatSetMode(mode, silent) {
 }
 
 function openExpCategory(id) {
-    if (!expAllowed()) return;
+    if (!expAllowed() || !expIsOwner()) return;
     const c = (id == null) ? null : _expCats.find(x => x.id === id);
     if (id != null && !c) return;
     _expCatId = c ? c.id : null;

@@ -277,7 +277,7 @@ async function loadCurrentOrg() {
 
 // ==================== ЭКРАН ВЫБОРА СОТРУДНИКА ====================
 
-const EMPLOYEE_SELECT_FIELDS = 'id, name, is_owner, user_id, can_view_costs, can_delete, can_manage_inventory, can_view_reports, can_manage_team, archived_at';
+const EMPLOYEE_SELECT_FIELDS = 'id, name, is_owner, user_id, can_view_costs, can_delete, can_manage_inventory, can_view_reports, can_manage_team, can_manage_expenses, archived_at';
 
 // v962: архив сотрудников. Массив employees хранит ВСЕХ (имена в заказах/документах берутся из него), а в выборе — только активные
 function activeEmployees() { return (typeof employees !== 'undefined' && employees ? employees : []).filter(e => !e.archived_at); }
@@ -868,13 +868,14 @@ async function saveOrgNameSetup() {
 
 // ==================== СОТРУДНИКИ И ПРАВА (только владелец) ====================
 
-const PERMISSION_FIELDS = ['can_view_costs', 'can_delete', 'can_manage_inventory', 'can_view_reports', 'can_manage_team'];
+const PERMISSION_FIELDS = ['can_view_costs', 'can_delete', 'can_manage_inventory', 'can_view_reports', 'can_manage_team', 'can_manage_expenses'];
 const PERMISSION_CHECKBOX_IDS = {
     can_view_costs: 'permViewCosts',
     can_delete: 'permDelete',
     can_manage_inventory: 'permInventory',
     can_view_reports: 'permReports',
-    can_manage_team: 'permManageTeam'
+    can_manage_team: 'permManageTeam',
+    can_manage_expenses: 'permExpenses'
 };
 
 let pendingInvitations = [];
@@ -889,7 +890,7 @@ async function reloadEmployeesList() {
 
     const { data: invData, error: invErr } = await db
         .from('invitations')
-        .select('id, email, name, can_view_costs, can_delete, can_manage_inventory, can_view_reports, can_manage_team')
+        .select('id, email, name, can_view_costs, can_delete, can_manage_inventory, can_view_reports, can_manage_team, can_manage_expenses')
         .eq('org_id', currentOrgId)
         .is('used_at', null)
         .order('created_at');
@@ -1001,6 +1002,9 @@ function openEmployeeEditModal(emp) {
     // сотрудник с этим правом мог бы передать его дальше кому угодно, включая себя
     // повторно на другом устройстве.
     document.getElementById(PERMISSION_CHECKBOX_IDS.can_manage_team).disabled = permissionsLocked || !viewerIsOwner;
+    // v1109: «Видеть отчёты» (в нём прибыль пекарни) и «Работать с расходами» выдаёт только владелец
+    ['can_view_reports', 'can_manage_expenses'].forEach(f => { document.getElementById(PERMISSION_CHECKBOX_IDS[f]).disabled = permissionsLocked || !viewerIsOwner; });
+    document.getElementById('permExpensesRow')?.classList.toggle('hidden', !(typeof _d2NewTiles === 'function' && _d2NewTiles()));
     document.getElementById('employeePermissionsLockedNote')?.classList.toggle('hidden', !permissionsLocked);
     // v962: есть следы (мастер в заказах / создал заказы) — вместо «Удалить» кнопка «В архив»; сам себя и владельца — нельзя
     const _tr = emp ? employeeTraces(emp) : { master: 0, created: 0 };

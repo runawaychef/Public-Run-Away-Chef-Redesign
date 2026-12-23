@@ -119,10 +119,10 @@ function statsRenderHome() {
         const rightFoot = !cur ? '' : (canCost ? `<em>${escapeHtml(_dashMoney(profit))}</em>` : `<em>${cur}&nbsp;${escapeHtml(t('cust_tile_orders'))}</em>`);
         // v1052: когда показываем прибыль — подписываем, что это за число (и что она без налога)
         // v1108: с даты учёта расходов — прибыль пекарни
-        const bs = canCost ? bpMonthState(ym) : 'old';
+        const bs = bpMonthState(ym);   // v1109: прибыль пекарни — по праву «Видеть отчёты», маржа — по «Видеть себестоимость»
         const shown = bs === 'bakery' ? _bpMoney(bpCalcMonth(ym).profitC) : bs === 'wait' ? '…' : bs === 'err' ? '—' : _dashMoney(profit);
         const own = bs === 'old' || bs === 'bakery' || bs === 'wait' || bs === 'err';
-        _stSet('stH1Foot', canCost && own && (cur || bs === 'bakery')
+        _stSet('stH1Foot', (bs !== 'old' || canCost) && own && (cur || bs === 'bakery')
             ? `<span style="white-space:normal">${escapeHtml(t(bs === 'old' && hasVat() ? 'stats_foot_profit_novat' : 'srv_profit'))}<br><em style="white-space:nowrap">${escapeHtml(shown)}</em></span>`
             : `<span>${escapeHtml(mLbl)}</span>${bs === 'hidden' && cur ? `<em>${cur}&nbsp;${escapeHtml(t('cust_tile_orders'))}</em>` : rightFoot}`);
     }
@@ -328,7 +328,11 @@ function stclRender() {
 // ==================== СТРАНИЦА «ВЫРУЧКА И ПРИБЫЛЬ» (раскрытие плитки, 31.10.2026) ====================
 // Страница в общей цепочке app-page: «Назад» (и системная Android) возвращает в «Статистику».
 let _srv = { range: '6m', sel: null };
-function _srvCanCost() { return typeof hasPermission !== 'function' || hasPermission('can_view_costs'); }
+function _srvHasCosts() { return typeof hasPermission !== 'function' || hasPermission('can_view_costs'); }
+// v1109: колонка «Прибыль» есть, если можно маржу или в периоде есть месяцы с прибылью пекарни
+function _srvCanCost(months) {
+    return _srvHasCosts() || months.some(mm => { const s = bpMonthState(mm.y + '-' + String(mm.m + 1).padStart(2, '0')); return s !== 'old' && s !== 'hidden'; });
+}
 // список месяцев [{y, m}] периода; shift -1 — предыдущий такой же (для «Всё» нет)
 function _srvMonths(range, shift) {
     const now = orgNowDate();
@@ -367,10 +371,10 @@ function _srvAgg(months) {
         rows[i].base += orderAfterDiscount(o);
     });
     // v1108: месяцы с даты учёта расходов — прибыль пекарни; нет доступа или не загрузилось — прочерк
-    if (_srvCanCost()) months.forEach((mm, i) => {
+    months.forEach((mm, i) => {
         const ym = mm.y + '-' + String(mm.m + 1).padStart(2, '0');
         const bs = bpMonthState(ym);
-        if (bs === 'old') return;
+        if (bs === 'old') { if (!_srvHasCosts()) rows[i].prof = null; return; }   // маржа без права не показывается
         rows[i].bakery = true;
         if (bs === 'bakery') { const k = bpCalcMonth(ym); rows[i].prof = k.profit; rows[i].base = k.base; }
         else rows[i].prof = null;
@@ -387,9 +391,9 @@ function srvSel(i) { _srv.sel = i; srvRender(); }
 function srvRender() {
     const body = document.getElementById('srvBody');
     if (!body) return;
-    const canCost = _srvCanCost();
     const rg = _srv.range;
     const months = _srvMonths(rg, 0);
+    const canCost = _srvCanCost(months);
     const rows = _srvAgg(months);
     const n = months.length;
     // по умолчанию выделен последний месяц периода (текущий; 1-го числа он может быть пустым — это честно, решение владельца 31.10)

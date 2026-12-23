@@ -1,11 +1,12 @@
 // ==================== ПРИБЫЛЬ ПЕКАРНИ (Программа-35, v1108, этап 6 «Расходов») ====================
 // С даты «Учёт расходов с даты» (organizations.expenses_from) прибыль = выручка без налога + удержанные задатки − все расходы
 // (без вычитаемого налога; расход относится к месяцу по дате документа). Месяцы до даты и пекарни без даты — по-старому (orderProfit).
-// Пока только id1 и id34 (_d2NewTiles); цифры и настройку видит только владелец.
+// Пока только id1 и id34 (_d2NewTiles). v1109: прибыль видят все с правом «Видеть отчёты», настройку даты — только владелец.
+// Суммы расходов берутся функцией базы rpc_profit_expenses (без самих документов).
 // Зависит от: db, orders, cancelledOrders, money.js, expenses.js (expLoadCategories), expenses-form.js (expTotalsCalc, expTaxWord),
 // dashboard.js, stats.js, calendar.js, helpers.js.
 
-let _bp = null;          // { org, owner, at, from, items, err }
+let _bp = null;          // { org, see, at, from, items, cats, err }
 let _bpBusy = false;
 let _bpPer = { mode: 'month', ym: null };   // период на странице «Выручка»
 let _bpFromSet = '';     // значение в настройках пекарни
@@ -15,38 +16,24 @@ function bpIsOwner() {
     return typeof currentOrgRole !== 'undefined' && currentOrgRole === 'owner'
         && typeof currentEmployee !== 'undefined' && !!(currentEmployee && currentEmployee.is_owner);
 }
+function bpCanSee() { return typeof hasPermission === 'function' && hasPermission('can_view_reports'); }
 function bpReset() { _bp = null; }
-
-async function _bpAll(build) {   // Supabase отдаёт не больше 1000 строк за раз
-    const res = [];
-    for (let i = 0; ; i += 1000) {
-        const { data, error } = await build().range(i, i + 999);
-        if (error) throw error;
-        res.push(...(data || []));
-        if (!data || data.length < 1000) return res;
-    }
-}
 
 async function bpEnsure() {
     if (_bpBusy || !bpEligible()) return;
-    const org = currentOrgId, owner = bpIsOwner();
-    if (_bp && _bp.org === org && _bp.owner === owner && Date.now() - _bp.at < 60000) return;
+    const org = currentOrgId, see = bpCanSee();
+    if (_bp && _bp.org === org && _bp.see === see && Date.now() - _bp.at < 60000) return;
     _bpBusy = true;
-    let next = { org, owner, at: Date.now(), from: '', items: [], err: false };
+    let next = { org, see, at: Date.now(), from: '', items: [], cats: new Map(), err: false };
     try {
         const { data, error } = await db.from('organizations').select('expenses_from').eq('id', org).single();
         if (error) throw error;
         next.from = data && data.expenses_from ? String(data.expenses_from).slice(0, 10) : '';
-        if (next.from && owner) {
-            if (!(await expLoadCategories(false))) throw new Error('categories');
-            const items = (await _bpAll(() => db.from('expenses').select('*').eq('org_id', org).gte('doc_date', next.from).is('archived_at', null).order('id')))
-                .map(x => ({ ...x, lines: [] }));
-            if (items.length) {
-                const byId = new Map(items.map(x => [x.id, x]));
-                (await _bpAll(() => db.from('expense_lines').select('*').eq('org_id', org).order('id')))
-                    .forEach(l => { const it = byId.get(l.expense_id); if (it) it.lines.push(l); });
-            }
-            next.items = items;
+        if (next.from && see) {
+            const { data: sums, error: e2 } = await db.rpc('rpc_profit_expenses', { p_org_id: org });
+            if (e2) throw e2;
+            next.items = (sums && sums.items) || [];
+            next.cats = new Map(((sums && sums.categories) || []).map(c => [c.id, c.name]));
         }
     } catch (e) {
         console.error('Прибыль пекарни: ошибка загрузки', e);
@@ -71,14 +58,14 @@ function _bpNextMonth(ym) { const y = +ym.slice(0, 4), m = +ym.slice(5, 7); retu
 function _bpShift(ym, d) { const k = +ym.slice(0, 4) * 12 + +ym.slice(5, 7) - 1 + d; return Math.floor(k / 12) + '-' + String(k % 12 + 1).padStart(2, '0'); }
 
 // Какую прибыль показывать за период, который кончается перед toExcl:
-// old — по-старому; bakery — прибыль пекарни; hidden — не владелец; wait — грузится; err — не загрузилось
+// old — по-старому; bakery — прибыль пекарни; hidden — нет права «Видеть отчёты»; wait — грузится; err — не загрузилось
 function bpState(toExcl) {
     if (!bpEligible()) return 'old';
     bpEnsure();
-    if (!_bp || _bp.org !== currentOrgId || _bp.owner !== bpIsOwner()) return 'wait';
+    if (!_bp || _bp.org !== currentOrgId || _bp.see !== bpCanSee()) return 'wait';
     if (_bp.err) return 'err';
     if (!_bp.from || toExcl <= _bp.from) return 'old';
-    return bpIsOwner() ? 'bakery' : 'hidden';
+    return bpCanSee() ? 'bakery' : 'hidden';
 }
 function bpMonthState(ym) { return bpState(_bpNextMonth(ym) + '-01'); }
 
@@ -154,7 +141,7 @@ function bpCalcCardHtml(k) {
     if (hasTax) h += _bpRow(_bpTax('bp_rev_gross'), _bpMoney(k.grossC)) + _bpRow(_bpTax('bp_sales_tax'), _bpMoney(-k.vatC)) + _bpRow(_bpTax('bp_rev_net'), _bpMoney(k.netC));
     else h += _bpRow(t('bp_rev'), _bpMoney(k.netC));
     if (k.retC) h += _bpRow(t('bp_retained'), _bpMoney(k.retC));
-    h += k.cats.map(x => _bpRow(x.name, _bpMoney(-x.c))).join('');
+    h += k.cats.map(x => _bpRow(_bp.cats.get(x.id) || '\u2014', _bpMoney(-x.c))).join('');
     h += _bpRow(t('bp_exp_total'), _bpMoney(-k.expC));
     h += `<div class="drev-row"><span style="color:#322f28; font-weight:700;">${escapeHtml(t('bp_profit_bakery'))}</span><b style="font-size:17px; color:${k.profitC < 0 ? '#a3493d' : '#8a6410'};">${escapeHtml(_bpMoney(k.profitC))}</b></div>`;
     const taxNote = typeof expTaxMode === 'function' && expTaxMode() === 'recover';

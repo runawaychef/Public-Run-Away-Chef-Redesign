@@ -648,7 +648,7 @@ function dashRevRender() {
 
     const full = _dashStockFull();
     // v1108: прибыль пекарни — переключатель «Месяц / Квартал / Год»
-    const bs = full && hasPermission('can_view_costs') ? bpMonthState(month) : 'old';
+    const bs = full ? bpMonthState(month) : 'old';   // страницу открывают только с «Видеть отчёты»
     if (bs === 'bakery' && titleEl) titleEl.textContent = t('srv_rev');
     if (bs === 'bakery' && !bpPageIsCurrentMonth()) { body.innerHTML = _dashRevPeriodHtml(); return; }
     const row = (key, value, color) => `<div class="drev-row"><span>${escapeHtml(t(key))}</span><b${color ? ` style="color:${color}"` : ''}>${value}</b></div>`;
@@ -761,22 +761,23 @@ function renderDashboard() {
             const rv = _dashEl('dashRevenue');
             if (rv) rv.style.fontSize = digits >= 7 ? '19px' : digits >= 6 ? '23px' : '';
         }
-        _dashSet('dashRevenue', _dashMoneyBig(r.revenue));
+        const seeRev = hasPermission('can_view_reports');   // v1109: без «Видеть отчёты» — только число заказов
+        _dashSet('dashRevenue', seeRev ? _dashMoneyBig(r.revenue) : '—');
         // Сравнение с прошлым месяцем и график — аналитика: только Full (31.10); на Light/Free плашка — число и «заказов за месяц»
         const revAnalytics = _dashStockFull();
         let delta = '';
-        if (revAnalytics && r.prevRev > 0) {
+        if (seeRev && revAnalytics && r.prevRev > 0) {
             // v1005: оба месяца — с 1-го по сегодня (предзаказы на будущие даты в процент не входят)
             const pct = Math.round((r.revToDate / r.prevRev - 1) * 100);
             delta = `<b class="${pct < 0 ? 'neg' : ''}">${pct < 0 ? '▼' : '▲'} ${pct > 0 ? '+' : ''}${pct}%</b> ${escapeHtml(t('dash_vs_prev'))}`;
         }
         { const c = _dashEl('dashCardRevenue'); if (c) c.classList.toggle('dashboard-card--static', !hasPermission('can_view_reports')); }
         _dashSet('dashRevDelta', delta || '&nbsp;');
-        _dashSet('dashRevSpark', revAnalytics ? _dashSpark(r) : '');
-        const showProfit = hasPermission('can_view_costs') && hasPlanFeature('cost_analytics');
-        // v1108: с даты учёта расходов — прибыль пекарни (profit.js)
+        _dashSet('dashRevSpark', seeRev && revAnalytics ? _dashSpark(r) : '');
+        // v1108: с даты учёта расходов — прибыль пекарни (profit.js). v1109: она по праву «Видеть отчёты», маржа — по «Видеть себестоимость»
         const curYm = `${r.y}-${String(r.curMonth).padStart(2, '0')}`;
-        const bs = showProfit ? bpMonthState(curYm) : 'old';
+        const bs = hasPlanFeature('cost_analytics') ? bpMonthState(curYm) : 'old';
+        const showProfit = seeRev && hasPlanFeature('cost_analytics') && (bs !== 'old' || hasPermission('can_view_costs'));
         const profitText = bs === 'old' ? _dashMoney(r.profit) : bs === 'bakery' ? _bpMoney(bpCalcMonth(curYm).profitC) : bs === 'wait' ? '…' : '—';
         _dashSet('dashRevenueSub', showProfit && bs !== 'hidden'
             ? `${escapeHtml(t('dash_profit_s'))}<span> · ${profitText}</span>`
