@@ -448,7 +448,7 @@ I18N.lt = {
         order_blk_doc_inv: 'sąskaita Nr. {n}',
         order_blk_doc_dn: 'važtaraštis Nr. {n}',
         order_blk_doc_cons: 'suvestinė sąskaita',
-        order_blk_cons_first: 'užsakymas įtrauktas į suvestinę sąskaitą {n}. Pirmiausia atšaukite šią sąskaitą: „Dokumentai“ → „Išrašyti“ → paspauskite sąskaitą → „Atidaryti sąskaitą“ → atšaukite ją',
+        order_blk_cons_first: 'užsakymas įtrauktas į suvestinę sąskaitą {n}. Pirmiausia atšaukite šią sąskaitą: „Dokumentai“ → „Visi dokumentai“ → paspauskite klientą → sąskaitą → „Atidaryti sąskaitą“ → atšaukite ją',
         order_del_docs_note: 'Išrašyti dokumentai: {list}.\nUžsakymą galima perkelti į šiukšlinę ir atkurti, bet negalima ištrinti visam laikui. Dokumentai lieka skiltyje „Dokumentai“ su žyma „Užsakymas ištrintas“ ir neįskaičiuojami į skolas bei statistiką. Klientui niekas nesiunčiama.',
         trash_kept: 'saugomas',
         trash_kept_docs: 'Saugomas. Dokumentai: {list}. Visam laikui netrinamas.',

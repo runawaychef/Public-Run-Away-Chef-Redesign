@@ -443,7 +443,7 @@ I18N.en = {
         order_blk_doc_inv: 'invoice №{n}',
         order_blk_doc_dn: 'delivery note №{n}',
         order_blk_doc_cons: 'consolidated invoice',
-        order_blk_cons_first: 'the order is part of consolidated invoice {n}. Cancel that invoice first: “Documents” → “Outgoing” → tap the invoice → “Open invoice” → “Cancel invoice”',
+        order_blk_cons_first: 'the order is part of consolidated invoice {n}. Cancel that invoice first: “Documents” → “All documents” → tap the customer → the invoice → “Open invoice” → “Cancel invoice”',
         order_del_docs_note: 'Documents issued: {list}.\nYou can move the order to the trash and restore it, but it can’t be erased permanently. The documents stay in “Documents” marked “Order deleted” and don’t count towards debts or statistics. Nothing is sent to the customer.',
         trash_kept: 'kept',
         trash_kept_docs: 'Kept: it has {list}. It can’t be erased permanently.',
